@@ -952,10 +952,19 @@
   (function wait() {
     if (ready()) {
       if (!staffOK()) return; // guests / customers don't get Jarvis
-      injectCss(); buildOrb(); watchAlerts(); refreshPending(); loadSettings(); setTimeout(function () { if (window.YQNATIVE && !wakeAllowed()) { try { YQNATIVE.wakeStop(); } catch (e) { } } wakeStart(); }, 4000); setTimeout(watchData, 9000); setInterval(watchData, 5 * 60 * 1000); try { if (window.YQNATIVE && YQNATIVE.askNotify) YQNATIVE.askNotify(); else if (window.Notification && Notification.permission === "default") setTimeout(function () { Notification.requestPermission().catch(function () { }); }, 15000); } catch (e) { }
+      altronOK().then(function (ok) { if (!ok) return; start(); });
       return;
     }
     if (tries++ > 600) return; // ~60s, then give up quietly
     setTimeout(wait, 100);
   })();
+  // Altron is for the owner, plus the people the owner ticks in People & access (meta/altron)
+  function altronOK() {
+    var em = ""; try { em = String(firebase.auth().currentUser.email || "").toLowerCase(); } catch (e) { }
+    if (em && em === String(window.YQI_OWNER || "").toLowerCase()) return Promise.resolve(true);
+    try { return firebase.firestore().collection("meta").doc("altron").get().then(function (d) { var L = (d.exists && d.data().emails) || []; return L.indexOf(em) >= 0; }).catch(function () { return false; }); } catch (e) { return Promise.resolve(false); }
+  }
+  function start() {
+      injectCss(); buildOrb(); watchAlerts(); refreshPending(); loadSettings(); setTimeout(function () { if (window.YQNATIVE && !wakeAllowed()) { try { YQNATIVE.wakeStop(); } catch (e) { } } wakeStart(); }, 4000); setTimeout(watchData, 9000); setInterval(watchData, 5 * 60 * 1000); try { if (window.YQNATIVE && YQNATIVE.askNotify) YQNATIVE.askNotify(); else if (window.Notification && Notification.permission === "default") setTimeout(function () { Notification.requestPermission().catch(function () { }); }, 15000); } catch (e) { }
+  }
 })();
