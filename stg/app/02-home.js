@@ -339,7 +339,7 @@ function frBuild(){ var F = FRONTEL, card = function(id, c, c2, ic, t, d, ur, vi
   on("yfW", function(){ frShow(false); setTimeout(function(){ var b = $("yqCpk"); if(b) b.click(); }, 60); });
   on("yfDx", function(){ dataExport(); }); on("yfTgd", function(){ if(modOff("tgt")) return modMsg("Target Desk"); tgView(); }); on("yfOl", function(){ if(modOff("ol")) return modMsg("One-liner"); olView(); }); on("yfWs", function(){ if(modOff("wst")) return modMsg("Wastage"); wstView(); }); on("yfWl", function(){ yqWorkload(""); });   on("yfWq", function(){ if(modOff("wq")) return modMsg("Wash QC"); if(window.YQWASH) YQWASH.open(); });   on("yfScan", function(e){ e.stopPropagation(); scanView(); });
   on("yfUp", function(){ if(!(OWNER || ISED)) return yqAsk("Ask the owner for edit access to upload.", {title: "View only", alert: 1}); var f = $("yqUpF"); if(f) f.click(); });
-  on("yfPp", function(){ if(OWNER) peopleAdmin(); else if(window.YQCHAT) YQCHAT.openStaff(); });
+  on("yfPp", function(){ orgOpen(); });
   on("yfCu", function(e){ e.stopPropagation(); custPick(this); });
   on("yfAl", function(){ var s = F.querySelector(".yf-side h5"); if(s) s.scrollIntoView({behavior: "smooth", block: "start"}); });
   on("yfPe", function(e){ e.stopPropagation(); var m = F.querySelector("#yfPm"); m.hidden = !m.hidden; if(m.hidden) return; m.innerHTML = [["day", "Today"], ["3d", "Last 3 days"], ["m", "This month"], ["all", HSTART ? "All (since " + mName(HSTART) + ")" : "All (from first data)"]].map(function(p){ return '<button data-p="' + p[0] + '" class="' + (HPER === p[0] ? "on" : "") + '">' + p[1] + '</button>'; }).join("");

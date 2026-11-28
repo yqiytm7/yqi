@@ -22,7 +22,7 @@ raw=re.sub(r'\s*\n\s*','',css)
 P=pre(raw,'#yqSh .qlW').replace('#yqSh .qlW .qlW','#yqSh .qlW')
 P+='@keyframes qlpu{50%{box-shadow:0 0 0 5px rgba(201,138,0,.3)}}@keyframes qlup{from{transform:translateY(20px);opacity:0}}'
 R=pre(raw,'.qlW').replace('.qlW .qlW','.qlW')
-js=open(D+'/ql.js').read().replace('__QLCSS__',json.dumps(P)).replace('__QLCSSRAW__',json.dumps(R))
+js=(open(D+'/ql.js').read()+'\n'+open(D+'/org.js').read()).replace('__QLCSS__',json.dumps(P)).replace('__QLCSSRAW__',json.dumps(R))
 f=os.path.join(D,'..','..','stg','app','09-wastage.js'); s=open(f).read()
 A='// ===== QL module start =====\n';B='// ===== QL module end =====\n'
 if A in s: s=s[:s.index(A)]+s[s.index(B)+len(B):]
