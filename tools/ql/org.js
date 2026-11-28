@@ -22,7 +22,11 @@ function ogMyLv(){ return OWNER ? "qa" : (ORGME && ORGME.lv) || "qc"; }
 function ogCanStep(step, d){ if(!d || d.st !== "ok") return false; if(step === "head") return d.dept === "qc" && d.tk === "head"; if(step === "qmgr") return d.dept === "qc" && ["mgr", "srm", "dgm", "gm", "dm", "am"].indexOf(d.tk) >= 0; if(step === "pin") return d.dept === "prod" && (d.tk === "pin" || d.tk === "pmg"); if(step === "pmg") return d.dept === "prod" && d.tk === "pmg"; return false; }
 function ogInit(n){ return String(n || "?").replace(/[()]/g, "").split(/[\s.@]+/).map(function(w){ return w.charAt(0); }).join("").slice(0, 2).toUpperCase() || "?"; }
 var OG_COL = {mgmt: "#1f5a12", qa: "#2462c9", qc: "#0f7c8a", prod: "#a35f00"};
-function ogLoadMe(){ if(!EMAIL || typeof FS === "undefined" || !FS) return Promise.resolve(null); return ORGCOL().doc(EMAIL).get().then(function(d){ ORGME = d.exists ? d.data() : null; if(ORGME && ORGME.st === "pending") ogWatch(); return ORGME; }).catch(function(){ ORGME = null; return null; }); }
+var OGADD = null;
+function ogAddLoad(){ return FS.collection("meta").doc("orgadd").get().then(function(d){ OGADD = (d.exists && d.data().m) || {}; return OGADD; }).catch(function(){ OGADD = {}; return OGADD; }); }
+function ogLoadMe(){ if(!EMAIL || typeof FS === "undefined" || !FS) return Promise.resolve(null); return Promise.all([ORGCOL().doc(EMAIL).get().then(function(d){ return d.exists ? d.data() : null; }).catch(function(){ return null; }), ogAddLoad()]).then(function(r){ var own = r[0], ad = OGADD[EMAIL.replace(/\./g, ",")];
+    if(ad && (!own || own.st !== "ok")){ ORGME = ad; if(!own && !OWNER){ var p = JSON.parse(JSON.stringify(ad)); p.st = "pending"; delete p.full; delete p.mods; delete p.lv; delete p.okBy; delete p.okAt; ORGCOL().doc(EMAIL).set(p).catch(function(){}); } return ORGME; }
+    ORGME = own; if(ORGME && ORGME.st === "pending") ogWatch(); return ORGME; }); }
 function ogWatch(){ if(ORGW) return; try{ ORGW = ORGCOL().doc(EMAIL).onSnapshot(function(d){ var x = d.exists ? d.data() : null, was = ORGME && ORGME.st; ORGME = x; if(was === "pending" && x && x.st === "ok"){ qlToast("Your manager approved you. Opening YQI…"); setTimeout(function(){ location.reload(); }, 1500); } if(was === "pending" && !x){ qlToast("Your request was not approved"); } }); }catch(e){} }
 function ogErr(e){ var m = errTxt(e); return /permission|insufficient/i.test(m) ? "The owner has to switch on teams in Firebase first (rules update). Please tell Hamza Khan." : m; }
 // ---- hooks ----
@@ -44,7 +48,12 @@ function ogHome(o){ var B = o.querySelector("#yqRpB"); qlCss(); sheetTop();
   B.querySelectorAll("[data-ot]").forEach(function(b){ b.onclick = function(){ g.tab = b.dataset.ot; ogHome(o); }; }); var pa = B.querySelector("[data-pa]"); if(pa) pa.onclick = function(){ peopleAdmin(); }; var ps2 = B.querySelector("[data-ps2]"); if(ps2) ps2.onclick = function(){ if(window.YQCHAT) YQCHAT.openStaff(); };
   ogLoadTeam().then(function(T){ var pend = T.filter(function(d){ return d.st === "pending"; }); var rn = $("ogRn"); if(rn && pend.length) rn.textContent = pend.length;
     ({tree: ogTree, req: ogReq, acc: ogAcc, me: ogMe})[g.tab](o, T); }).catch(function(e){ $("ogB").innerHTML = '<div class="empty">' + esc(ogErr(e)) + '</div>'; }); }
-function ogLoadTeam(){ var full = OWNER || (ORGME && ORGME.full); return (full ? ORGCOL().get() : ORGCOL().where("up", "array-contains", EMAIL).get()).then(function(s){ return s.docs.map(function(d){ return d.data(); }); }); }
+function ogLoadTeam(){ var full = OWNER || (ORGME && ORGME.full); return Promise.all([(full ? ORGCOL().get() : ORGCOL().where("up", "array-contains", EMAIL).get()), ogAddLoad()]).then(function(r){ var T = r[0].docs.map(function(d){ return d.data(); }), by = {}; T.forEach(function(d){ by[d.email] = d; });
+  Object.keys(OGADD || {}).forEach(function(k){ var a = OGADD[k]; if(!a || !a.email) return; if(!full && (a.up || []).indexOf(EMAIL) < 0) return; var ex = by[a.email];
+    if(ex && OWNER && ex.st === "pending"){ ORGCOL().doc(a.email).set(a).then(function(){ var ch = {}; ch[k] = firebase.firestore.FieldValue.delete(); return FS.collection("meta").doc("orgadd").set({m: ch}, {merge: true}); }).catch(function(){}); }
+    if(ex && ex.st === "ok" && OWNER){ var ch2 = {}; ch2[k] = firebase.firestore.FieldValue.delete(); FS.collection("meta").doc("orgadd").set({m: ch2}, {merge: true}).catch(function(){}); return; }
+    if(ex) T = T.filter(function(d){ return d.email !== a.email; }); T.push(a); });
+  return T; }); }
 // ---- join ----
 function ogJoin(o, J){ var B = o.querySelector("#yqRpB"); J.dept = J.dept || ""; J.area = J.area || []; J.name = J.name != null ? J.name : qlMe();
   var bd = J.bossDoc, bossArea = bd ? (bd.area || []) : [], fd = ogFloorDept(J.dept), items = fd ? qlFloors() : ogUnits(), bad = J.area.filter(function(a){ return !ogCovers(bossArea, a); }), ready = J.boss && J.dept && J.tk && J.area.length && !bad.length;
@@ -184,5 +193,5 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
       if(old && ogSub(T, old.email).length && old.boss !== A.boss) { sv.disabled = false; return yqAsk(A.p.name + " has people below. Moving people with a team is not ready yet.", {alert: 1}); }
       var d = {email: A.p.email, name: A.p.name, dept: A.dept, tk: A.tk, boss: A.boss, bossName: bd ? bd.name : "Owner", up: bd ? (bd.up || []).concat([bd.email]) : [OWNER_EMAIL], area: A.area.slice(), st: "ok", mods: mods, lv: ogFloorDept(A.dept) ? "qc" : "qa", okBy: EMAIL, okAt: qlNow(), at: old ? old.at : qlNow(), added: 1};
       if(old && old.full) d.full = true;
-      ORGCOL().doc(d.email).set(d).then(function(){ qlNotifyOne(d.email, "👥 You were added to the YQI organogram as " + ogTk(d.tk) + " under " + d.bossName + ". Open Teams to see your team."); qlToast(d.name + " added"); M.remove(); ogHome(o); }).catch(function(e){ sv.disabled = false; yqAsk(ogErr(e), {alert: 1}); }); }; };
+      (old && !old.added ? ORGCOL().doc(d.email).set(d) : (function(){ var ch = {}; ch[d.email.replace(/\./g, ",")] = d; return FS.collection("meta").doc("orgadd").set({m: ch}, {merge: true}); })()).then(function(){ qlNotifyOne(d.email, "👥 You were added to the YQI organogram as " + ogTk(d.tk) + " under " + d.bossName + ". Open Teams to see your team."); qlToast(d.name + " added"); M.remove(); ogHome(o); }).catch(function(e){ sv.disabled = false; yqAsk(ogErr(e), {alert: 1}); }); }; };
   draw(); }
