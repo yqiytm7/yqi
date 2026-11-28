@@ -37,7 +37,7 @@ service cloud.firestore {
     // anyone above you (in 'up') who is approved can approve, give access (never 'full'), or remove you; you can edit only your area, name and code
     match /org/{e} {
       allow read: if canRead();
-      allow create: if signedIn() && e == em() && request.resource.data.email == em() && request.resource.data.st == 'pending' && !('full' in request.resource.data);
+      allow create: if isOwner() || (signedIn() && e == em() && request.resource.data.email == em() && request.resource.data.st == 'pending' && !('full' in request.resource.data));
       allow update: if isOwner()
         || (inOrg() && em() in resource.data.get('up', []) && request.resource.data.email == resource.data.email && request.resource.data.get('up', []) == resource.data.get('up', []) && request.resource.data.get('full', false) == resource.data.get('full', false) && (orgLv() == 'qa' || request.resource.data.get('lv', 'qc') == 'qc'))
         || (signedIn() && e == em() && resource.data.st == 'ok' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['area', 'name', 'code', 'at2']));
