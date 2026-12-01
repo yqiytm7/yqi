@@ -26,7 +26,7 @@ async function record(ws, id, tok) {
   const r = await fetch(u, { headers: { authorization: "Bearer " + tok } });
   if (!r.ok) return { code: r.status === 404 ? 404 : r.status === 429 ? 503 : 403 };
   const f = (await r.json()).fields || {}, s = (k) => (f[k] && (f[k].stringValue ?? f[k].integerValue)) || "";
-  return { code: 200, st: s("st"), by: String(s("by")).toLowerCase() };
+  return { code: 200, st: s("st"), by: String(s("by")).toLowerCase(), mb: String(s("mb")).toLowerCase() };
 }
 
 export async function onRequest({ request, env }) {
@@ -49,7 +49,7 @@ export async function onRequest({ request, env }) {
   if (request.method === "PUT") {
     const rec = await record(ws, id, tok);
     if (rec.code !== 200) return J(rec.code, { error: rec.code === 503 ? "Firebase is busy, try later" : "no access" });
-    if (rec.st !== "d1p" || rec.by !== email) return J(403, { error: "file record not ready" });
+    if (rec.st !== "d1p" || (rec.by !== email && rec.mb !== email)) return J(403, { error: "file record not ready" });
     const buf = new Uint8Array(await request.arrayBuffer());
     if (!buf.length || buf.length > MAX) return J(413, { error: "file too big" });
     const ct = (request.headers.get("x-file-type") || "application/octet-stream").slice(0, 120);

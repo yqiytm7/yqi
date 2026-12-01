@@ -605,7 +605,7 @@ function d1Url(id){ return "/api/f?ws=" + encodeURIComponent(WS) + "&id=" + id; 
 function d1Get(id, ct){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {headers: {authorization: "Bearer " + t}}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); var t = ct || x.headers.get("content-type") || "application/octet-stream"; return x.arrayBuffer().then(function(b){ return new Blob([b], {type: t}); }); }); }
 function d1Put(id, blob){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {method: "PUT", headers: {authorization: "Bearer " + t, "content-type": "application/octet-stream", "x-file-type": blob.type || "application/octet-stream"}, body: blob}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); return x.json(); }); }
 // copy an old Firestore file into D1 (owner/editors only, quietly, once)
-function d1Move(id, b){ if(!(OWNER || ROLE === "editor") || !b || !b.size) return; var d = wsRoot().collection("blob").doc(id); d.set({st: "d1p", by: EMAIL}, {merge: true}).then(function(){ return d1Put(id, b); }).then(function(){ return d.set({st: "d1"}, {merge: true}); }).catch(function(){}); }
+function d1Move(id, b){ if(!(OWNER || ROLE === "editor") || !b || !b.size) return; var d = wsRoot().collection("blob").doc(id); d.set({st: "d1p", mb: EMAIL}, {merge: true}).then(function(){ return d1Put(id, b); }).then(function(){ return d.set({st: "d1"}, {merge: true}); }).catch(function(){}); }
 function fetchBlob(r, id){
   return r.collection("blob").doc(id).get().then(function(d){
     if(!d.exists) throw new Error("This file is not in the company storage yet.");
@@ -765,7 +765,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261201-224126", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261201-224340", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
