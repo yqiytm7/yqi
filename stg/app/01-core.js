@@ -599,13 +599,26 @@ function getBlob(id){
   BLOBP[id].catch(function(){ delete BLOBP[id]; });
   return BLOBP[id];
 }
+// files saved after Dec 2026 live in Cloudflare D1 (/api/f); older ones are still read from Firestore pieces
+function d1Url(id){ return "/api/f?ws=" + encodeURIComponent(WS) + "&id=" + id; }
+function d1Get(id, ct){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {headers: {authorization: "Bearer " + t}}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); return x.arrayBuffer(); }).then(function(b){ return new Blob([b], {type: ct || "application/octet-stream"}); }); }
+function d1Put(id, blob){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {method: "PUT", headers: {authorization: "Bearer " + t, "content-type": "application/octet-stream"}, body: blob}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); return x.json(); }); }
+// copy an old Firestore file into D1 (owner/editors only, quietly, once)
+function d1Move(id, b){ if(!(OWNER || ROLE === "editor") || !b || !b.size) return; var d = wsRoot().collection("blob").doc(id); d.set({st: "d1p", by: EMAIL}, {merge: true}).then(function(){ return d1Put(id, b); }).then(function(){ return d.set({st: "d1"}, {merge: true}); }).catch(function(){}); }
 function fetchBlob(r, id){
   return r.collection("blob").doc(id).get().then(function(d){
     if(!d.exists) throw new Error("This file is not in the company storage yet.");
     var m = d.data(), ps = [];
+    if(m.st === "d1") return d1Get(id, m.ct).catch(function(e){ if(m.n) return oldBlob(r, id, m); throw e; });
+    return oldBlob(r, id, m).then(function(b){ d1Move(id, b); return b; });
+  });
+}
+function oldBlob(r, id, m){
+  var ps = [];
+  {
     for(var i = 0; i < (m.n || 1); i++) ps.push(r.collection("blobc").doc(id + "_" + i).get());
     return Promise.all(ps).then(function(a){ return new Blob([b64ToBytes(a.map(function(x){ return x.exists ? x.data().d : ""; }).join(""))], {type: m.ct || "application/octet-stream"}); });
-  });
+  }
 }
 // load pictures only when they come on screen, 4 at a time
 var LQ = [], LRUN = 0, IO = null;
@@ -633,14 +646,20 @@ function makeAssets(){
       if(ROLE === "viewer") return Promise.reject(Object.assign(new Error("View only — ask the owner for edit access."), {code: "not_granted"}));
       return shrinkImg(b).then(function(x){ return x.arrayBuffer().then(function(buf){
         if(buf.byteLength > MAXRAW) throw Object.assign(new Error("File is too big for the free company version (max 9 MB)."), {code: "too_large"});
-        var id = hex32(), s = bytesToB64(new Uint8Array(buf)), n = Math.max(1, Math.ceil(s.length / CHUNK)), r = wsRoot(), ps = [];
-        for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).set({d: s.slice(i * CHUNK, (i + 1) * CHUNK)}));
-        var ct = x.type || b.type || "application/octet-stream";
-        return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).set({ct: ct, size: buf.byteLength, n: n, at: Date.now(), by: EMAIL}); }).then(function(){ BLOBP[id] = Promise.resolve(x); return {id: id, url: "/_blob/" + id, sizeBytes: buf.byteLength, contentType: ct}; });
+        var id = hex32(), r = wsRoot(), ct = x.type || b.type || "application/octet-stream", meta = r.collection("blob").doc(id);
+        var done = function(){ BLOBP[id] = Promise.resolve(x); return {id: id, url: "/_blob/" + id, sizeBytes: buf.byteLength, contentType: ct}; };
+        // 1st choice: Cloudflare D1 (does not use Firebase's daily limit or 1 GB space)
+        var oldWay = function(){ var s = bytesToB64(new Uint8Array(buf)), n = Math.max(1, Math.ceil(s.length / CHUNK)), ps = [];
+          for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).set({d: s.slice(i * CHUNK, (i + 1) * CHUNK)}));
+          return Promise.all(ps).then(function(){ return meta.set({ct: ct, size: buf.byteLength, n: n, at: Date.now(), by: EMAIL}); }).then(done); };
+        return meta.set({ct: ct, size: buf.byteLength, n: 0, at: Date.now(), by: EMAIL, st: "d1p"})
+          .then(function(){ return d1Put(id, new Blob([buf], {type: ct})); })
+          .then(function(){ return meta.set({st: "d1"}, {merge: true}); }).then(done)
+          .catch(function(){ return oldWay(); });
       }); });
     },
     list: function(){ return wsRoot().collection("blob").get().then(function(q){ var used = 0, a = q.docs.map(function(d){ var m = d.data(); used += m.size || 0; return {id: d.id, url: "/_blob/" + d.id, contentType: m.ct, sizeBytes: m.size}; }); return {assets: a, usage: {bytes: used}}; }); },
-    "delete": function(id){ var r = wsRoot(); return r.collection("blob").doc(id).get().then(function(d){ var n = d.exists ? d.data().n || 1 : 0, ps = []; for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).delete()); return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).delete(); }); }); }
+    "delete": function(id){ var r = wsRoot(); return r.collection("blob").doc(id).get().then(function(d){ var n = d.exists ? (d.data().st === "d1" && !d.data().n ? 0 : d.data().n || 1) : 0, ps = []; for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).delete()); return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).delete(); }); }); }
   };
 }
 // make <img src="/_blob/..."> and fetch("/_blob/...") work from the company storage (main page and the Inspection Summary frame)
@@ -745,7 +764,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261129-032948", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261201-223640", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
