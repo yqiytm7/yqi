@@ -687,6 +687,7 @@ var CUSTMODE = false, CUSTOK = ["seed", "cfg", "orders", "items", "specdata", "e
 function emptyCol(){ var no = function(){ return Promise.reject(Object.assign(new Error("Not shared with customers."), {code: "permission-denied"})); }, none = function(i){ return {id: i, exists: false, data: function(){ return undefined; }, metadata: {fromCache: false}}; };
   var d = function(i){ i = i || "x"; return {id: i, get: function(){ return Promise.resolve(none(i)); }, onSnapshot: function(cb){ setTimeout(function(){ cb(none(i)); }, 0); return function(){}; }, set: no, update: no, "delete": no}; };
   return {doc: d, add: no, get: function(){ return Promise.resolve({docs: [], metadata: {fromCache: false}}); }, onSnapshot: function(cb){ setTimeout(function(){ cb({docs: [], metadata: {fromCache: false}, docChanges: function(){ return []; }}); }, 0); return function(){}; }}; }
+var ISQSX = null;
 function makeDb(){
   var root = FS.collection("ws").doc(WS);
   function col(c){ c = String(c); if(CUSTMODE && CUSTOK.indexOf(c) < 0) return emptyCol(); return (/^is_/.test(c) && ISROOT ? ISROOT : root).collection(c); }
@@ -697,6 +698,7 @@ function makeDb(){
     q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = 1; } });
     pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[0] + "_" + i; if(!dead[id] && !have[id]) real.push(fakeDoc(id, x)); }); });
     return {docs: real, empty: !real.length, size: real.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ real.forEach(f); }}; }
+  ISQSX = qsx;
   function isPk(r){ return /^pk[A-Z]\d+_\d+$/.test(r.id); }
   function viewOnly(){ return Promise.reject(Object.assign(new Error("View only — ask the owner for edit access."), {code: "permission-denied"})); }
   function doc(r){
@@ -825,7 +827,7 @@ function loadHomeTry(n){
 // Inspection Summary data, already loaded by the app (no extra reading)
 var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
 window.yqFloors = function(){ var I = isRows("is_int") || [], o = {}; YQ_FLOORS.forEach(function(f){ o[f] = 1; }); I.forEach(function(x){ if(x.floor) o[String(x.floor).trim()] = 1; }); return Object.keys(o); };
-function isRows(c){ var L = ISL.filter(function(x){ return x.c === c && x.q; })[0], q = L ? L.q : null; if(!q){ try{ if(HUB[c] && HUB[c].last) q = qsx(HUB[c].last); }catch(e){} } return q ? q.docs.map(function(d){ var x = d.data() || {}; x._id = d.id; return x; }) : null; }
+function isRows(c){ var L = ISL.filter(function(x){ return x.c === c && x.q; })[0], q = L ? L.q : null; if(!q){ try{ if(HUB[c] && HUB[c].last && ISQSX) q = ISQSX(HUB[c].last); }catch(e){} } return q ? q.docs.map(function(d){ var x = d.data() || {}; x._id = d.id; return x; }) : null; }
 // one inspection = one shipping plan (customer workspace) or one YTM / PO (Inspection Summary)
 // ----- someone else changed shared data: show who and when, the screen changes only after Refresh -----
 window.yqNewData = function(txt, fn, who){ var o = document.getElementById("yqNd"); if(!document.getElementById("yqNdCss")){ var st = document.createElement("style"); st.id = "yqNdCss"; st.textContent = "#yqNd{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483645;width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:18px;background:linear-gradient(135deg,rgba(18,40,66,.97),rgba(9,20,34,.97));color:#eaf3ff;border:1px solid rgba(140,200,255,.45);font:500 13px/1.35 Inter,Manrope,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:yqNdIn .45s cubic-bezier(.2,.9,.3,1.2)}@keyframes yqNdIn{from{transform:translate(-50%,-140%);opacity:0}}#yqNd .ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#bfe3ff,#5aa9ff);color:#08223d;font-size:19px}#yqNd .tx{flex:1;min-width:0}#yqNd b{display:block;font-weight:800;font-size:14px}#yqNd span{color:#a9bdd3;font-size:12px}#yqNd .go{flex:none;border:0;border-radius:11px;padding:10px 14px;background:linear-gradient(135deg,#d7ff9e,#8fd14f);color:#10240a;font:800 13.5px Inter,system-ui,sans-serif;cursor:pointer}#yqNd .x{flex:none;border:0;background:none;color:#8ea2b8;font:700 19px system-ui;cursor:pointer}"; document.head.appendChild(st); }
@@ -6612,7 +6614,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261201-224340", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261201-225055", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

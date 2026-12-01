@@ -464,6 +464,7 @@ var CUSTMODE = false, CUSTOK = ["seed", "cfg", "orders", "items", "specdata", "e
 function emptyCol(){ var no = function(){ return Promise.reject(Object.assign(new Error("Not shared with customers."), {code: "permission-denied"})); }, none = function(i){ return {id: i, exists: false, data: function(){ return undefined; }, metadata: {fromCache: false}}; };
   var d = function(i){ i = i || "x"; return {id: i, get: function(){ return Promise.resolve(none(i)); }, onSnapshot: function(cb){ setTimeout(function(){ cb(none(i)); }, 0); return function(){}; }, set: no, update: no, "delete": no}; };
   return {doc: d, add: no, get: function(){ return Promise.resolve({docs: [], metadata: {fromCache: false}}); }, onSnapshot: function(cb){ setTimeout(function(){ cb({docs: [], metadata: {fromCache: false}, docChanges: function(){ return []; }}); }, 0); return function(){}; }}; }
+var ISQSX = null;
 function makeDb(){
   var root = FS.collection("ws").doc(WS);
   function col(c){ c = String(c); if(CUSTMODE && CUSTOK.indexOf(c) < 0) return emptyCol(); return (/^is_/.test(c) && ISROOT ? ISROOT : root).collection(c); }
@@ -474,6 +475,7 @@ function makeDb(){
     q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = 1; } });
     pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[0] + "_" + i; if(!dead[id] && !have[id]) real.push(fakeDoc(id, x)); }); });
     return {docs: real, empty: !real.length, size: real.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ real.forEach(f); }}; }
+  ISQSX = qsx;
   function isPk(r){ return /^pk[A-Z]\d+_\d+$/.test(r.id); }
   function viewOnly(){ return Promise.reject(Object.assign(new Error("View only — ask the owner for edit access."), {code: "permission-denied"})); }
   function doc(r){
@@ -765,7 +767,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261201-224340", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261201-225055", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
