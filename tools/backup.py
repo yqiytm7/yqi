@@ -92,14 +92,14 @@ class Mongo:
         s.on, s.n, s.err, s.buf = bool(uri), 0, None, []
         if s.on:
             from pymongo import MongoClient
-            from urllib.parse import quote_plus, unquote_plus
+            from urllib.parse import quote, unquote
             uri = uri.strip()
             pre, rest = uri.split("://", 1)
             if "@" in rest:  # escape user/password (special characters break the link)
                 cred, host = rest.rsplit("@", 1)
                 u, _, pw = cred.partition(":")
                 pw = pw.strip().strip("<>")
-                uri = pre + "://" + quote_plus(unquote_plus(u)) + ":" + quote_plus(unquote_plus(pw)) + "@" + host
+                uri = pre + "://" + quote(unquote(u), safe="") + ":" + quote(unquote(pw), safe="") + "@" + host
             s.c = MongoClient(uri, serverSelectionTimeoutMS=20000)["yqi"]["docs"]
 
     def add(s, path, col, data):
