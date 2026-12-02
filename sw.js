@@ -26,11 +26,11 @@ self.addEventListener("fetch", e => {
   }
   const isPage = (e.request.mode === "navigate" && (u.pathname === scope || /\/index\.html$/.test(u.pathname))) || u.pathname === scope || /\/index\.html$/.test(u.pathname);
   if (!isPage || u.searchParams.has("nc")) { e.respondWith(fetch(e.request).catch(() => caches.match(e.request))); return; }
-  // Always open the newest app: try the network first (up to 4 s), keep that copy; without internet open the kept copy.
+  // Open at once from the kept copy and fetch the newest copy in the background (the app shows "new version, Refresh" when one is published).
+  // With no kept copy yet, wait for the network.
   e.respondWith(caches.open(PAGE).then(c => {
     const net = fetch(u.origin + u.pathname, { cache: "no-store", credentials: "same-origin" }).then(r => { if (r && r.ok) { c.put(PKEY, r.clone()).catch(() => {}); return r; } throw new Error("bad"); });
-    const late = new Promise(res => setTimeout(res, 4000)).then(() => c.match(PKEY)).then(hit => hit || net);
-    return Promise.race([net.catch(() => c.match(PKEY).then(hit => hit || Promise.reject())), late]).catch(() => c.match(PKEY)).then(h => h || Response.error());
+    return c.match(PKEY).then(hit => { if (hit) { e.waitUntil(net.catch(() => {})); return hit; } return net.catch(() => Response.error()); });
   }));
 });
 // YQI Chat: messages and calls that arrive while the app is closed (push server) or in the background
