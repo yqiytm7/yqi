@@ -687,23 +687,31 @@ var CUSTMODE = false, CUSTOK = ["seed", "cfg", "orders", "items", "specdata", "e
 function emptyCol(){ var no = function(){ return Promise.reject(Object.assign(new Error("Not shared with customers."), {code: "permission-denied"})); }, none = function(i){ return {id: i, exists: false, data: function(){ return undefined; }, metadata: {fromCache: false}}; };
   var d = function(i){ i = i || "x"; return {id: i, get: function(){ return Promise.resolve(none(i)); }, onSnapshot: function(cb){ setTimeout(function(){ cb(none(i)); }, 0); return function(){}; }, set: no, update: no, "delete": no}; };
   return {doc: d, add: no, get: function(){ return Promise.resolve({docs: [], metadata: {fromCache: false}}); }, onSnapshot: function(cb){ setTimeout(function(){ cb({docs: [], metadata: {fromCache: false}, docChanges: function(){ return []; }}); }, 0); return function(){}; }}; }
+var ISQSX = null, PACKED = {};
 function makeDb(){
   var root = FS.collection("ws").doc(WS);
   function col(c){ c = String(c); if(CUSTMODE && CUSTOK.indexOf(c) < 0) return emptyCol(); return (/^is_/.test(c) && ISROOT ? ISROOT : root).collection(c); }
   function ds(s){ return {id: s.id, exists: s.exists, data: function(){ var d = s.data(); return d ? dec(d) : d; }, metadata: s.metadata || {fromCache: false}}; }
   function qs(q){ var docs = q.docs.map(ds); return {docs: docs, empty: !docs.length, size: docs.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ docs.forEach(f); }}; }
   // big history is kept as a few "pack" documents (one read each); here they are opened back into single records
+  // new packs (__ids) keep each record's own id and store it as saved (decoded on read); a later single
+  // document with the same id is an edit and is laid over the packed copy
   function qsx(q){ var real = [], pk = [], dead = {}, have = {};
-    q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = 1; } });
-    pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[0] + "_" + i; if(!dead[id] && !have[id]) real.push(fakeDoc(id, x)); }); });
+    q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack, d.__ids]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = real.length - 1; } });
+    var inpk = {}; pk.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
+    pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[2] ? p[2][i] : p[0] + "_" + i, v = p[2] ? dec(x) : x; if(p[2]) PACKED[id] = 1; if(dead[id]) return;
+      if(inpk[id] != null && have[id] == null){ real[inpk[id]] = fakeDoc(id, Object.assign({}, real[inpk[id]].data(), v)); return; }
+      if(have[id] != null){ var sd = real[have[id]].data(); real[have[id]] = fakeDoc(id, Object.assign({}, v, sd)); return; }
+      inpk[id] = real.length; real.push(fakeDoc(id, v)); }); });
     return {docs: real, empty: !real.length, size: real.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ real.forEach(f); }}; }
+  ISQSX = qsx;
   function isPk(r){ return /^pk[A-Z]\d+_\d+$/.test(r.id); }
   function viewOnly(){ return Promise.reject(Object.assign(new Error("View only — ask the owner for edit access."), {code: "permission-denied"})); }
   function doc(r){
     return {id: r.id,
       set: function(d){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : r.set(enc(d)); },
       update: function(d){ window.__yqMine = Date.now(); if(ROLE === "viewer") return viewOnly(); var e = enc(d); return r.set(e, {mergeFields: Object.keys(e).map(function(k){ return new firebase.firestore.FieldPath(k); })}); },
-      "delete": function(){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : isPk(r) ? r.set({__del: 1}) : r.delete(); },
+      "delete": function(){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : (isPk(r) || PACKED[r.id]) ? r.set({__del: 1}) : r.delete(); },
       get: function(){ return r.get().then(ds); },
       onSnapshot: function(cb, er){ return r.onSnapshot(function(s){ cb(ds(s)); }, er || function(){}); }};
   }
@@ -725,6 +733,37 @@ function hubSub(c, ref, fn, er){
   if(H.last) setTimeout(function(){ if(H.fns.indexOf(fn) >= 0) fn(H.last); }, 0);
   if(!H.un) H.un = ref.onSnapshot(function(q){ H.last = q; H.fns.slice().forEach(function(f){ try{ f(q); }catch(e){} }); }, er || function(){});
   return function(){ var i = H.fns.indexOf(fn); if(i >= 0) H.fns.splice(i, 1); };
+}
+// ---------- Firebase reads: join many small Inspection Summary records into a few "pack" documents ----------
+// Each app open re-reads every document of these lists; 848 single records = 848 reads, 1 pack = 1 read.
+// Owner only, once a day, when a list has 150+ single records. Packs are written first, singles deleted after,
+// so a stop half way only leaves a copy that the reader already merges by id.
+var PACK_C = ["is_int", "is_ext", "is_imports", "is_fri"], PACK_MAX = 700000;
+function packIsAll(force){
+  if(!OWNER || !ISROOT || !navigator.onLine) return Promise.resolve("skip");
+  var day = new Date().toISOString().slice(0, 10);
+  if(!force && lsGet("yqi_packday") === day) return Promise.resolve("done today");
+  lsSet("yqi_packday", day);
+  var rep = {};
+  return PACK_C.reduce(function(pr, c){ return pr.then(function(){ return packIs(c).then(function(n){ rep[c] = n; }); }); }, Promise.resolve()).then(function(){ return rep; });
+}
+function packIs(c){
+  var ref = ISROOT.collection(c);
+  return ref.get({source: "server"}).then(function(q){
+    var singles = q.docs.filter(function(s){ var d = s.data() || {}; return !Array.isArray(d.__pack) && !d.__del && !/^pk[A-Z]\d+_\d+$/.test(s.id); });
+    if(singles.length < 150) return 0;
+    var groups = [], cur = [], size = 0;
+    singles.forEach(function(s){ var d = s.data(), n = JSON.stringify(d).length + s.id.length + 20;
+      if(cur.length && size + n > PACK_MAX){ groups.push(cur); cur = []; size = 0; } cur.push(s); size += n; });
+    if(cur.length) groups.push(cur);
+    var stamp = Date.now();
+    var w = groups.map(function(g, k){ return ref.doc("pkR" + stamp + "x" + k).set({__pack: g.map(function(s){ return s.data(); }), __ids: g.map(function(s){ return s.id; }), at: stamp, by: EMAIL}); });
+    return Promise.all(w).then(function(){
+      var del = [];
+      for(var i = 0; i < singles.length; i += 400){ var b = FS.batch(); singles.slice(i, i + 400).forEach(function(s){ b.delete(s.ref); }); del.push(b.commit()); }
+      return Promise.all(del);
+    }).then(function(){ return singles.length; });
+  });
 }
 // ---------- customer names: the same buyer is written in different ways in different files ----------
 var CALIAS = {targetstores: "Target", ikeatradinghongkongltd: "IKEA", ikea: "IKEA", carrefourimportsas: "Carrefour", bedsheinternationalco: "Bedsure", bedshe: "Bedsure", schoucompanyas: "Schou JYSK", schoujysk: "Schou JYSK", jysk: "Schou JYSK", walmartstoresinc: "Walmart", sainsburysasialtd: "Sainsbury's", homeretailgroupplc: "Argos", jcpenneypurchasingcorp: "JC Penney", jcpenney: "JC Penney", livecomfortablyllc: "Live Comfortably", atctextiletradingcoltd: "ATC", jayfrancoandsonsinc: "Jay Franco", turnerbianca: "Turner Bianca", eleclerc: "E.Leclerc", leclerc: "E.Leclerc", yunususafmk: "Yunus USA", atc: "ATC", gli: "GLI", glidreamtex: "Dreamtex", dreamtex: "Dreamtex", jla: "JLA Home", jlahome: "JLA Home", revman: "Revman", revmanindustries: "Revman", revmaninternationalinc: "Revman", holtex: "Holtex", holtexdelafronterasderldecv: "Holtex", tradelinks: "Tradelinks", tradelinksinternational: "Tradelinks", stc: "STC", turnerbianca: "Turner Bianca", jlyhome: "JLA Home", sainsbury: "Sainsbury's", sainsburys: "Sainsbury's", thewarehousegroup: "The Warehouse Group"};
@@ -823,9 +862,9 @@ function loadHomeTry(n){
   setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 8000 + n * 4000);
 }
 // Inspection Summary data, already loaded by the app (no extra reading)
-var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
+var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7 GROUND MULTI NEEDLE-F", "UNIT 6", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
 window.yqFloors = function(){ var I = isRows("is_int") || [], o = {}; YQ_FLOORS.forEach(function(f){ o[f] = 1; }); I.forEach(function(x){ if(x.floor) o[String(x.floor).trim()] = 1; }); return Object.keys(o); };
-function isRows(c){ var L = ISL.filter(function(x){ return x.c === c && x.q; })[0], q = L ? L.q : null; if(!q){ try{ if(HUB[c] && HUB[c].last) q = qsx(HUB[c].last); }catch(e){} } return q ? q.docs.map(function(d){ var x = d.data() || {}; x._id = d.id; return x; }) : null; }
+function isRows(c){ var L = ISL.filter(function(x){ return x.c === c && x.q; })[0], q = L ? L.q : null; if(!q){ try{ if(HUB[c] && HUB[c].last && ISQSX) q = ISQSX(HUB[c].last); }catch(e){} } return q ? q.docs.map(function(d){ var x = d.data() || {}; x._id = d.id; return x; }) : null; }
 // one inspection = one shipping plan (customer workspace) or one YTM / PO (Inspection Summary)
 // ----- someone else changed shared data: show who and when, the screen changes only after Refresh -----
 window.yqNewData = function(txt, fn, who){ var o = document.getElementById("yqNd"); if(!document.getElementById("yqNdCss")){ var st = document.createElement("style"); st.id = "yqNdCss"; st.textContent = "#yqNd{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483645;width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:18px;background:linear-gradient(135deg,rgba(18,40,66,.97),rgba(9,20,34,.97));color:#eaf3ff;border:1px solid rgba(140,200,255,.45);font:500 13px/1.35 Inter,Manrope,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:yqNdIn .45s cubic-bezier(.2,.9,.3,1.2)}@keyframes yqNdIn{from{transform:translate(-50%,-140%);opacity:0}}#yqNd .ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#bfe3ff,#5aa9ff);color:#08223d;font-size:19px}#yqNd .tx{flex:1;min-width:0}#yqNd b{display:block;font-weight:800;font-size:14px}#yqNd span{color:#a9bdd3;font-size:12px}#yqNd .go{flex:none;border:0;border-radius:11px;padding:10px 14px;background:linear-gradient(135deg,#d7ff9e,#8fd14f);color:#10240a;font:800 13.5px Inter,system-ui,sans-serif;cursor:pointer}#yqNd .x{flex:none;border:0;background:none;color:#8ea2b8;font:700 19px system-ui;cursor:pointer}"; document.head.appendChild(st); }
@@ -5779,7 +5818,7 @@ function ogDept(k){ var t = OG_DEPT.filter(function(x){ return x[0] === k; })[0]
 function ogTitle(d){ return ogTk(d.tk) + (d.dept && d.dept !== "mgmt" && d.tk !== "head" && d.tk !== "qc" && d.tk !== "qa" && d.dept !== "prod" ? " " + ogDept(d.dept) : ""); }
 function ogFloorDept(dep){ return dep === "qc" || dep === "prod"; }
 function ogUnit(f){ var m = String(f || "").toUpperCase().match(/YTM\s*-?\s*(\d+)/); return m ? "YTM-" + m[1] : ""; }
-function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
+function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /^UNIT\s*6$/i.test(String(f || "").trim()) ? "Unit 6" : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
 function ogUnits(){ var o = []; qlFloors().forEach(function(f){ var u = ogUnit(f); if(u && o.indexOf(u) < 0) o.push(u); }); return o.sort(); }
 function ogCovers(area, item){ if(!area || !area.length) return true; if(area.indexOf(item) >= 0) return true; var u = ogUnit(item); return !!u && item !== u && area.indexOf(u) >= 0; }
 function ogMyEff(){ if(OWNER) return ogAll(); return ORGME && ORGME.st === "ok" && Array.isArray(ORGME.mods) ? ORGME.mods.slice() : ogAll(); }
@@ -6441,18 +6480,32 @@ function getBlob(id){
   var r = wsRoot();
   BLOBP[id] = (BCACHE ? BCACHE.then(function(c){ return c ? c.match(cKey(id)) : null; }).catch(function(){ return null; }) : Promise.resolve(null)).then(function(hit){
     if(hit) return hit.blob();
-    return fetchBlob(r, id).then(function(b){ if(BCACHE) BCACHE.then(function(c){ if(c) c.put(cKey(id), new Response(b, {headers: {"content-type": b.type}})).catch(function(){}); }); return b; });
+    // D1 first: no Firebase read at all (works even when Firebase's daily limit is used up)
+    return d1Get(id).catch(function(){ return fetchBlob(r, id); }).then(function(b){ if(BCACHE) BCACHE.then(function(c){ if(c) c.put(cKey(id), new Response(b, {headers: {"content-type": b.type}})).catch(function(){}); }); return b; });
   });
   BLOBP[id].catch(function(){ delete BLOBP[id]; });
   return BLOBP[id];
 }
+// files saved after Dec 2026 live in Cloudflare D1 (/api/f); older ones are still read from Firestore pieces
+function d1Url(id){ return "/api/f?ws=" + encodeURIComponent(WS) + "&id=" + id; }
+function d1Get(id, ct){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {headers: {authorization: "Bearer " + t}}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); var t = ct || x.headers.get("content-type") || "application/octet-stream"; return x.arrayBuffer().then(function(b){ return new Blob([b], {type: t}); }); }); }
+function d1Put(id, blob){ return AUTH.currentUser.getIdToken().then(function(t){ return fetch(d1Url(id), {method: "PUT", headers: {authorization: "Bearer " + t, "content-type": "application/octet-stream", "x-file-type": blob.type || "application/octet-stream"}, body: blob}); }).then(function(x){ if(!x.ok) throw new Error("file store " + x.status); return x.json(); }); }
+// copy an old Firestore file into D1 (owner/editors only, quietly, once)
+function d1Move(id, b){ if(!(OWNER || ROLE === "editor") || !b || !b.size) return; var d = wsRoot().collection("blob").doc(id); d.set({st: "d1p", mb: EMAIL}, {merge: true}).then(function(){ return d1Put(id, b); }).then(function(){ return d.set({st: "d1"}, {merge: true}); }).catch(function(){}); }
 function fetchBlob(r, id){
   return r.collection("blob").doc(id).get().then(function(d){
     if(!d.exists) throw new Error("This file is not in the company storage yet.");
     var m = d.data(), ps = [];
+    if(m.st === "d1") return d1Get(id, m.ct).catch(function(e){ if(m.n) return oldBlob(r, id, m); throw e; });
+    return oldBlob(r, id, m).then(function(b){ d1Move(id, b); return b; });
+  });
+}
+function oldBlob(r, id, m){
+  var ps = [];
+  {
     for(var i = 0; i < (m.n || 1); i++) ps.push(r.collection("blobc").doc(id + "_" + i).get());
     return Promise.all(ps).then(function(a){ return new Blob([b64ToBytes(a.map(function(x){ return x.exists ? x.data().d : ""; }).join(""))], {type: m.ct || "application/octet-stream"}); });
-  });
+  }
 }
 // load pictures only when they come on screen, 4 at a time
 var LQ = [], LRUN = 0, IO = null;
@@ -6480,14 +6533,20 @@ function makeAssets(){
       if(ROLE === "viewer") return Promise.reject(Object.assign(new Error("View only — ask the owner for edit access."), {code: "not_granted"}));
       return shrinkImg(b).then(function(x){ return x.arrayBuffer().then(function(buf){
         if(buf.byteLength > MAXRAW) throw Object.assign(new Error("File is too big for the free company version (max 9 MB)."), {code: "too_large"});
-        var id = hex32(), s = bytesToB64(new Uint8Array(buf)), n = Math.max(1, Math.ceil(s.length / CHUNK)), r = wsRoot(), ps = [];
-        for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).set({d: s.slice(i * CHUNK, (i + 1) * CHUNK)}));
-        var ct = x.type || b.type || "application/octet-stream";
-        return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).set({ct: ct, size: buf.byteLength, n: n, at: Date.now(), by: EMAIL}); }).then(function(){ BLOBP[id] = Promise.resolve(x); return {id: id, url: "/_blob/" + id, sizeBytes: buf.byteLength, contentType: ct}; });
+        var id = hex32(), r = wsRoot(), ct = x.type || b.type || "application/octet-stream", meta = r.collection("blob").doc(id);
+        var done = function(){ BLOBP[id] = Promise.resolve(x); return {id: id, url: "/_blob/" + id, sizeBytes: buf.byteLength, contentType: ct}; };
+        // 1st choice: Cloudflare D1 (does not use Firebase's daily limit or 1 GB space)
+        var oldWay = function(){ var s = bytesToB64(new Uint8Array(buf)), n = Math.max(1, Math.ceil(s.length / CHUNK)), ps = [];
+          for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).set({d: s.slice(i * CHUNK, (i + 1) * CHUNK)}));
+          return Promise.all(ps).then(function(){ return meta.set({ct: ct, size: buf.byteLength, n: n, at: Date.now(), by: EMAIL}); }).then(done); };
+        return meta.set({ct: ct, size: buf.byteLength, n: 0, at: Date.now(), by: EMAIL, st: "d1p"})
+          .then(function(){ return d1Put(id, new Blob([buf], {type: ct})); })
+          .then(function(){ return meta.set({st: "d1"}, {merge: true}); }).then(done)
+          .catch(function(){ return oldWay(); });
       }); });
     },
     list: function(){ return wsRoot().collection("blob").get().then(function(q){ var used = 0, a = q.docs.map(function(d){ var m = d.data(); used += m.size || 0; return {id: d.id, url: "/_blob/" + d.id, contentType: m.ct, sizeBytes: m.size}; }); return {assets: a, usage: {bytes: used}}; }); },
-    "delete": function(id){ var r = wsRoot(); return r.collection("blob").doc(id).get().then(function(d){ var n = d.exists ? d.data().n || 1 : 0, ps = []; for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).delete()); return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).delete(); }); }); }
+    "delete": function(id){ var r = wsRoot(); return r.collection("blob").doc(id).get().then(function(d){ var n = d.exists ? (d.data().st === "d1" && !d.data().n ? 0 : d.data().n || 1) : 0, ps = []; for(var i = 0; i < n; i++) ps.push(r.collection("blobc").doc(id + "_" + i).delete()); return Promise.all(ps).then(function(){ return r.collection("blob").doc(id).delete(); }); }); }
   };
 }
 // make <img src="/_blob/..."> and fetch("/_blob/...") work from the company storage (main page and the Inspection Summary frame)
@@ -6592,7 +6651,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261129-032948", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261202-133239", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
