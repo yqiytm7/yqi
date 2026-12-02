@@ -9,6 +9,7 @@ from google.cloud.firestore_v1 import DocumentReference, GeoPoint
 
 RUN = datetime.datetime.now(datetime.timezone.utc).isoformat()
 DRY = os.environ.get("DRY_RUN") == "1"
+LIMIT = int(os.environ.get("LIMIT") or 0)
 
 
 def clean(v):
@@ -124,6 +125,8 @@ def main():
         size += len(json.dumps(data, default=str))
         if not DRY:
             sp.add(path, col, data); mg.add(path, col, data)
+        if LIMIT and tot >= LIMIT:
+            print("test run: stopped at", LIMIT, "docs"); break
     if not DRY:
         sp.flush(); mg.flush()
     print("docs read from Firebase:", tot, "| approx size MB:", round(size / 1e6, 1))

@@ -3,6 +3,8 @@ on:
   schedule:
     - cron: '5 7 * * *'   # 12:05 PM Pakistan, just before Firebase daily limit resets (1 PM)
   workflow_dispatch:
+    inputs:
+      limit: { description: 'Test: copy only this many docs (0 = all)', default: '0' }
 permissions:
   contents: read
 concurrency: { group: yqi-backup, cancel-in-progress: false }
@@ -21,3 +23,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           MONGO_URI: ${{ secrets.MONGO_URI }}
+          LIMIT: ${{ github.event.inputs.limit }}
