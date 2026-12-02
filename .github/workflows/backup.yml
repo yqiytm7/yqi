@@ -1,0 +1,23 @@
+name: YQI daily copy (Firebase -> Supabase + MongoDB)
+on:
+  schedule:
+    - cron: '5 7 * * *'   # 12:05 PM Pakistan, just before Firebase daily limit resets (1 PM)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: yqi-backup, cancel-in-progress: false }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q firebase-admin pymongo requests
+      - run: python tools/backup.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          MONGO_URI: ${{ secrets.MONGO_URI }}
