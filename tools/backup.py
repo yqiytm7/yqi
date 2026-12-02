@@ -28,6 +28,7 @@ def clean(v):
     return v
 
 
+SKIP = set(os.environ.get("SKIP", "cblob,cblobc,blob,blobc").split(","))  # photo/file chunks: too big for free 500 MB
 SUBS = set(os.environ.get("SUBS", "chats,calls,people,meets").split(","))
 
 
@@ -36,6 +37,8 @@ def walk(db):
     Subcollections: looked up under every top-level doc (incl. empty parents like ws/_all)
     and under docs of collections named in SUBS (chats/{id}/m, calls/{id}/sig, ...)."""
     def coll(c, depth):
+        if c.id in SKIP:
+            return
         seen = set()
         for snap in c.stream():
             seen.add(snap.id)
@@ -82,7 +85,7 @@ class Supa:
                 s.n += len(s.buf); break
             time.sleep(3 * (i + 1))
         else:
-            s.err = "HTTP %s" % r.status_code
+            s.err = "HTTP %s %s" % (r.status_code, r.text[:160])
         s.buf, s.size = [], 0
 
 
