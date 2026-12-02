@@ -1907,7 +1907,7 @@ function ogDept(k){ var t = OG_DEPT.filter(function(x){ return x[0] === k; })[0]
 function ogTitle(d){ return ogTk(d.tk) + (d.dept && d.dept !== "mgmt" && d.tk !== "head" && d.tk !== "qc" && d.tk !== "qa" && d.dept !== "prod" ? " " + ogDept(d.dept) : ""); }
 function ogFloorDept(dep){ return dep === "qc" || dep === "prod"; }
 function ogUnit(f){ var m = String(f || "").toUpperCase().match(/YTM\s*-?\s*(\d+)/); return m ? "YTM-" + m[1] : ""; }
-function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
+function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /^UNIT\s*6$/i.test(String(f || "").trim()) ? "Unit 6" : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
 function ogUnits(){ var o = []; qlFloors().forEach(function(f){ var u = ogUnit(f); if(u && o.indexOf(u) < 0) o.push(u); }); return o.sort(); }
 function ogCovers(area, item){ if(!area || !area.length) return true; if(area.indexOf(item) >= 0) return true; var u = ogUnit(item); return !!u && item !== u && area.indexOf(u) >= 0; }
 function ogMyEff(){ if(OWNER) return ogAll(); return ORGME && ORGME.st === "ok" && Array.isArray(ORGME.mods) ? ORGME.mods.slice() : ogAll(); }

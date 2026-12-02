@@ -825,7 +825,7 @@ function loadHomeTry(n){
   setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 8000 + n * 4000);
 }
 // Inspection Summary data, already loaded by the app (no extra reading)
-var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
+var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7 GROUND MULTI NEEDLE-F", "UNIT 6", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
 window.yqFloors = function(){ var I = isRows("is_int") || [], o = {}; YQ_FLOORS.forEach(function(f){ o[f] = 1; }); I.forEach(function(x){ if(x.floor) o[String(x.floor).trim()] = 1; }); return Object.keys(o); };
 function isRows(c){ var L = ISL.filter(function(x){ return x.c === c && x.q; })[0], q = L ? L.q : null; if(!q){ try{ if(HUB[c] && HUB[c].last && ISQSX) q = ISQSX(HUB[c].last); }catch(e){} } return q ? q.docs.map(function(d){ var x = d.data() || {}; x._id = d.id; return x; }) : null; }
 // one inspection = one shipping plan (customer workspace) or one YTM / PO (Inspection Summary)
@@ -5781,7 +5781,7 @@ function ogDept(k){ var t = OG_DEPT.filter(function(x){ return x[0] === k; })[0]
 function ogTitle(d){ return ogTk(d.tk) + (d.dept && d.dept !== "mgmt" && d.tk !== "head" && d.tk !== "qc" && d.tk !== "qa" && d.dept !== "prod" ? " " + ogDept(d.dept) : ""); }
 function ogFloorDept(dep){ return dep === "qc" || dep === "prod"; }
 function ogUnit(f){ var m = String(f || "").toUpperCase().match(/YTM\s*-?\s*(\d+)/); return m ? "YTM-" + m[1] : ""; }
-function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
+function ogBld(f){ var m = String(f || "").toUpperCase().match(/[-\s]([A-G])\s*$/); return m ? m[1] : /^UNIT\s*6$/i.test(String(f || "").trim()) ? "Unit 6" : /MULTI/i.test(f) ? "Multi needle" : /SAMPLE/i.test(f) ? "Sample room" : "Other"; }
 function ogUnits(){ var o = []; qlFloors().forEach(function(f){ var u = ogUnit(f); if(u && o.indexOf(u) < 0) o.push(u); }); return o.sort(); }
 function ogCovers(area, item){ if(!area || !area.length) return true; if(area.indexOf(item) >= 0) return true; var u = ogUnit(item); return !!u && item !== u && area.indexOf(u) >= 0; }
 function ogMyEff(){ if(OWNER) return ogAll(); return ORGME && ORGME.st === "ok" && Array.isArray(ORGME.mods) ? ORGME.mods.slice() : ogAll(); }
@@ -6614,7 +6614,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261201-225055", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261202-095412", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
