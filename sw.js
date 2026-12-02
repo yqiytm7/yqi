@@ -4,6 +4,8 @@ self.addEventListener("activate", e => { e.waitUntil(self.clients.claim()); });
 // The app page: kept on the phone so YQI opens instantly; the newest copy is fetched in the background.
 const PAGE = "yqi-page-v3", PKEY = "/__yqi_page", LIB = "yqi-lib-v1", JSC = "yqi-js-v1";
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^yqi-page-/.test(k) && k !== PAGE).map(k => caches.delete(k))))); });
+// a copy of app.js saved during a publish can be the older file under the newer link: drop any that does not match its link
+self.addEventListener("activate", e => { e.waitUntil(caches.open(JSC).then(c => c.keys().then(ks => Promise.all(ks.filter(k => /\/app\.js\?/.test(k.url)).map(k => c.match(k).then(r => r ? r.text() : "").then(t => { const vv = new URL(k.url).searchParams.get("v") || ""; if (t.indexOf('var V = "' + vv + '"') < 0) return c.delete(k); }))))).catch(() => {})); });
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET") return;
@@ -18,7 +20,7 @@ self.addEventListener("fetch", e => {
   // app code files carry the version in the link (app.js?v=…): keep them on the phone, so YQI starts at once
   if (/\.js$/.test(u.pathname) && u.searchParams.has("v") && !/\/sw\.js$/.test(u.pathname)) {
     e.respondWith(caches.open(JSC).then(c => c.match(e.request).then(hit => hit || fetch(e.request, { cache: "no-cache" }).then(r => {
-      if (r && r.ok) { const cp = r.clone(); c.keys().then(ks => Promise.all(ks.filter(k => new URL(k.url).pathname === u.pathname && k.url !== e.request.url).map(k => c.delete(k)))).then(() => c.put(e.request, cp)).catch(() => {}); }
+      if (r && r.ok) { const cp = r.clone(); const vv = u.searchParams.get("v") || ""; (/\/app\.js$/.test(u.pathname) ? r.clone().text().then(t => t.indexOf('var V = "' + vv + '"') >= 0) : Promise.resolve(true)).then(okv => { if (!okv) return; return c.keys().then(ks => Promise.all(ks.filter(k => new URL(k.url).pathname === u.pathname && k.url !== e.request.url).map(k => c.delete(k)))).then(() => c.put(e.request, cp)); }).catch(() => {}); }
       return r; }))));
     return;
   }
