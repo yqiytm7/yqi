@@ -464,16 +464,22 @@ var CUSTMODE = false, CUSTOK = ["seed", "cfg", "orders", "items", "specdata", "e
 function emptyCol(){ var no = function(){ return Promise.reject(Object.assign(new Error("Not shared with customers."), {code: "permission-denied"})); }, none = function(i){ return {id: i, exists: false, data: function(){ return undefined; }, metadata: {fromCache: false}}; };
   var d = function(i){ i = i || "x"; return {id: i, get: function(){ return Promise.resolve(none(i)); }, onSnapshot: function(cb){ setTimeout(function(){ cb(none(i)); }, 0); return function(){}; }, set: no, update: no, "delete": no}; };
   return {doc: d, add: no, get: function(){ return Promise.resolve({docs: [], metadata: {fromCache: false}}); }, onSnapshot: function(cb){ setTimeout(function(){ cb({docs: [], metadata: {fromCache: false}, docChanges: function(){ return []; }}); }, 0); return function(){}; }}; }
-var ISQSX = null;
+var ISQSX = null, PACKED = {};
 function makeDb(){
   var root = FS.collection("ws").doc(WS);
   function col(c){ c = String(c); if(CUSTMODE && CUSTOK.indexOf(c) < 0) return emptyCol(); return (/^is_/.test(c) && ISROOT ? ISROOT : root).collection(c); }
   function ds(s){ return {id: s.id, exists: s.exists, data: function(){ var d = s.data(); return d ? dec(d) : d; }, metadata: s.metadata || {fromCache: false}}; }
   function qs(q){ var docs = q.docs.map(ds); return {docs: docs, empty: !docs.length, size: docs.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ docs.forEach(f); }}; }
   // big history is kept as a few "pack" documents (one read each); here they are opened back into single records
+  // new packs (__ids) keep each record's own id and store it as saved (decoded on read); a later single
+  // document with the same id is an edit and is laid over the packed copy
   function qsx(q){ var real = [], pk = [], dead = {}, have = {};
-    q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = 1; } });
-    pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[0] + "_" + i; if(!dead[id] && !have[id]) real.push(fakeDoc(id, x)); }); });
+    q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack, d.__ids]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = real.length - 1; } });
+    var inpk = {}; pk.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
+    pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[2] ? p[2][i] : p[0] + "_" + i, v = p[2] ? dec(x) : x; if(p[2]) PACKED[id] = 1; if(dead[id]) return;
+      if(inpk[id] != null && have[id] == null){ real[inpk[id]] = fakeDoc(id, Object.assign({}, real[inpk[id]].data(), v)); return; }
+      if(have[id] != null){ var sd = real[have[id]].data(); real[have[id]] = fakeDoc(id, Object.assign({}, v, sd)); return; }
+      inpk[id] = real.length; real.push(fakeDoc(id, v)); }); });
     return {docs: real, empty: !real.length, size: real.length, metadata: q.metadata || {fromCache: false}, forEach: function(f){ real.forEach(f); }}; }
   ISQSX = qsx;
   function isPk(r){ return /^pk[A-Z]\d+_\d+$/.test(r.id); }
@@ -482,7 +488,7 @@ function makeDb(){
     return {id: r.id,
       set: function(d){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : r.set(enc(d)); },
       update: function(d){ window.__yqMine = Date.now(); if(ROLE === "viewer") return viewOnly(); var e = enc(d); return r.set(e, {mergeFields: Object.keys(e).map(function(k){ return new firebase.firestore.FieldPath(k); })}); },
-      "delete": function(){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : isPk(r) ? r.set({__del: 1}) : r.delete(); },
+      "delete": function(){ window.__yqMine = Date.now(); return ROLE === "viewer" ? viewOnly() : (isPk(r) || PACKED[r.id]) ? r.set({__del: 1}) : r.delete(); },
       get: function(){ return r.get().then(ds); },
       onSnapshot: function(cb, er){ return r.onSnapshot(function(s){ cb(ds(s)); }, er || function(){}); }};
   }
@@ -504,6 +510,37 @@ function hubSub(c, ref, fn, er){
   if(H.last) setTimeout(function(){ if(H.fns.indexOf(fn) >= 0) fn(H.last); }, 0);
   if(!H.un) H.un = ref.onSnapshot(function(q){ H.last = q; H.fns.slice().forEach(function(f){ try{ f(q); }catch(e){} }); }, er || function(){});
   return function(){ var i = H.fns.indexOf(fn); if(i >= 0) H.fns.splice(i, 1); };
+}
+// ---------- Firebase reads: join many small Inspection Summary records into a few "pack" documents ----------
+// Each app open re-reads every document of these lists; 848 single records = 848 reads, 1 pack = 1 read.
+// Owner only, once a day, when a list has 150+ single records. Packs are written first, singles deleted after,
+// so a stop half way only leaves a copy that the reader already merges by id.
+var PACK_C = ["is_int", "is_ext", "is_imports", "is_fri"], PACK_MAX = 700000;
+function packIsAll(force){
+  if(!OWNER || !ISROOT || !navigator.onLine) return Promise.resolve("skip");
+  var day = new Date().toISOString().slice(0, 10);
+  if(!force && lsGet("yqi_packday") === day) return Promise.resolve("done today");
+  lsSet("yqi_packday", day);
+  var rep = {};
+  return PACK_C.reduce(function(pr, c){ return pr.then(function(){ return packIs(c).then(function(n){ rep[c] = n; }); }); }, Promise.resolve()).then(function(){ return rep; });
+}
+function packIs(c){
+  var ref = ISROOT.collection(c);
+  return ref.get({source: "server"}).then(function(q){
+    var singles = q.docs.filter(function(s){ var d = s.data() || {}; return !Array.isArray(d.__pack) && !d.__del && !/^pk[A-Z]\d+_\d+$/.test(s.id); });
+    if(singles.length < 150) return 0;
+    var groups = [], cur = [], size = 0;
+    singles.forEach(function(s){ var d = s.data(), n = JSON.stringify(d).length + s.id.length + 20;
+      if(cur.length && size + n > PACK_MAX){ groups.push(cur); cur = []; size = 0; } cur.push(s); size += n; });
+    if(cur.length) groups.push(cur);
+    var stamp = Date.now();
+    var w = groups.map(function(g, k){ return ref.doc("pkR" + stamp + "x" + k).set({__pack: g.map(function(s){ return s.data(); }), __ids: g.map(function(s){ return s.id; }), at: stamp, by: EMAIL}); });
+    return Promise.all(w).then(function(){
+      var del = [];
+      for(var i = 0; i < singles.length; i += 400){ var b = FS.batch(); singles.slice(i, i + 400).forEach(function(s){ b.delete(s.ref); }); del.push(b.commit()); }
+      return Promise.all(del);
+    }).then(function(){ return singles.length; });
+  });
 }
 // ---------- customer names: the same buyer is written in different ways in different files ----------
 var CALIAS = {targetstores: "Target", ikeatradinghongkongltd: "IKEA", ikea: "IKEA", carrefourimportsas: "Carrefour", bedsheinternationalco: "Bedsure", bedshe: "Bedsure", schoucompanyas: "Schou JYSK", schoujysk: "Schou JYSK", jysk: "Schou JYSK", walmartstoresinc: "Walmart", sainsburysasialtd: "Sainsbury's", homeretailgroupplc: "Argos", jcpenneypurchasingcorp: "JC Penney", jcpenney: "JC Penney", livecomfortablyllc: "Live Comfortably", atctextiletradingcoltd: "ATC", jayfrancoandsonsinc: "Jay Franco", turnerbianca: "Turner Bianca", eleclerc: "E.Leclerc", leclerc: "E.Leclerc", yunususafmk: "Yunus USA", atc: "ATC", gli: "GLI", glidreamtex: "Dreamtex", dreamtex: "Dreamtex", jla: "JLA Home", jlahome: "JLA Home", revman: "Revman", revmanindustries: "Revman", revmaninternationalinc: "Revman", holtex: "Holtex", holtexdelafronterasderldecv: "Holtex", tradelinks: "Tradelinks", tradelinksinternational: "Tradelinks", stc: "STC", turnerbianca: "Turner Bianca", jlyhome: "JLA Home", sainsbury: "Sainsbury's", sainsburys: "Sainsbury's", thewarehousegroup: "The Warehouse Group"};
@@ -767,7 +804,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261202-095412", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261202-095749", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
