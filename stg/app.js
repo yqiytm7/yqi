@@ -5518,7 +5518,9 @@ function hlMetroFill(o){ var X = o.querySelector(".mtX"); if(!X) return; try{ if
       var avg = function(L2){ var J2 = L2.filter(function(c){ return c.b !== 4; }); return J2.length ? Math.round(J2.reduce(function(a, c){ return a + c.h; }, 0) / J2.length) : null; }, CU = {}; A.forEach(function(c){ (CU[c.cu] = CU[c.cu] || []).push(c); });
       var CS = Object.keys(CU).map(function(k){ return {c: k, n: CU[k].length, h: avg(CU[k]), hold: CU[k].filter(function(c){ return c.b === 3; }).length}; }).sort(function(a, b){ return (a.h == null ? 999 : a.h) - (b.h == null ? 999 : b.h) || b.n - a.n; }), all = avg(A);
       var cuRow = function(k, nm, n, hv, hold){ var cc = hv == null ? "#8a96a8" : smCol(hv); return '<button class="smCu' + ((F.cu || "") === k ? " on" : "") + '" data-c="' + esc(k) + '"><span style="min-width:0"><b>' + esc(nm) + '</b><small>' + n + ' lots' + (hold ? ', ' + hold + ' on hold' : '') + '</small></span><span class="smTh" style="color:' + cc + '"><i data-w="' + (hv || 0) + '"></i></span><span class="v" style="color:' + cc + '">' + (hv == null ? "–" : hv) + '</span></button>'; };
-      $("smC").innerHTML = cuRow("", "All customers", A.length, all, A.filter(function(c){ return c.b === 3; }).length) + CS.map(function(x){ return cuRow(x.c, x.c, x.n, x.h, x.hold); }).join("");
+      F.clim = F.clim || 8; var CSs = CS.slice(0, F.clim), cMore = CS.length - CSs.length;
+      $("smC").innerHTML = cuRow("", "All customers", A.length, all, A.filter(function(c){ return c.b === 3; }).length) + CSs.map(function(x){ return cuRow(x.c, x.c, x.n, x.h, x.hold); }).join("") + (cMore > 0 ? '<button class="smMo" id="smCMo" style="margin-top:8px">Show ' + Math.min(20, cMore) + ' more of ' + cMore + '</button>' : '');
+      var cmo = $("smCMo"); if(cmo) cmo.onclick = function(){ F.clim += 20; draw(); };
       setTimeout(function(){ hl.querySelectorAll(".smTh i").forEach(function(i){ i.style.width = i.dataset.w + "%"; }); }, 40);
       hl.querySelectorAll(".smCu").forEach(function(b){ b.onclick = function(){ F.cu = b.dataset.c; F.b = -1; F.lim = 6; draw(); if(innerWidth < 1100) line.scrollIntoView({behavior: "smooth", block: "start"}); }; }); };
     draw(); }); }
@@ -6651,7 +6653,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261202-173116", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261202-174447", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
