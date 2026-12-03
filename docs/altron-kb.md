@@ -11,6 +11,15 @@
 - External inspection = buyer / 3rd party final. Internal = our own floor / QA checks.
 - DHU = defects per hundred units. NCP = non-conforming pieces.
 
+## Where every number comes from
+- One-liner = weekly Order Book Excel uploaded on the One-liner screen (Quick access → One-liner → Upload one-liner). Gives each YTM: customer, program, floor/unit, PO, qty, cut, packed, exported, planned inspection date, ship date, lines (design / size / set / qty), accessories status. Orders & specs, bookings, inspection forms, cutting line picker and Workload all read it.
+- Workload = sets per week by planned inspection date (or ship date) from the one-liner; shows YTMs, sets, still to pack, customers.
+- Inspection Summary and Quality Intelligence = internal (floor) and external (buyer) inspections from WhatsApp messages tagged #INTERNAL / #EXTERNAL in the inspection groups (server reads every 5 minutes) and from Excel uploads (Import center, Upload file).
+- QC chain reports = filled in the app by QC and production. Wash lots = Wash QC group.
+- Wastage = monthly wastage Excel uploaded on the Wastage screen (Upload data, Data check, Upload history, PPT).
+- CAPA tracker and Repacking = entered in the app.
+- Storage: Firebase (live), copied daily to D1, Supabase and MongoDB as backups.
+
 ## The QC chain (core rule of the app)
 Every later stage opens ONLY from the report number of the previous stage, and only if that report is passed / approved / closed. A failed, unsigned or incomplete report blocks the next stage ("Can't continue"). QC cannot make a standalone report.
 1. Cutting report (opens by YTM; number from floor + section, e.g. 7-3A-CUT-00001)
