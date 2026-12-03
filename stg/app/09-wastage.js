@@ -2106,9 +2106,62 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
 var qiNameCut0 = qiName; qiName = function(t){ return t === "cutp" ? "Cutting report (production)" : qiNameCut0(t); };
 if(QP_T.cutr){ QP_T.cutr[1] = "Cutting report"; QP_T.cutr[2] = "Production + QC · wastage"; }
 QC_TILES.forEach(function(z){ if(z[0] === "cutr"){ z[1] = "Cutting report"; z[2] = "Production + QC · wastage"; } });
-window.YQAPI_CUT = {fs: function(){ return FS; }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
+window.YQAPI_CUT = {fs: function(){ return FS; }, fl: function(f){ return qlFl(f); }, floors: function(){ return qlFloors(); }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
   lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
   ask: function(m, o){ return window.yqAsk(m, o); }, toast: toastQ, err: errTxt, aoa: function(n, r, t){ return yqAoaDl(n, r, t); },
   aql: function(o){ qiFormCut0(o, {type: "cutr", date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}); }};
 var qiFormCut0 = qiForm; qiForm = function(o, x){ if(x && window.YQCUT && (x.cut2 || (x.type === "cutr" && !x._id))){ YQCUT.open(o, x.cut2 ? (x.type === "cutr" ? x.job : x._id) : ""); return; } return qiFormCut0.apply(this, arguments); };
 var qiShowCut0 = qiShow; qiShow = function(o, x){ if(x && x.cut2 && window.YQCUT){ YQCUT.open(o, x.type === "cutr" ? x.job : x._id); return; } return qiShowCut0.apply(this, arguments); };
+
+// ===== QC chain: every stage after cutting opens only from the previous report (passed / approved) =====
+// Cutting → Stitching changeover → Stitching inline → End-line checking → Packing changeover → Packing inline inspection → QA → Load verification
+var CH_PREV = {"co:stitch": ["cutp"], stc: ["co:stitch"], inline: ["co:stitch"], chk: ["stc", "inline"], endline: ["stc", "inline"], "co:pack": ["chk", "endline"], pki: ["co:pack"], packing: ["co:pack"],
+  qainl: ["pki", "packing"], top: ["pki", "packing"], dupro: ["pki", "packing"], prefinal: ["pki", "packing"], pfri: ["pki", "packing"], final: ["pki", "packing"], fri: ["pki", "packing"], ldv: ["final", "fri", "pfri"]};
+var CH_NAME = {cutp: "Cutting report", "co:stitch": "Stitching changeover", "co:pack": "Packing changeover", stc: "Stitching inline", inline: "Stitching inline (hourly)", chk: "End-line checking", endline: "End-line checking", pki: "Packing inline inspection", packing: "Packing random inspection"};
+QL_T.pki[0] = "Packing inline inspection"; QL_T.stc[0] = "Stitching inline (operation-wise)"; QL_T.chk[0] = "End-line checking (stitching in-line)";
+QC_TILES.forEach(function(z){ if(z[0] === "pki"){ z[1] = "Packing inline inspection"; } if(z[0] === "stc"){ z[1] = "Stitching inline"; } if(z[0] === "chk"){ z[1] = "End-line checking"; } });
+if(QP_T.packing){ QP_T.packing[1] = "Packing random inspection"; }
+function chKey(x){ return !x ? "" : x.type === "co" ? "co:" + (x.co || "") : x.type; }
+function chName(k){ return CH_NAME[k] || (k.indexOf("co:") === 0 ? "Changeover" : qiName(k)); }
+function chNo(x){ return x.no || x._id || ""; }
+function chWhy(x, qc){ var k = chKey(x); if(x.del) return "deleted";
+  if(k === "cutp"){ if(!x.ph) return "cutting diagram photo missing"; if(x.status === "pre") return "pre-cut not finished"; if(!qc || qc.qst !== "done") return "cutting QC not done"; return ""; }
+  if(k.indexOf("co:") === 0) return x.res ? "" : "not approved by QC Head";
+  if(x.st && x.st !== "done") return "not finished";
+  return x.res === "Pass" ? "" : x.res === "Fail" ? "failed" : "no result yet"; }
+function chLines(x){ return (x.chain && x.chain.lines) || x.lines || []; }
+function chPrefill(x, key){ var k = chKey(x), c = x.chain || {}, L = chLines(x), ytm = String(x.ytm || (x.h && x.h.ytm) || "").replace(/[^0-9]/g, ""), ol = (window.YQOL || {})[ytm] || (typeof OL !== "undefined" && OL ? OL[ytm] : null) || {};
+  var ch = {cut: k === "cutp" ? chNo(x) : (c.cut || ""), cutId: k === "cutp" ? x._id : (c.cutId || ""), prev: chNo(x), prevId: x._id, prevType: k, path: (c.path || []).concat([{t: k, no: chNo(x)}]), lines: L.map(function(l){ return {d: l.d || "", set: l.set || "", s: l.s || "", q: +l.q || 0}; })};
+  var pf = {ytm: ytm, cust: x.cust || ol.cust || "", chain: ch};
+  if(ol && ol.lines){ var o2 = JSON.parse(JSON.stringify(ol)); o2.ytm = ytm; if(L.length){ var keep = [], off = []; L.forEach(function(l){ var m = (ol.lines || []).filter(function(z){ return (z.d || "") === (l.d || "") && String(z.s || "") === String(l.s || "") && (!l.set || !z.set || z.set === l.set); })[0] || {d: l.d, s: l.s, set: l.set, q: l.q, cut: 0, pk: 0}; keep.push(m); off.push(+l.q || +m.q || 0); }); o2.lines = keep; o2.sel = keep.map(function(){ return true; }); o2.off = off; } pf.ol = o2; }
+  if(FRI_TYPES.indexOf(key) >= 0 && L.length){ pf.styles = L.map(function(l){ return {sid: l.d || "", size: l.s || "", color: l.set || "", oq: +l.q || 0, aq: +l.q || 0, pull: 0}; }); pf.design = [ol.prog, L.length === 1 ? L[0].d : L.length + " designs"].filter(Boolean).join(" · "); }
+  if(key.indexOf("co:") === 0){ pf.design = ol.prog || ""; if(L.length === 1){ pf.color = L[0].d || ""; pf.size = L[0].s || ""; } pf.oq = L.reduce(function(a, l){ return a + (+l.q || 0); }, 0) || ""; }
+  if(key === "ldv"){ pf.ctn = x.ctn || ""; pf.po = x.po || ""; }
+  return pf; }
+function chFind(q){ q = String(q || "").trim(); if(!q) return Promise.resolve([]); var A = [];
+  var add = function(s){ s.docs.forEach(function(d){ if(!A.some(function(z){ return z._id === d.id; })){ var x = d.data(); x._id = d.id; A.push(x); } }); };
+  var y = q.replace(/[^0-9]/g, ""), P = [QICOL().where("no", "==", q).limit(5).get().then(add), QICOL().doc(q).get().then(function(d){ if(d.exists && !A.some(function(z){ return z._id === d.id; })){ var x = d.data(); x._id = d.id; A.push(x); } }).catch(function(){})];
+  if(y && y === q) P.push(QICOL().where("ytm", "==", y).limit(200).get().then(add));
+  return Promise.all(P).then(function(){ return A; }); }
+function chQc(list){ var need = list.filter(function(x){ return chKey(x) === "cutp"; }); return Promise.all(need.map(function(x){ return QICOL().doc(x._id + "_qc").get().then(function(d){ x.__qc = d.exists ? d.data() : null; }).catch(function(){}); })).then(function(){ return list; }); }
+function chGate(o, key, go){ sheetStep(o, function(){ qiList(o); }); var B = o.querySelector("#yqRpB"), prevT = CH_PREV[key], pn = prevT.map(chName).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(" or ");
+  if(!$("yqChCss")){ var st = document.createElement("style"); st.id = "yqChCss"; st.textContent = ".chW{max-width:820px;margin:0 auto}.chC{border:1px solid rgba(127,140,120,.35);border-radius:14px;padding:14px;margin:0 0 12px;background:var(--cd,#fff)}#yqSh.dk .chC{background:#161f14}.chR{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid rgba(127,140,120,.3);border-radius:12px;padding:10px 12px;margin-top:8px}.chR.no{opacity:.6}.chR b{font-size:14.5px}.chS{font-size:12px;opacity:.75}.chBad{color:#b3261e;font-weight:700;font-size:12px}.chF{display:flex;gap:8px;flex-wrap:wrap}.chF input{flex:1 1 220px;min-height:44px;border-radius:10px;border:1px solid rgba(127,140,120,.5);padding:0 12px;font:inherit;background:transparent;color:inherit}.chB{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #3d9a1f;background:#3d9a1f;color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer}.chB.o{background:transparent;color:inherit;border-color:rgba(127,140,120,.6)}.chSteps{font-size:12px;opacity:.8;margin-top:8px;line-height:1.6}"; document.head.appendChild(st); }
+  var flow = ["cutp", "co:stitch", "stc", "chk", "co:pack", "pki", "qa", "ldv"], fk = key === "inline" ? "stc" : key === "endline" ? "chk" : key === "packing" ? "pki" : (QP_T[key] || [])[0] === "qa" ? "qa" : key;
+  B.innerHTML = '<div class="chW"><div class="chC"><div style="font:800 20px Manrope,Inter,sans-serif">' + esc(chName(key) === key ? qiName(key) : chName(key)) + '</div><div class="chS" style="margin-top:4px">This report opens only from a passed / approved <b>' + esc(pn) + '</b>. Write its report number, or the YTM to see its reports.</div>' +
+    '<div class="chSteps">' + flow.map(function(f){ var nm = f === "qa" ? "QA inspection" : f === "ldv" ? "Load verification" : chName(f); return f === fk ? '<b style="color:#2f7a14">' + esc(nm) + '</b>' : esc(nm); }).join(" → ") + '</div>' +
+    '<div class="chF" style="margin-top:12px"><input id="chQ" placeholder="Report no. (e.g. 7-3A-CUT-00001) or YTM" autocomplete="off"><button class="chB" id="chGo">Find</button></div><div id="chL"></div></div></div>';
+  var L = $("chL"), q = $("chQ");
+  var show = function(list, note){ list = list.filter(function(x){ return prevT.indexOf(chKey(x)) >= 0; }).sort(function(a, b){ return (b.at || 0) - (a.at || 0); }).slice(0, 40);
+    L.innerHTML = (note ? '<div class="chS" style="margin-top:10px">' + note + '</div>' : '') + (list.length ? list.map(function(x, i){ var why = chWhy(x, x.__qc); return '<div class="chR' + (why ? ' no' : '') + '"><div><b>' + esc(chNo(x)) + '</b> <span class="chS">' + esc(chName(chKey(x))) + '</span><div class="chS">YTM ' + esc(x.ytm || "—") + ' · ' + esc(x.cust || "") + ' · ' + esc(x.date || "") + (x.chain && x.chain.cut ? ' · cutting ' + esc(x.chain.cut) : '') + '</div>' + (why ? '<div class="chBad">Can’t continue: ' + esc(why) + '</div>' : '') + '</div>' + (why ? '' : '<button class="chB" data-chi="' + i + '">Continue →</button>') + '</div>'; }).join("") : '<div class="chS" style="margin-top:10px">No ' + esc(pn) + ' found.</div>');
+    L.querySelectorAll("[data-chi]").forEach(function(b){ b.onclick = function(){ var x = list[+b.dataset.chi]; go(chPrefill(x, key)); }; }); };
+  var recent = (QIL || []).filter(function(x){ return prevT.indexOf(chKey(x)) >= 0 && (Date.now() - (x.at || 0)) < 45 * 864e5; });
+  chQc(recent).then(function(l){ show(l, l.length ? "Recent " + pn + " reports" : ""); });
+  var find = function(){ var v = q.value.trim(); if(!v) return; L.innerHTML = '<div class="chS" style="margin-top:10px">Searching…</div>'; chFind(v).then(chQc).then(function(l){ show(l, "Results for " + esc(v)); }).catch(function(e){ L.innerHTML = '<div class="chBad" style="margin-top:10px">' + esc(errTxt(e)) + '</div>'; }); };
+  $("chGo").onclick = find; q.onkeydown = function(e){ if(e.key === "Enter") find(); }; }
+// gate every new form of a chain stage
+var qiFormCH0 = qiForm; qiForm = function(o, x){ var k = chKey(x || {}); if(x && !x._id && CH_PREV[k] && !x.chain && !x.fv){ chGate(o, k, function(pf){ qiForm(o, Object.assign({}, x, pf)); }); return; } return qiFormCH0.apply(this, arguments); };
+var qlStartCH0 = qlStart; qlStart = function(o, t, x){ if(CH_PREV[t] && !(x && x.chain)){ chGate(o, t, function(pf){ try{ var dr = JSON.parse(localStorage.getItem(qlDraftKey(t)) || "null"); if(dr && (!dr.chain || dr.chain.prev !== pf.chain.prev)) localStorage.removeItem(qlDraftKey(t)); }catch(e){} qlStartCH0(o, t, pf); }); return; } return qlStartCH0(o, t, x); };
+var qlNewCH0 = qlNew; qlNew = function(t, x){ var v = qlNewCH0(t, x); if(x && x.chain){ v.chain = x.chain; v.ytm = x.ytm || v.ytm; } return v; };
+var qlDocCH0 = qlDoc; qlDoc = function(v, no, fix){ var d = qlDocCH0(v, no, fix); if(v && v.chain){ d.chain = v.chain; d.cut = v.chain.cut || ""; d.lines = v.chain.lines || []; if(!d.ytm) d.ytm = v.ytm || ""; } return d; };
+// reports show where they came from
+var qiHtmlCH0 = qiHtml; qiHtml = function(x, U){ var h = qiHtmlCH0(x, U); try{ var c = x && x.chain; if(!c) return h; var row = '<table class="kv"><tr><td class="k">Linked from</td><td>' + (c.path || []).map(function(p){ return esc(chName(p.t)) + ' <b>' + esc(p.no) + '</b>'; }).join(" → ") + '</td></tr></table>'; var i = h.indexOf('<table class="kv">'); return i < 0 ? h + row : h.slice(0, i) + row + h.slice(i); }catch(e){ return h; } };
