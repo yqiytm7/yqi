@@ -1337,7 +1337,7 @@ function setToken(t, k){ window.YQPUSHTOK = {t: t, k: k}; if(!MY || !t) return; 
   if(ME && ME.fcm && ME.fcm[key] === t) return; var x = {}; x["fcm." + key] = t; FS.collection("people").doc(MY).update(x).then(function(){ ME = ME || {}; ME.fcm = ME.fcm || {}; ME.fcm[key] = t; }).catch(function(){}); }
 function pushSend(mem, title, body, cid, kind, c){ if(!PUSHURL || !AUTHO || !AUTHO.currentUser) return;
   var toks = []; mem.forEach(function(u){ if(u === MY) return; var p = PEOPLE[u]; if(!p || !p.fcm) return; if(kind !== "call" && c && c.mu && c.mu[u]) return; if(p.bl && p.bl[MY]) return; Object.keys(p.fcm).forEach(function(k){ toks.push(p.fcm[k]); }); });
-  if(!toks.length) return; AUTHO.currentUser.getIdToken().then(function(idt){ return fetch(PUSHURL, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({idToken: idt, tokens: toks, title: title, body: String(body || "").slice(0, 180), cid: cid || "", kind: kind || "msg"})}); }).catch(function(){}); }
+  if(!toks.length) return; AUTHO.currentUser.getIdToken().then(function(idt){ return fetch(PUSHURL, {method: "POST", body: JSON.stringify({idToken: idt, tokens: toks, title: title, body: String(body || "").slice(0, 180), cid: cid || "", kind: kind || "msg"})}); }).catch(function(){}); }
 
 // ===================== voice + video calls and meetings (WebRTC, Firestore signalling) =====================
 var CALL = null;

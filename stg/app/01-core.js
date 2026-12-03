@@ -612,7 +612,7 @@ setInterval(obFlush, 30000); setTimeout(function(){ obPaint(); obFlush(); }, 600
 var ERRSENT = {}, ERRN = 0, ERRS = null;
 window.yqErrSend = function(){ if(!AUTH || !AUTH.currentUser || navigator.onLine === false) return; var q = window.__yqErrQ || [];
   while(q.length){ var e = q.shift(), k = e.m + "|" + e.f + "|" + e.l; if(ERRSENT[k] || ERRN >= 8) continue; ERRSENT[k] = 1; ERRN++;
-    (function(e){ AUTH.currentUser.getIdToken().then(function(t){ return fetch(PUSHSRV, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({op: "err", idToken: t, e: e, v: window.YQI_VER || "", ua: String(navigator.userAgent || "").slice(0, 160), p: (location.pathname + location.hash).slice(0, 80)})}); }).catch(function(){}); })(e); } };
+    (function(e){ AUTH.currentUser.getIdToken().then(function(t){ return fetch(PUSHSRV, {method: "POST", body: JSON.stringify({op: "err", idToken: t, e: e, v: window.YQI_VER || "", ua: String(navigator.userAgent || "").slice(0, 160), p: (location.pathname + location.hash).slice(0, 80)})}); }).catch(function(){}); })(e); } };
 setInterval(function(){ try{ yqErrSend(); }catch(e){} }, 15000);
 setTimeout(function errTick(){ if(OWNER && FS) errLoad().then(function(){ try{ if(typeof frUpdate === "function") frUpdate(); }catch(e){} }); setTimeout(errTick, 5 * 60000); }, 9000);
 function errDay(d){ var x = new Date(Date.now() - (d || 0) * 864e5 + 5 * 3600e3); return x.toISOString().slice(0, 10); }
@@ -804,7 +804,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-003712", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-004758", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

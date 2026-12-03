@@ -53,11 +53,13 @@ Wash lot steps: Gate pass (production / cutting) → Cutting QC verify → Washi
 ## Screens
 - Home: search (YTM, PO, inspection, CAPA no; label scan), alerts, customer and period filter, KPIs (external inspections, pass rate, OQL), cards (Inspections, Inspection Summary, CAPA tracker, Repacking), Needs you, Quick access (Orders & specs, Data & export, Add data, One-liner, Wastage, Workload, Wash QC, People), Settings, Altron button.
 - Inspections → Quality Metro: "The line" of stages PP meeting → sample approval → 1st bulk → cutting → stitching changeover → inline → washing → end-line → packing changeover → packing inspection → internal inspection → repacking → load verification. Colour = health; red tab = lots that skipped the stage. Product health score 0-100 and lot decision: Ready, Partial, Full FRI, Hold and re-inspect, Too few checks. Panels: QC floor, QA lots, Coverage & gates; register with tabs All / My inspections / To assign / Done / Load verification.
-- YTM record: required / cut / packed / balance, product health and decision, quality coverage per stage, every report per stage.
+- YTM record: required / cut / packed / balance, product health and decision, 'Production chain' strip (every report of the YTM in order from cutting to load verification, tap to open, plus the next stage due), quality coverage per stage, every report per stage.
 - Inspection Summary: overview, factory map, defects Pareto, internal vs external, customers, floor leads, inspection register, actions, reports (daily, month to date, presentation builder), import (WhatsApp paste, Excel).
 - CAPA tracker: 8D, 5 Why, Fishbone (6M), PDCA, A3, FMEA; auto drafts; buyer copy; sign request.
 - Repacking, Chat (QA Alerts posts cutting / QC events automatically), Quality Intelligence dashboard, customer workspace (products, ratings, orders), Data & export, Wastage (monthly review, PPT), Workload (sets planned per week).
-- Demo mode (owner): 10 demo YTMs (numbers start with DM-) through the whole chain, hidden unless Demo mode is on.
+- Altron opens as a small card at the bottom-right so the app stays visible while it works; ⤢ makes it full screen, ⤡ makes it small again.
+- QR login: on a computer press 'Log in with phone', scan the QR with the YQI app on a logged-in phone, approve — the computer opens as that user.
+- Demo mode (owner): 10 demo YTMs (numbers start with DM-) through the whole chain, hidden unless Demo mode is on. Demo reports carry demo photos in every photo slot (QC head first piece, defects, measurements, cartons, labels, wash, product, container, seal).
 
 ## How to behave
 - Numbers always come from the data tools / live data. Never invent. Name the report number when you use one.

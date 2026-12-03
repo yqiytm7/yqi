@@ -302,6 +302,7 @@
     return best ? best.e : null;
   }
   function runSteps(steps) {
+    var vv = $("jvVoice"); if (vv && !vv.classList.contains("dock")) { vv.classList.remove("mini"); vv.classList.add("dock"); var sz = vv.querySelector("[data-vsz]"); if (sz) sz.textContent = "⤢"; }
     closePanel(); closeVoice(true);
     if (LIVE) LIVE.tool = true;
     var i = 0, fail = ""; DONE = [];
@@ -1047,15 +1048,28 @@
     "#jvVoice .vbar button.mic.on{background:#c0392b;border-color:#e57364}" +
     "#jvVoice .vdo{margin-top:16px;display:flex;gap:10px}#jvVoice .vdo button{border:none;border-radius:22px;padding:10px 22px;font:700 14px Manrope;cursor:pointer}#jvVoice .vdo .ok{background:#4fb06c;color:#fff}#jvVoice .vdo .no{background:rgba(255,255,255,.12);color:#fff}" +
     "#jvVoice.mini{inset:auto;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;padding:0;background:radial-gradient(circle,#13301f,#07120c);box-shadow:0 8px 30px rgba(0,0,0,.45)}#jvVoice.mini>*:not(canvas){display:none!important}#jvVoice.mini canvas{width:120px;height:120px;cursor:pointer}" +
-    "#jvVoice .vtop{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:#8fb59a;font:700 13px Manrope;letter-spacing:.12em}";
+    "#jvVoice .vtop{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:#8fb59a;font:700 13px Manrope;letter-spacing:.12em}" +
+    // dock: small card at the bottom-right, the app stays visible and usable behind it
+    "#jvVoice.dock{inset:auto;right:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(400px,calc(100vw - 20px));max-height:52vh;border-radius:20px;padding:12px 14px 10px;display:grid;grid-template-columns:58px 1fr;column-gap:12px;align-items:center;justify-items:start;box-shadow:0 14px 40px rgba(0,0,0,.45);border:1px solid rgba(143,209,154,.25);animation:jvFade .2s ease}" +
+    "#jvVoice.dock .vtop{display:none}#jvVoice.dock canvas{grid-row:1/3;width:58px;height:58px;cursor:pointer}" +
+    "#jvVoice.dock .vst{margin:0;font-size:10.5px;align-self:end}#jvVoice.dock .vme{margin:2px 0 0;text-align:left;font-size:12.5px;max-width:100%;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;align-self:start}" +
+    "#jvVoice.dock .vai{grid-column:1/3;text-align:left;font-size:15px;line-height:1.4;margin-top:8px;min-height:0;max-height:26vh;max-width:100%;width:100%}#jvVoice.dock .vai:empty{display:none}" +
+    "#jvVoice.dock .vdo{grid-column:1/3;margin-top:8px}#jvVoice.dock .vdo:empty{display:none}" +
+    "#jvVoice.dock .vbar{grid-column:1/3;position:static;margin-top:10px;gap:10px;justify-self:stretch;justify-content:flex-end}" +
+    "#jvVoice.dock .vbar button{width:40px;height:40px;font-size:17px}#jvVoice.dock .vbar button.mic{width:46px;height:46px;font-size:20px}" +
+    "#jvVoice .vbar button[data-vsz]{font-size:19px}";
   function openVoice(opt) {
     opt = opt || {};
     if (VOPEN) return; VOPEN = true; loadSettings(); wakeStop();
     if (!$("jvVCss")) { var st = document.createElement("style"); st.id = "jvVCss"; st.textContent = VCSS; document.head.appendChild(st); }
     var v = document.createElement("div"); v.id = "jvVoice";
     v.innerHTML = '<div class="vtop"><span>✦ ' + AN.toUpperCase() + '</span><span></span></div><canvas width="760" height="760"></canvas><div class="vst"></div><div class="vme"></div><div class="vai"></div><div class="vdo"></div>' +
-      '<div class="vbar"><button data-vchat title="Chat / likh kar">💬</button><button class="mic" data-vmic title="Boliye">🎤</button><button data-vx title="Band">✕</button></div>';
+      '<div class="vbar"><button data-vchat title="Chat / likh kar">💬</button><button data-vsz title="Full screen / chhota">⤢</button><button class="mic" data-vmic title="Boliye">🎤</button><button data-vx title="Band">✕</button></div>';
+    if (SETTINGS.vfull !== true) v.classList.add("dock");
     document.body.appendChild(v);
+    var szb = v.querySelector("[data-vsz]"), szUi = function () { szb.textContent = v.classList.contains("dock") ? "⤢" : "⤡"; szb.title = v.classList.contains("dock") ? "Full screen" : "Chhota karein (app dikhe)"; };
+    szb.onclick = function () { v.classList.remove("mini"); v.classList.toggle("dock"); SETTINGS.vfull = !v.classList.contains("dock"); try { saveSettings(); } catch (e) { } szUi(); };
+    szUi();
     v.querySelector("[data-vx]").onclick = function () { closeVoice(); };
     v.querySelector("[data-vchat]").onclick = function () { closeVoice(); openPanel(); };
     v.querySelector("[data-vmic]").onclick = function () { if (LIVE) { LIVE.muted = !LIVE.muted; renderVoice(); return; } if (SPEAKING) { stopSpeak(); } VOICE_MODE = true; toggleMic(); };
@@ -1068,7 +1082,7 @@
     else if (!GREETED) greet(); else if (!LISTENING && !SPEAKING && !BUSY) toggleMic();
   }
   function closeVoice(keepTalk) {
-    if (LIVE && keepTalk === true) { var vv = $("jvVoice"); if (vv) vv.classList.add("mini"); return; }
+    if (LIVE && keepTalk === true) { var vv = $("jvVoice"); if (vv) { vv.classList.remove("mini"); vv.classList.add("dock"); } return; }
     liveStop();
     if (!VOPEN) return; VOPEN = false; cancelAnimationFrame(VRAF);
     if (!keepTalk) { VOICE_MODE = false; stopSpeak(); try { if (RECOG && LISTENING) RECOG.stop(); } catch (e) { } }
