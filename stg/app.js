@@ -6259,7 +6259,8 @@ var trCovBindCHV0 = trCovBind; trCovBind = function(o, B, r){ trCovBindCHV0.appl
   for(var i = seq.indexOf(last) + 1; i < seq.length; i++){ if(have.indexOf(seq[i]) < 0){ nx = seq[i]; break; } }
   var nm = function(t){ return t === "washp" ? "Panel wash lot" : t === "washa" ? "Article wash lot" : t === "final" ? "QA Final" : t === "ldv" ? "Load verification" : chName(t); };
   var node = function(p, k){ var x = byNo[p.no], res = x ? (x.res || (x.st === "done" ? "Done" : x.st || "")) : (/^wash/.test(p.t) ? "Wash lot" : ""), f = /fail|reject|hold/i.test(res);
-    return (k ? '<span class="chA">→</span>' : '') + '<button class="chN' + (x ? '' : ' w') + '"' + (x ? ' data-chi="' + esc(p.no) + '"' : '') + '><div class="t">' + esc(nm(p.t)) + '</div><div class="n">' + esc(p.no) + (x && x.date ? ' · ' + esc(String(x.date).slice(5)) : '') + '</div>' + (res ? '<span class="r' + (f ? ' f' : '') + '">' + esc(res) + '</span>' : '') + '</button>'; };
+    var fk = function(z){ return z.type === "co" ? "co:" + z.co : z.type; }, failed = x ? L.filter(function(z){ return z !== x && fk(z) === fk(x) && /fail|reject/i.test(z.res || ""); }) : [];
+    return (k ? '<span class="chA">→</span>' : '') + '<div style="flex:none;display:flex;flex-direction:column;gap:6px">' + failed.map(function(z){ return '<button class="chN" data-chi="' + esc(z.no) + '" style="background:rgba(229,72,77,.08);border-color:rgba(229,72,77,.35)"><div class="t">' + esc(nm(p.t)) + ' · 1st check</div><div class="n">' + esc(z.no) + (z.date ? ' · ' + esc(String(z.date).slice(5)) : '') + '</div><span class="r f">' + esc(z.res) + '</span></button>'; }).join("") + '<button class="chN' + (x ? '' : ' w') + '"' + (x ? ' data-chi="' + esc(p.no) + '"' : '') + '><div class="t">' + esc(nm(p.t)) + (failed.length ? ' · re-check' : '') + '</div><div class="n">' + esc(p.no) + (x && x.date ? ' · ' + esc(String(x.date).slice(5)) : '') + '</div>' + (res ? '<span class="r' + (f ? ' f' : '') + '">' + esc(res) + '</span>' : '') + '</button></div>'; };
   if(!$("yqChvCss")){ var s0 = document.createElement("style"); s0.id = "yqChvCss"; s0.textContent = CHV_CSS; document.head.appendChild(s0); }
   var cut0 = best[0] && byNo[best[0].no], where = cut0 ? (cut0.floor || "") + (cut0.sec ? " · " + cut0.sec : "") : "";
   var d = document.createElement("div"); d.className = "chV";
@@ -6914,7 +6915,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-010627", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-011100", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
