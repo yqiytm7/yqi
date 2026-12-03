@@ -515,7 +515,7 @@ function openChat(id, keepStack){
 }
 function listenMsgs(id){ stopMsgs();
   unMsgs = FS.collection("chats").doc(id).collection("m").orderBy("at", "desc").limit(MSGLIM).onSnapshot(function(q){
-    var pend = MSGS.filter(function(m){ return m.pend; }); var got = q.docs.map(function(d){ var m = d.data(); m.id = d.id; return m; }).reverse();
+    var pend = MSGS.filter(function(m){ return m.pend; }); var dmo = (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })(); var got = q.docs.map(function(d){ var m = d.data(); m.id = d.id; return m; }).filter(function(m){ return !m.demo || dmo; }).reverse();
     var ids = {}; got.forEach(function(m){ ids[m.id] = 1; }); MSGS = got.concat(pend.filter(function(m){ return !ids[m.id]; }));
     if(VIEW === "chat" && OPEN === id){ renderMsgs(); saveMsgs(id); } readNow(id); }, function(e){ toast("Messages could not load: " + (e.code || e.message)); }); }
 function stopMsgs(){ if(unMsgs){ try{ unMsgs(); }catch(e){} unMsgs = null; } }

@@ -22,7 +22,7 @@
   var CHK = [["hand", "Hand feel"], ["col", "Colour / shade"], ["shr", "Shrinkage / size"], ["stn", "Stains / spots"], ["dmg", "Fabric / stitch damage"], ["odr", "Smell / dampness"]];
 
   // ---------- data ----------
-  function listen(){ if(UN) return; try{ UN = fs().collection("chats").doc(GID).collection("m").orderBy("at", "desc").limit(400).onSnapshot(function(q){ ROWS = q.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); }).filter(function(m){ return !m.del && m.k === "wash"; }).sort(function(a, b){ return a.at - b.at; }); if(RF) RF(); }, function(e){ ROWS = []; UN = null; if(RF) RF(e); }); }catch(e){} }
+  function listen(){ if(UN) return; try{ UN = fs().collection("chats").doc(GID).collection("m").orderBy("at", "desc").limit(400).onSnapshot(function(q){ ROWS = q.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); }).filter(function(m){ return !m.del && m.k === "wash" && (!m.demo || (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })()); }).sort(function(a, b){ return a.at - b.at; }); if(RF) RF(); }, function(e){ ROWS = []; UN = null; if(RF) RF(e); }); }catch(e){} }
   function chains(){ var G = {}, L = [];
     ROWS.forEach(function(m){ if(m.wt === "gp"){ G[m.id] = {gp: m, qc: [], rt: []}; L.push(G[m.id]); } });
     ROWS.forEach(function(m){ var c = m.gp && G[m.gp]; if(!c) return; if(m.wt === "qc") c.qc.push(m); if(m.wt === "rt") c.rt.push(m); });
