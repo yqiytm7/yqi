@@ -194,7 +194,9 @@
       return { role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] };
     });
     buildCtx(text).catch(function () { return ""; }).then(function (ctx) {
-      var body = { text: text, history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + "\n\n" + screenCtx(), sys: sysPrompt() };
+      var en = /^[\x00-\x7F]*$/.test(text) && (text.match(/\b(the|is|are|was|were|what|which|who|how|many|did|does|right|reports?|waiting|please|tell|show|says?)\b/gi) || []).length >= 2;
+      var cmp = /kaun sahi|who is right|kis ki baat|kaun theek|which one is right/i.test(text);
+      var body = { text: text + (en ? "\n\n(Reply in English only.)" : "") + (cmp ? "\n\n(For 'who is right': first write each person's figure, then the recorded figure from the data, then name the person whose figure matches the record.)" : ""), history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + "\n\n" + screenCtx(), sys: sysPrompt() };
       if (opt.webq) { body.web = true; body.webq = opt.webq; }
       return call("/assistantChat", body);
     }).then(function (d) {
