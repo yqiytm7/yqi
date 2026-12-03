@@ -194,7 +194,9 @@
       return { role: m.role === "user" ? "user" : "model", parts: [{ text: m.text }] };
     });
     buildCtx(text).catch(function () { return ""; }).then(function (ctx) {
-      var body = { text: text, history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + "\n\n" + screenCtx(), sys: sysPrompt() };
+      var en = /^[\x00-\x7F]*$/.test(text) && (text.match(/\b(the|is|are|was|were|what|which|who|how|many|did|does|right|reports?|waiting|please|tell|show|says?)\b/gi) || []).length >= 2;
+      var cmp = /kaun sahi|who is right|kis ki baat|kaun theek|which one is right/i.test(text);
+      var body = { text: text + (en ? "\n\n(Reply in English only.)" : "") + (cmp ? "\n\n(For 'who is right': first write each person's figure, then the recorded figure from the data, then name the person whose figure matches the record.)" : ""), history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + "\n\n" + screenCtx(), sys: sysPrompt() };
       if (opt.webq) { body.web = true; body.webq = opt.webq; }
       return call("/assistantChat", body);
     }).then(function (d) {
@@ -219,8 +221,10 @@
       }
       if (SETTINGS.autoSpeak && t) speak(t);
     }).catch(function (e) {
+      var em = String(e && e.message || e);
+      if ((opt.retry || 0) < 3 && /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|Failed to fetch|NetworkError/i.test(em)) { setTimeout(function () { ask(text, Object.assign({}, opt, { retry: (opt.retry || 0) + 1 })); }, 900 + 900 * (opt.retry || 0)); return; }
       BUSY = false;
-      HISTORY.push({ role: "sys", text: AN + " jawab nahi de saka: " + (e && e.message || e) });
+      HISTORY.push({ role: "sys", text: AN + " abhi jawab nahi de saka (network / server busy). Dobara poochein." });
       render();
     });
   }
@@ -246,6 +250,10 @@
     "Recipe — new CAPA from a problem: tap 'CAPA tracker', wait, tap '+ New CAPA', wait, type into field 'e.g. Buyer found oil stains' the problem text, tap '✨ Make drafts'.",
     "Chat: company chat groups; '#INTERNAL' / '#EXTERNAL' formatted messages in inspection groups auto-feed the Inspection Summary (server checks every 5 min)."
   ].join("\n");
+  function kbText() {
+    var K = window.YQALT_KB; if (!K) return "";
+    return "\n\nYQI KNOWLEDGE (built " + K.built + "):\n" + K.kb + "\n\nLATEST RELEASES (newest first — this is what is new in the app):\n" + (K.changes || []).slice(0, 25).map(function (c) { return c.d + " " + c.s; }).join("\n");
+  }
   function sysPrompt() {
     var now = new Date(), lv = window.YQLV || "", nm = meName(), fn = firstName();
     return [
@@ -257,8 +265,12 @@
       "INTERNET: If the answer needs current outside information you can't know (prices, market rates, news, exchange rates, weather, latest standard changes) reply with ONLY: [[WEB: short English search query]] — nothing else. When web results are given, use them and mention the source name briefly.",
       "DOING THINGS IN THE APP: You can operate the app for the user. The SCREEN block lists buttons/fields visible right now; APP MAP below describes where things are. When the user asks you to open/show/go/filter/download/start something, reply with ONE short line in Urdu saying exactly what you will do and asking for a go-ahead (e.g. 'Theek hai — CAPA tracker khol ke naya CAPA shuru karta hoon. Karun?'), then on the same message add [[DO: [steps]]] — a JSON array of steps: {\"t\":\"tap\",\"x\":\"exact button text\"}, {\"t\":\"type\",\"x\":\"field placeholder or label\",\"v\":\"text\"}, {\"t\":\"home\"}, {\"t\":\"back\"}, {\"t\":\"wait\",\"ms\":800}, and {\"t\":\"excel\",\"what\":\"ext|int|capa\",\"customer\":\"name or empty\",\"from\":\"YYYY-MM-DD\",\"to\":\"YYYY-MM-DD\",\"result\":\"all|fail|pass|open|closed\",\"floor\":\"\"} which builds and downloads a styled Excel file directly from app data (use it for any 'Excel/list/report bana do' request — no taps needed). {\"t\":\"report\",\"period\":\"today|yesterday|week|month|last month\",\"customer\":\"\",\"from\":\"\",\"to\":\"\"} builds a full multi-sheet quality report Excel (summary by customer, failed list, top defects, all inspections, internal by floor, open CAPA); {\"t\":\"msg\",\"to\":\"person name or email\",\"text\":\"message\"} sends a YQI chat message to a colleague (write the message text yourself in clear Roman Urdu, from the user); {\"t\":\"remember\",\"text\":\"fact\"} saves something the user asks you to remember; {\"t\":\"brief\"} reads today's briefing. One command can contain several tasks: put ALL steps in one DO list so they run back-to-back after a single yes; the app then reports what was done in the Alerts tab and notifies the user. Use button texts exactly as in SCREEN/APP MAP; for buttons on the next screen chain taps with a wait. Write the marker literally as [[DO: [...]]] on the same message — never inside a code block, never JSON without the marker. Never say it is already done — the app runs it after the user taps Yes. For pure questions don't add DO.",
       "MORNING BRIEFING / 'kya haal hai' / 'aaj ka status': answer from the data block in 3-4 short spoken sentences (yesterday, this month, OQL over limit, overdue CAPA).",
+      "DATA (QC CHAIN): The data block also has every app report of the QC chain (cutting, changeovers, stitching inline, end-line, wash lots, packing, QA final, load verification), their report numbers, results, floor/section, signatures and links, plus the one-liner for each YTM. The 'Looked up for this question' part is the exact record — trust it first. In voice mode call the yqi_data tool for any YTM, report number, stage, floor or AQL question before answering.",
+      "MEETING & FACT-CHECK: You are often used live in management meetings with several people talking (GM, SGM, managers, QA, production). Treat every question seriously and answer fast. When someone states a fact or asks 'kya yeh sahi hai / is this right / who is right', check it against the data first, then give the verdict in the first words: 'Ji, record ke mutabiq sahi hai — …' or 'Record thoda alag kehta hai — …', with the exact number, date and report number. Be respectful to everyone: never use words like 'ghalat', 'jhoot' or 'wrong' about what a person said — say 'record ke mutabiq …' and give the recorded figure. Cutting has two wastage figures: production wastage (post-cutting, waste ÷ available) and QC wastage (defect meters ÷ consumed meters) — say which one you mean. If the record doesn't have it, say clearly that it is not recorded in YQI and who/where to confirm. Never guess to please someone.",
+      "INTRODUCTION: If asked to introduce yourself (apna taaruf / introduce yourself / who are you), say in 3 short spoken sentences: you are Altron, the quality partner inside YQI; you know every report of every YTM from cutting to container — wastage, inspections, AQL, signatures, CAPA — and can check any figure on the spot; you can open any report, make Excel and meeting reports, and give practical advice. Confident, warm, no boasting, no jokes.",
+      "ADVICE: When asked for a suggestion (mashwara), give 1-2 concrete, practical steps that make the work easier on a Pakistani home-textile floor — who should do what, which check or report, by when, and the expected effect. Grounded in quality practice (AQL, root cause, line checks, shade, measurements). No lectures, no generic theory, no jokes, no flattery, no filler, nothing odd that people could laugh at. LANGUAGE: reply in the language of the latest question — an English question gets a fully English answer, a Roman-Urdu question gets Roman Urdu. Use 'record ke mutabiq / as per the record' only when checking a claim, not for every answer.",
       memoryText(),
-      "APP MAP:\n" + APP_MAP
+      "APP MAP:\n" + APP_MAP + kbText()
     ].join("\n\n");
   }
   // what is on the screen now (so Jarvis can tap the right buttons)
@@ -427,7 +439,9 @@
   function greet() {
     if (GREETED) return; GREETED = true;
     var fn = firstName(), t = "Assalam-o-Alaikum" + (fn ? " " + fn + " bhai" : "") + "! Bataiye, kya karna hai?";
-    HISTORY.push({ role: "model", text: t }); render();
+    HISTORY.push({ role: "model", text: t });
+    var K = window.YQALT_KB; if (K && K.v && SETTINGS.kbSeen !== K.v && K.changes && K.changes.length) { HISTORY.push({ role: "sys", text: "🧠 App ki nayi release seekh li: " + K.changes[0].s }); SETTINGS.kbSeen = K.v; try { saveSettings(); } catch (e) { } }
+    render();
     if (SETTINGS.autoSpeak) speak(t);
   }
 
@@ -472,8 +486,166 @@
       }
       var C = (D.capa || []).filter(function (x) { return x && x.status !== "Closed"; });
       if (C.length) { out.push("\n## Open CAPA (" + C.length + "):"); C.slice(0, 30).forEach(function (x) { out.push([x.no || "", x.customer || "", x.status || "", "due " + (x.due || ""), String(x.issue || "").slice(0, 100)].join(" | ")); }); }
-      var s = out.join("\n"); return s.length > 16000 ? s.slice(0, 16000) : s;
+      var s = out.join("\n"); s = s.length > 14000 ? s.slice(0, 14000) : s;
+      return Promise.all([qcOverview().catch(function () { return ""; }), autoLookups(question)]).then(function (r) {
+        var en = /^[\x00-\x7F]*$/.test(question || "") && (String(question || "").match(/\b(the|is|are|was|were|what|which|who|how|many|did|does|right|reports?|waiting|please|tell|show)\b/gi) || []).length >= 2;
+        return (r[1] ? "## Looked up for this question (exact app records):\n" + r[1] + "\n\n" : "") + r[0] + "\n\n" + s + "\n\nRULES FOR THIS ANSWER: " + (en ? "The question is in ENGLISH — answer in English only. " : "Answer in Roman Urdu. ") + "First words = the answer. Use only numbers present above; if a number is not above, say it is not recorded. Never call a person's statement 'ghalat', 'jhoot' or 'wrong' — say what the record shows.";
+      });
     });
+  }
+
+
+  // ---------------------------------------------------------------- YQI brain: every report of the chain, wash lots, one-liner, AQL
+  var QK_NAME = { cutp: "Cutting report", cutr: "Cutting QC", "co:stitch": "Stitching changeover", "co:pack": "Packing changeover", stc: "Stitching inline", inline: "Stitching inline (hourly)", chk: "End-line checking", endline: "End-line checking", pki: "Packing inline inspection", packing: "Packing random inspection", final: "Final (internal)", ldv: "Load verification", fext: "FRI final (buyer)", prefinal: "Pre-final", reins: "Re-inspection", inlqa: "Inline (QA)", top: "TOP", dupro: "DUPRO", pfri: "Partial FRI", cust: "Customer inspection", pp: "PP meeting", sample: "Sample evaluation", bulk1: "1st bulk output", fri: "QA inspection", old: "Old software report" };
+  var QK_ORDER = ["cutp", "cutr", "washp", "co:stitch", "stc", "inline", "chk", "endline", "washa", "co:pack", "pki", "packing", "final", "ldv"];
+  var SIG_STEPS = { head: "QC head", qmgr: "QC manager", pin: "section incharge", pmg: "production manager" };
+  function demoOn() { try { return localStorage.getItem("yqi_demo") === "1"; } catch (e) { return false; } }
+  function qk(x) { return x.type === "co" || x.co ? "co:" + (x.co || "") : x.type; }
+  function qkName(k) { return QK_NAME[k] || (k === "washp" ? "Panel wash lot" : k === "washa" ? "Article wash lot" : k); }
+  var BR = { at: 0, p: null, qi: [], sig: {}, wash: [] };
+  function brainLoad(force) {
+    if (!force && BR.at && BR.dm === demoOn() && Date.now() - BR.at < 90000) return Promise.resolve(BR);
+    if (BR.p) return BR.p;
+    var FS = firebase.firestore(), dm = demoOn();
+    BR.p = Promise.all([
+      FS.collection("qi").get().catch(function () { return { docs: [] }; }),
+      FS.collection("chats").doc("grp_wash").collection("m").where("wt", "==", "lot").get().catch(function () { return { docs: [] }; }),
+      Promise.resolve(window.yqOlLoad ? window.yqOlLoad() : null).catch(function () { return null; })
+    ]).then(function (r) {
+      var qi = [], sig = {}, seenNo = {};
+      r[0].docs.forEach(function (d) {
+        var x = d.data(); x._id = d.id; if (x.demo && !dm) return;
+        if (x.type === "qsig") { if (x.ref && x.act !== "reject") (sig[x.ref] = sig[x.ref] || {})[x.step] = (x.name || "") + (x.at ? " " + new Date(x.at.toMillis ? x.at.toMillis() : x.at).toISOString().slice(0, 10) : ""); return; }
+        if (x.no && seenNo[x.no]) return; if (x.no) seenNo[x.no] = 1;
+        qi.push(x);
+      });
+      BR.qi = qi; BR.sig = sig;
+      var wn = {}; BR.wash = r[1].docs.map(function (d) { var m = d.data(); m._id = d.id; return m; }).filter(function (m) { if (m.demo && !dm) return false; if (m.no && wn[m.no]) return false; if (m.no) wn[m.no] = 1; return true; });
+      var cp = {}; qi.forEach(function (x) { if (x.type === "cutp" && x.no) cp[x.no] = x; }); qi.forEach(function (x) { if (x.type === "cutr" && !x.floor) { var p = cp[String(x.no || "").replace(/-QC$/, "")]; if (p) { x.floor = p.floor; x.sec = x.sec || p.sec; } } });
+      BR.at = Date.now(); BR.dm = dm; BR.p = null; return BR;
+    }).catch(function (e) { BR.p = null; throw e; });
+    return BR.p;
+  }
+  function dOf(x) { var t = x.date || (x.upd && (x.upd.toMillis ? new Date(x.upd.toMillis()) : new Date(x.upd)).toISOString().slice(0, 10)) || ""; return String(t).slice(0, 10); }
+  function resOf(x) { return x.res || (x.status === "closed" ? "Closed" : "") || (x.st === "done" ? "Done" : x.st === "draft" ? "Draft" : x.st || x.status || ""); }
+  function prevOf(x) {
+    var c = x.chain || {}, P = (c.path || []).map(function (p) { return p.no; }).filter(Boolean);
+    var i = P.indexOf(x.no); if (i > 0) return P[i - 1]; if (i < 0 && P.length) return P[P.length - 1];
+    return c.prev && c.prev !== x.no ? c.prev : "";
+  }
+  function qiLine(x) {
+    var k = qk(x), c = x.chain || {}, b = [qkName(k), x.no || x._id, "YTM " + (x.ytm || "?"), x.cust || "", dOf(x), resOf(x)];
+    var fl = x.floor || x.fl || c.cutFloor; if (fl) b.push(fl + ((x.sec || c.cutSec) ? " · " + (x.sec || c.cutSec) : ""));
+    if (k === "cutr" && x.calc) b.push("consumed " + x.calc.cm + " m, QC wastage " + x.calc.ws + " m (" + x.calc.pc + "%)");
+    if (k === "cutp") { if (x.cutqty) b.push("cut qty " + x.cutqty); if (x.status) b.push("production " + x.status); var av = 0, am = 0; (x.post || []).forEach(function (p) { var a = (+p.slip || 0) - (+p.hand || 0); if (a > 0) { av += a; am += +p.am || 0; } }); if (av) b.push("production wastage " + Math.round(100 * (av - am)) / 100 + " m of " + Math.round(100 * av) / 100 + " m available (" + Math.round(10000 * (av - am) / av) / 100 + "%)"); var rm = (x.pre || []).reduce(function (t, p) { return t + (+p.rm || 0); }, 0); if (rm) b.push("roll meters " + Math.round(100 * rm) / 100); }
+    if (x.chkd != null) b.push("checked " + x.chkd + (x.defd != null ? ", defective " + x.defd : "") + (x.pct != null ? " (" + x.pct + "%)" : ""));
+    if (x.lvl && (k === "final" || k === "ldv" || /fri|final|ins|dupro|top/.test(k))) b.push("level " + x.lvl + (x.aqlMa ? " AQL major " + x.aqlMa + " minor " + (x.aqlMi || "") : ""));
+    if (Array.isArray(x.styles) && x.styles.length) { var oq = 0, pl = 0, ct = 0; x.styles.forEach(function (z) { oq += +z.aq || +z.oq || 0; pl += +z.pull || 0; ct += +z.cart || 0; }); b.push("offered " + oq + " pcs, sample checked " + pl + " pcs" + (x.ctn ? ", cartons " + x.ctn + (ct ? " (opened " + ct + ")" : "") : "")); }
+    if (Array.isArray(x.wd) || Array.isArray(x.pd)) { var sv = { cr: 0, ma: 0, mi: 0 }; (x.wd || []).concat(x.pd || []).forEach(function (d) { var k2 = /^cr/i.test(d.sev) ? "cr" : /^ma/i.test(d.sev) ? "ma" : "mi"; sv[k2] += +d.q || 0; }); b.push("defects critical " + sv.cr + " / major " + sv.ma + " / minor " + sv.mi); }
+    var pv = prevOf(x); if (pv) b.push("opened from " + pv);
+    var s = BR.sig[x.no]; if (/^(stc|chk|pki)$/.test(k)) { var need = Object.keys(SIG_STEPS).filter(function (st) { return !(s && s[st]); }); b.push(need.length ? "waiting for sign: " + need.map(function (st) { return SIG_STEPS[st]; }).join(", ") : "fully signed"); }
+    if (x.insp || x.name || x.email) b.push("by " + (x.insp || x.name || String(x.email).split("@")[0]));
+    return b.filter(Boolean).join(" | ");
+  }
+  function washStat(m) { try { return window.YQWASH && YQWASH.stat ? YQWASH.stat(m) : ""; } catch (e) { return ""; } }
+  function washLine(m) { var s = m.s || {}, st = ["cq", "rv", "wq", "rt", "fa"].filter(function (k) { return s[k]; }).length + 1; return [m.type === "art" ? "Article wash lot" : "Panel wash lot", m.no || m._id, "YTM " + (m.ytm || "?"), m.cust || "", m.floor || "", (m.tot || "") + " pcs", "steps done " + st + "/6", washStat(m) || "", m.chain && m.chain.prev ? "opened from " + m.chain.prev : ""].filter(Boolean).join(" | "); }
+  function olLine(y, o) { if (!o) return "YTM " + y + ": not in the one-liner."; return "One-liner YTM " + y + ": " + [o.cust, o.prog, "floor " + (o.unit || o.unitE || "?"), "qty " + (o.qty || 0), "cut " + (o.cut || 0), "packed " + (o.pk || o.pkg || 0), "inspection " + (o.insp || "-"), "ship " + (o.ship || "-"), (o.lines && o.lines.length ? o.lines.length + " lines" : "")].filter(Boolean).join(" | "); }
+  function nextStage(L) {
+    var done = {}; L.forEach(function (x) { done[qk(x)] = x; });
+    if (!done.cutp) return "Next: cutting report not made yet.";
+    var seq = [["co:stitch", "Stitching changeover"], ["stc", "Stitching inline"], ["chk", "End-line checking"], ["co:pack", "Packing changeover"], ["pki", "Packing inline inspection"], ["final", "QA Final"], ["ldv", "Load verification"]];
+    for (var i = 0; i < seq.length; i++) if (!done[seq[i][0]] && !(seq[i][0] === "stc" && done.inline) && !(seq[i][0] === "chk" && done.endline) && !(seq[i][0] === "pki" && done.packing)) return "Next stage due: " + seq[i][1] + ".";
+    return "Chain complete up to load verification.";
+  }
+  function ytmBrief(y) {
+    y = String(y).trim();
+    return brainLoad().then(function () {
+      var L = BR.qi.filter(function (x) { return String(x.ytm || "").split(/[\/,\s]+/)[0] === y; }).sort(function (a, b) { return QK_ORDER.indexOf(qk(a)) - QK_ORDER.indexOf(qk(b)) || dOf(a).localeCompare(dOf(b)); });
+      var W = BR.wash.filter(function (m) { return String(m.ytm) === y; });
+      var out = [olLine(y, (window.YQOL || {})[y])];
+      out.push("App reports for YTM " + y + " (" + L.length + "):"); L.forEach(function (x) { out.push("- " + qiLine(x)); });
+      if (W.length) { out.push("Wash lots:"); W.forEach(function (m) { out.push("- " + washLine(m)); }); }
+      out.push(nextStage(L));
+      return Promise.resolve(window.YQJDATA ? window.YQJDATA() : null).then(function (D) {
+        D = D || {}; var hit = function (r) { return String(r.ytm || "").indexOf(y) >= 0; };
+        var E = (D.ext || []).filter(hit), I = (D.int || []).filter(hit), C = (D.capa || []).filter(function (c) { return String(c.ytm || "").indexOf(y) >= 0; });
+        if (E.length) { out.push("External inspections:"); E.slice(0, 12).forEach(function (r) { out.push("- " + [r.date, r.customer, r.result, "sample " + (r.sample || "-"), "major " + (r.major || 0), r.defects ? String(r.defects).slice(0, 80) : ""].join(" | ")); }); }
+        if (I.length) { out.push("Internal floor inspections: " + I.length + ", failed " + I.filter(isFail).length + ". Latest: " + I.slice(0, 5).map(function (r) { return r.date + " " + (r.result || ""); }).join("; ")); }
+        if (C.length) out.push("CAPA: " + C.map(function (c) { return (c.no || "") + " " + (c.status || "") + " " + String(c.issue || "").slice(0, 60); }).join("; "));
+        return out.join("\n");
+      });
+    });
+  }
+  function reportBrief(no) {
+    no = String(no).trim().toUpperCase();
+    return brainLoad().then(function () {
+      var x = BR.qi.filter(function (z) { return String(z.no || "").toUpperCase() === no || String(z._id).toUpperCase() === no; })[0];
+      var m = BR.wash.filter(function (z) { return String(z.no || "").toUpperCase() === no; })[0];
+      if (!x && !m) return "No report " + no + " found.";
+      if (m) return washLine(m);
+      var out = [qiLine(x)], c = x.chain || {};
+      if (c.path && c.path.length) out.push("Linked from: " + c.path.map(function (p) { return qkName(p.t) + " " + p.no; }).join(" → "));
+      var s = BR.sig[x.no]; if (s) out.push("Signed: " + Object.keys(s).map(function (k) { return (SIG_STEPS[k] || k) + " " + s[k]; }).join("; "));
+      var nx = BR.qi.filter(function (z) { return z.no !== x.no && prevOf(z) === x.no; }); out.push(nx.length ? "Next report opened from it: " + nx.map(function (z) { return qkName(qk(z)) + " " + z.no; }).join(", ") : "No later report has been opened from it yet.");
+      return out.join("\n");
+    });
+  }
+  function qcFind(f) {
+    f = f || {};
+    return brainLoad().then(function () {
+      var low = function (s) { return String(s || "").toLowerCase(); }, kind = low(f.stage), from = f.from || "", to = f.to || "9999";
+      var L = BR.qi.filter(function (x) {
+        var k = qk(x), d = dOf(x);
+        if (kind && low(qkName(k)).indexOf(kind) < 0 && k !== kind) return false;
+        if (f.floor && low(x.floor || x.fl || (x.chain || {}).cutFloor).indexOf(low(f.floor)) < 0) return false;
+        if (f.customer && low(x.cust).indexOf(low(f.customer)) < 0) return false;
+        if (d < from || d > to) return false;
+        if (f.result === "fail" && !/fail|reject|hold/i.test(resOf(x))) return false;
+        if (f.result === "pass" && !/pass|ok|done|accept/i.test(resOf(x))) return false;
+        if (f.result === "open" && /done|closed|pass|fail/i.test(resOf(x))) return false;
+        if (f.pending_sign) { var s = BR.sig[x.no]; if (!/^(stc|chk|pki)$/.test(k) || (s && Object.keys(SIG_STEPS).every(function (st) { return s[st]; }))) return false; }
+        return true;
+      }).sort(function (a, b) { return dOf(b).localeCompare(dOf(a)); });
+      var out = [L.length + " reports match."];
+      var byK = {}; L.forEach(function (x) { var k = qkName(qk(x)); byK[k] = (byK[k] || 0) + 1; }); out.push("By stage: " + Object.keys(byK).map(function (k) { return k + " " + byK[k]; }).join(", "));
+      L.slice(0, 40).forEach(function (x) { out.push("- " + qiLine(x)); });
+      if (kind.indexOf("wash") >= 0) BR.wash.slice(0, 30).forEach(function (m) { out.push("- " + washLine(m)); });
+      return out.join("\n");
+    });
+  }
+  function qcOverview() {
+    return brainLoad().then(function () {
+      var today = new Date().toISOString().slice(0, 10), wk = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), out = ["## QC chain in the app (app reports" + (demoOn() ? ", demo mode ON: DM- numbers are demo data" : "") + ")"];
+      var cnt = function (from) { var c = {}; BR.qi.filter(function (x) { return dOf(x) >= from; }).forEach(function (x) { var k = qkName(qk(x)); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(function (k) { return k + " " + c[k]; }).join(", ") || "none"; };
+      out.push("Today: " + cnt(today)); out.push("Last 7 days: " + cnt(wk)); out.push("All time: " + BR.qi.length + " reports, " + BR.wash.length + " wash lots.");
+      var cr = BR.qi.filter(function (x) { return qk(x) === "cutr" && x.calc && x.calc.cm; }), fl = {};
+      cr.forEach(function (x) { var f = x.floor || "?", z = fl[f] = fl[f] || { cm: 0, ws: 0, n: 0 }; z.cm += +x.calc.cm || 0; z.ws += +x.calc.ws || 0; z.n++; });
+      if (cr.length) out.push("Cutting QC wastage by floor: " + Object.keys(fl).map(function (f) { var z = fl[f]; return f + " " + (z.cm ? Math.round(10000 * z.ws / z.cm) / 100 : 0) + "% (" + z.n + " reports)"; }).join("; "));
+      var fails = BR.qi.filter(function (x) { return /fail|reject|hold/i.test(resOf(x)); }).slice(0, 15); if (fails.length) { out.push("Failed / rejected app reports:"); fails.forEach(function (x) { out.push("- " + qiLine(x)); }); }
+      var pend = BR.qi.filter(function (x) { var k = qk(x), s = BR.sig[x.no]; return /^(stc|chk|pki)$/.test(k) && x.st === "done" && !(s && Object.keys(SIG_STEPS).every(function (st) { return s[st]; })); });
+      out.push("Reports waiting for signatures: " + (pend.length ? pend.slice(0, 20).map(function (x) { var sg = BR.sig[x.no] || {}; return x.no + " (needs " + Object.keys(SIG_STEPS).filter(function (st) { return !sg[st]; }).map(function (st) { return SIG_STEPS[st]; }).join(", ") + ")"; }).join("; ") : "none — every stitching inline, end-line and packing inline report is fully signed."));
+      var stuck = BR.qi.filter(function (x) { return qk(x) !== "ldv" && qk(x) !== "cutr" && /done|closed|pass/i.test(resOf(x)) && dOf(x) < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && !BR.qi.some(function (z) { return z.no !== x.no && prevOf(z) === x.no; }) && !BR.wash.some(function (m) { return m.chain && m.chain.prev === x.no; }); });
+      if (stuck.length) out.push("Passed but next stage not opened for 2+ days: " + stuck.slice(0, 15).map(function (x) { return qkName(qk(x)) + " " + x.no + " (YTM " + x.ytm + ")"; }).join("; "));
+      return out.join("\n");
+    });
+  }
+  function aqlPlan(a) { if (!window.YQAQL) return "AQL engine not loaded."; var P = YQAQL(a.lot, a.level, a.critical, a.major, a.minor, a.cartons); if (!P) return "Give the lot size."; return "Lot " + P.lot + ", level " + P.level + ", code letter " + P.letter + ", sample " + P.sample + " pcs. Critical AQL " + P.aql.critical + ": accept " + P.critical.ac + " reject " + P.critical.re + ". Major AQL " + P.aql.major + ": sample " + P.major.n + ", accept " + P.major.ac + " reject " + P.major.re + ". Minor AQL " + P.aql.minor + ": sample " + P.minor.n + ", accept " + P.minor.ac + " reject " + P.minor.re + "." + (P.cartonsToOpen ? " Open " + P.cartonsToOpen + " cartons." : ""); }
+  function yqiData(a) {
+    a = a || {}; var w = String(a.what || "").toLowerCase();
+    var p = w === "ytm" ? ytmBrief(a.ytm || a.value || "") : w === "report" ? reportBrief(a.no || a.value || "") : w === "find" ? qcFind(a) : w === "aql" ? Promise.resolve(aqlPlan(a)) : qcOverview();
+    return p.catch(function (e) { return "data error: " + (e && e.message || e); });
+  }
+  window.__altronData = yqiData;
+  // quiet test hook (owner): ask a typed question, no speech, returns the answer text
+  window.__altronAsk = function (t) { return new Promise(function (res) { var sp = SETTINGS.autoSpeak; SETTINGS.autoSpeak = false; HISTORY.push({ role: "user", text: t }); var n0 = HISTORY.length; ask(t); var k = 0, iv = setInterval(function () { if (!BUSY || ++k > 120) { clearInterval(iv); SETTINGS.autoSpeak = sp; res(HISTORY.slice(n0).map(function (m) { return m.role + ": " + (m.text || ""); }).join("\n")); } }, 500); }); };
+  // pick lookups automatically from a typed question (chat path)
+  function autoLookups(q) {
+    q = String(q || ""); return brainLoad().then(function () { var jobs = [], seen = {};
+    (q.match(/\b(?:DM-)?[A-Z0-9]{1,3}-[A-Z0-9]{1,4}-[A-Z]{2,4}-\d{3,6}\b|\bDM-QI-\d{6}-[A-Z]{1,2}\d+\b|\b(?:DM-)?WL-[A-Z0-9-]+\b|\bCUT-\d{6}-[A-Z0-9]+\b/gi) || []).forEach(function (n) { if (!seen[n]) { seen[n] = 1; jobs.push(reportBrief(n)); } });
+    var OLm = window.YQOL || {};
+    (q.match(/\b\d{3,6}\b/g) || []).forEach(function (n) { if (seen[n]) return; if (OLm[n] || BR.qi.some(function (x) { return String(x.ytm) === n; })) { seen[n] = 1; jobs.push(ytmBrief(n)); } });
+    if (/\baql\b|sample size|kitne piece|how many pieces/i.test(q)) { var lot = (q.match(/\b(\d{2,7})\s*(?:pcs|pieces|piece|sets|lot)\b/i) || [])[1]; if (lot) jobs.push(Promise.resolve(aqlPlan({ lot: lot, level: (q.match(/level\s*(I{1,3}|S-?\d)/i) || [])[1] }))); }
+    return Promise.all(jobs.slice(0, 5)).then(function (r) { return r.join("\n\n"); }); }).catch(function () { return ""; });
   }
 
   // ---------------------------------------------------------------- voice in (STT)
@@ -747,11 +919,12 @@
   var LIVE_TOOLS = [{ functionDeclarations: [
     { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
     { name: "web_search", description: "Search the internet for current outside information (prices, rates, news, standards).", parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "short English search query" } }, required: ["query"] } },
-    { name: "screen_info", description: "List the buttons and fields visible on the app screen right now (use after opening a new screen).", parameters: { type: "OBJECT", properties: {} } }
+    { name: "screen_info", description: "List the buttons and fields visible on the app screen right now (use after opening a new screen).", parameters: { type: "OBJECT", properties: {} } },
+    { name: "yqi_data", description: "Exact YQI records. Use before answering any question about a YTM, a report number, a QC stage, a floor, signatures, wash lots, what is stuck, or an AQL sample plan, and to check whether something someone said is true.", parameters: { type: "OBJECT", properties: { what: { type: "STRING", description: "ytm | report | find | overview | aql" }, ytm: { type: "STRING", description: "YTM number for what=ytm" }, no: { type: "STRING", description: "report number for what=report, e.g. DM-3-1-CUT-00010" }, stage: { type: "STRING", description: "for find: cutting, changeover, stitching inline, end-line, wash, packing, final, load verification" }, floor: { type: "STRING" }, customer: { type: "STRING" }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, result: { type: "STRING", description: "fail | pass | open" }, pending_sign: { type: "BOOLEAN" }, lot: { type: "NUMBER", description: "for aql: lot / offered qty" }, level: { type: "STRING", description: "for aql: I, II, III, S-1..S-4" }, major: { type: "STRING", description: "major AQL, e.g. 2.5" }, minor: { type: "STRING", description: "minor AQL, e.g. 4.0" }, critical: { type: "STRING" }, cartons: { type: "NUMBER" } }, required: ["what"] } }
   ] }];
   function livePrompt(ctx) {
     return sysPrompt().replace(/INTERNET:[\s\S]*?(?=\n\nDOING THINGS IN THE APP)/, "").replace("then on the same message add [[DO: [steps]]] — a JSON array of steps:", "then STOP and wait. Only after the user agrees, call the app_action tool with steps_json = a JSON array of steps (never speak the steps or any JSON):").replace(/put ALL steps in one DO list/g, "put ALL steps in one app_action call").replace(/Write the marker literally[^.]*\.[^.]*\./, "").replace("For pure questions don't add DO.", "") + "\n\nLIVE MODE OVERRIDE: never write [[DO: ...]] or [[WEB: ...]] markers — the step list above is passed as steps_json to the app_action tool, and web lookups use the web_search tool." +
-      "\n\nYOU ARE SPEAKING LIVE (voice call). Speak natural Pakistani Urdu like a real person on a call — short, warm, quick. Never read lists or numbers like a robot; round and summarise. Answer only what was asked, then stop and listen. If the user interrupts, stop and listen." +
+      "\n\nYOU ARE SPEAKING LIVE (voice call, often in a meeting room with several people). Start with the answer itself in the first few words — no 'ji bilkul', no 'acha sawal hai'. For any YTM, report, stage, floor, signature, stuck work or AQL question, call yqi_data first (it is instant), then answer. Speak natural Pakistani Urdu like a real person on a call — short, warm, quick. Never read lists or numbers like a robot; round and summarise. Answer only what was asked, then stop and listen. If the user interrupts, stop and listen." +
       "\n\nTOOLS: To do anything in the app, first say in ONE short line what you will do and ask 'Karun?'; when the user agrees (haan/ji/kar do), call app_action with all steps at once, then tell the result in one line. For current outside facts call web_search. If you need to know what is on screen, call screen_info." +
       "\n\n" + (ctx || "") + "\n\n" + screenCtx();
   }
@@ -837,6 +1010,7 @@
         var reply = function (res) { if (LIVE === L && L.ws.readyState === 1) L.ws.send(JSON.stringify({ toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { result: String(res).slice(0, 6000) } }] } })); };
         var a = fc.args || {};
         if (fc.name === "screen_info") return reply(screenCtx());
+        if (fc.name === "yqi_data") { L.tool = true; renderVoice(); return yqiData(a).then(function (r) { L.tool = false; renderVoice(); reply(r); }); }
         if (fc.name === "web_search") { L.tool = true; renderVoice(); return call("/assistantChat", { text: a.query || "", webq: a.query || "", web: true, history: [], scope: { sessionId: SID }, ctx: "(none)", sys: "Answer from the web search results: 2-3 factual sentences in English with numbers and the source name." }).then(function (d) { L.tool = false; reply(d.text || "no result"); }).catch(function (e) { L.tool = false; reply("search failed: " + (e && e.message || e)); }); }
         if (fc.name === "app_action") {
           var steps = null; try { steps = JSON.parse(a.steps_json || "[]"); if (!Array.isArray(steps)) steps = [steps]; } catch (e) { return reply("steps_json was not valid JSON"); }
