@@ -485,7 +485,8 @@
       if (C.length) { out.push("\n## Open CAPA (" + C.length + "):"); C.slice(0, 30).forEach(function (x) { out.push([x.no || "", x.customer || "", x.status || "", "due " + (x.due || ""), String(x.issue || "").slice(0, 100)].join(" | ")); }); }
       var s = out.join("\n"); s = s.length > 14000 ? s.slice(0, 14000) : s;
       return Promise.all([qcOverview().catch(function () { return ""; }), autoLookups(question)]).then(function (r) {
-        return (r[1] ? "## Looked up for this question (exact app records):\n" + r[1] + "\n\n" : "") + r[0] + "\n\n" + s;
+        var en = /^[\x00-\x7F]*$/.test(question || "") && (String(question || "").match(/\b(the|is|are|was|were|what|which|who|how|many|did|does|right|reports?|waiting|please|tell|show)\b/gi) || []).length >= 2;
+        return (r[1] ? "## Looked up for this question (exact app records):\n" + r[1] + "\n\n" : "") + r[0] + "\n\n" + s + "\n\nRULES FOR THIS ANSWER: " + (en ? "The question is in ENGLISH — answer in English only. " : "Answer in Roman Urdu. ") + "First words = the answer. Use only numbers present above; if a number is not above, say it is not recorded. Never call a person's statement 'ghalat', 'jhoot' or 'wrong' — say what the record shows.";
       });
     });
   }
@@ -536,6 +537,8 @@
     if (k === "cutp") { if (x.cutqty) b.push("cut qty " + x.cutqty); if (x.status) b.push("production " + x.status); var av = 0, am = 0; (x.post || []).forEach(function (p) { var a = (+p.slip || 0) - (+p.hand || 0); if (a > 0) { av += a; am += +p.am || 0; } }); if (av) b.push("production wastage " + Math.round(100 * (av - am)) / 100 + " m of " + Math.round(100 * av) / 100 + " m available (" + Math.round(10000 * (av - am) / av) / 100 + "%)"); var rm = (x.pre || []).reduce(function (t, p) { return t + (+p.rm || 0); }, 0); if (rm) b.push("roll meters " + Math.round(100 * rm) / 100); }
     if (x.chkd != null) b.push("checked " + x.chkd + (x.defd != null ? ", defective " + x.defd : "") + (x.pct != null ? " (" + x.pct + "%)" : ""));
     if (x.lvl && (k === "final" || k === "ldv" || /fri|final|ins|dupro|top/.test(k))) b.push("level " + x.lvl + (x.aqlMa ? " AQL major " + x.aqlMa + " minor " + (x.aqlMi || "") : ""));
+    if (Array.isArray(x.styles) && x.styles.length) { var oq = 0, pl = 0, ct = 0; x.styles.forEach(function (z) { oq += +z.aq || +z.oq || 0; pl += +z.pull || 0; ct += +z.cart || 0; }); b.push("offered " + oq + " pcs, sample checked " + pl + " pcs" + (x.ctn ? ", cartons " + x.ctn + (ct ? " (opened " + ct + ")" : "") : "")); }
+    if (Array.isArray(x.wd) || Array.isArray(x.pd)) { var sv = { cr: 0, ma: 0, mi: 0 }; (x.wd || []).concat(x.pd || []).forEach(function (d) { var k2 = /^cr/i.test(d.sev) ? "cr" : /^ma/i.test(d.sev) ? "ma" : "mi"; sv[k2] += +d.q || 0; }); b.push("defects critical " + sv.cr + " / major " + sv.ma + " / minor " + sv.mi); }
     var pv = prevOf(x); if (pv) b.push("opened from " + pv);
     var s = BR.sig[x.no]; if (/^(stc|chk|pki)$/.test(k)) { var need = Object.keys(SIG_STEPS).filter(function (st) { return !(s && s[st]); }); b.push(need.length ? "waiting for sign: " + need.map(function (st) { return SIG_STEPS[st]; }).join(", ") : "fully signed"); }
     if (x.insp || x.name || x.email) b.push("by " + (x.insp || x.name || String(x.email).split("@")[0]));
@@ -617,7 +620,7 @@
       if (cr.length) out.push("Cutting QC wastage by floor: " + Object.keys(fl).map(function (f) { var z = fl[f]; return f + " " + (z.cm ? Math.round(10000 * z.ws / z.cm) / 100 : 0) + "% (" + z.n + " reports)"; }).join("; "));
       var fails = BR.qi.filter(function (x) { return /fail|reject|hold/i.test(resOf(x)); }).slice(0, 15); if (fails.length) { out.push("Failed / rejected app reports:"); fails.forEach(function (x) { out.push("- " + qiLine(x)); }); }
       var pend = BR.qi.filter(function (x) { var k = qk(x), s = BR.sig[x.no]; return /^(stc|chk|pki)$/.test(k) && x.st === "done" && !(s && Object.keys(SIG_STEPS).every(function (st) { return s[st]; })); });
-      if (pend.length) out.push("Reports waiting for signatures: " + pend.slice(0, 20).map(function (x) { return x.no; }).join(", "));
+      out.push("Reports waiting for signatures: " + (pend.length ? pend.slice(0, 20).map(function (x) { var sg = BR.sig[x.no] || {}; return x.no + " (needs " + Object.keys(SIG_STEPS).filter(function (st) { return !sg[st]; }).map(function (st) { return SIG_STEPS[st]; }).join(", ") + ")"; }).join("; ") : "none — every stitching inline, end-line and packing inline report is fully signed."));
       var stuck = BR.qi.filter(function (x) { return qk(x) !== "ldv" && qk(x) !== "cutr" && /done|closed|pass/i.test(resOf(x)) && dOf(x) < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && !BR.qi.some(function (z) { return z.no !== x.no && prevOf(z) === x.no; }) && !BR.wash.some(function (m) { return m.chain && m.chain.prev === x.no; }); });
       if (stuck.length) out.push("Passed but next stage not opened for 2+ days: " + stuck.slice(0, 15).map(function (x) { return qkName(qk(x)) + " " + x.no + " (YTM " + x.ytm + ")"; }).join("; "));
       return out.join("\n");

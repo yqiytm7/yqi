@@ -13,6 +13,9 @@ for ln in log:
     d, _, s = ln.partition("|")
     if s and not s.lower().startswith("merge"):
         changes.append({"d": d, "s": s})
+rel = [c for c in changes if c["s"].lower().startswith("release")]
+if rel:
+    changes = [{"d": c["d"], "s": c["s"].split(":", 1)[1].strip()} for c in rel]
 ver = hashlib.sha1((kb + json.dumps(changes)).encode()).hexdigest()[:10]
 js = "window.YQALT_KB = " + json.dumps({"v": ver, "built": time.strftime("%Y-%m-%d"), "kb": kb, "changes": changes}, ensure_ascii=False) + ";\n"
 open("stg/altron-kb.js", "w", encoding="utf-8").write(js)
