@@ -93,7 +93,7 @@
 
   // ---------- screens ----------
   function draw(){ if(!B) return; var T = ["Reports", "Production", "QC Cutting", "Summary"];
-    B.innerHTML = '<div class="ctW"><div class="ctTop"><h2>✂️ Cutting report' + (S ? ' · YTM ' + esc(S.p.h.ytm || "—") : '') + '</h2><span class="ctSync">Live</span>' +
+    B.innerHTML = '<div class="ctW"><div class="ctTop"><h2>✂️ Cutting report' + (S ? ' · ' + esc(S.p.no || "") + ' · YTM ' + esc(S.p.h.ytm || "—") : '') + '</h2><span class="ctSync">Live</span>' +
       '<div class="ctRole" role="group" aria-label="My team"><button data-role="prod" class="' + (ROLE === "prod" ? "on" : "") + '">Production</button><button data-role="qc" class="' + (ROLE === "qc" ? "on" : "") + '">QC</button></div></div>' +
       '<div class="ctTabs">' + T.map(function(t, i){ return '<button data-tab="' + i + '" class="' + (TAB === i ? "on" : "") + '"' + (i && !S ? " disabled" : "") + '>' + t + '</button>'; }).join("") + '</div><div id="ctBody"></div></div>';
     var body = $("#ctBody"); if(TAB === 0) list(body); else if(TAB === 1) prod(body); else if(TAB === 2) qc(body); else summary(body);
