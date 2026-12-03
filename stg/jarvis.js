@@ -506,10 +506,11 @@
       FS.collection("chats").doc("grp_wash").collection("m").where("wt", "==", "lot").get().catch(function () { return { docs: [] }; }),
       Promise.resolve(window.yqOlLoad ? window.yqOlLoad() : null).catch(function () { return null; })
     ]).then(function (r) {
-      var qi = [], sig = {};
+      var qi = [], sig = {}, seenNo = {};
       r[0].docs.forEach(function (d) {
         var x = d.data(); x._id = d.id; if (x.demo && !dm) return;
         if (x.type === "qsig") { if (x.ref && x.act !== "reject") (sig[x.ref] = sig[x.ref] || {})[x.step] = (x.name || "") + (x.at ? " " + new Date(x.at.toMillis ? x.at.toMillis() : x.at).toISOString().slice(0, 10) : ""); return; }
+        if (x.no && seenNo[x.no]) return; if (x.no) seenNo[x.no] = 1;
         qi.push(x);
       });
       BR.qi = qi; BR.sig = sig;
@@ -520,6 +521,11 @@
   }
   function dOf(x) { var t = x.date || (x.upd && (x.upd.toMillis ? new Date(x.upd.toMillis()) : new Date(x.upd)).toISOString().slice(0, 10)) || ""; return String(t).slice(0, 10); }
   function resOf(x) { return x.res || (x.status === "closed" ? "Closed" : "") || (x.st === "done" ? "Done" : x.st === "draft" ? "Draft" : x.st || x.status || ""); }
+  function prevOf(x) {
+    var c = x.chain || {}, P = (c.path || []).map(function (p) { return p.no; }).filter(Boolean);
+    var i = P.indexOf(x.no); if (i > 0) return P[i - 1]; if (i < 0 && P.length) return P[P.length - 1];
+    return c.prev && c.prev !== x.no ? c.prev : "";
+  }
   function qiLine(x) {
     var k = qk(x), c = x.chain || {}, b = [qkName(k), x.no || x._id, "YTM " + (x.ytm || "?"), x.cust || "", dOf(x), resOf(x)];
     var fl = x.floor || x.fl || c.cutFloor; if (fl) b.push(fl + ((x.sec || c.cutSec) ? " · " + (x.sec || c.cutSec) : ""));
@@ -527,7 +533,7 @@
     if (k === "cutp") { if (x.cutqty) b.push("cut qty " + x.cutqty); if (x.status) b.push("production " + x.status); }
     if (x.chkd != null) b.push("checked " + x.chkd + (x.defd != null ? ", defective " + x.defd : "") + (x.pct != null ? " (" + x.pct + "%)" : ""));
     if (x.lvl && (k === "final" || k === "ldv" || /fri|final|ins|dupro|top/.test(k))) b.push("level " + x.lvl + (x.aqlMa ? " AQL major " + x.aqlMa + " minor " + (x.aqlMi || "") : ""));
-    if (c.prev) b.push("opened from " + c.prev);
+    var pv = prevOf(x); if (pv) b.push("opened from " + pv);
     var s = BR.sig[x.no]; if (/^(stc|chk|pki)$/.test(k)) { var need = Object.keys(SIG_STEPS).filter(function (st) { return !(s && s[st]); }); b.push(need.length ? "waiting for sign: " + need.map(function (st) { return SIG_STEPS[st]; }).join(", ") : "fully signed"); }
     if (x.insp || x.name || x.email) b.push("by " + (x.insp || x.name || String(x.email).split("@")[0]));
     return b.filter(Boolean).join(" | ");
@@ -571,7 +577,7 @@
       var out = [qiLine(x)], c = x.chain || {};
       if (c.path && c.path.length) out.push("Linked from: " + c.path.map(function (p) { return qkName(p.t) + " " + p.no; }).join(" → "));
       var s = BR.sig[x.no]; if (s) out.push("Signed: " + Object.keys(s).map(function (k) { return (SIG_STEPS[k] || k) + " " + s[k]; }).join("; "));
-      var nx = BR.qi.filter(function (z) { return z.chain && z.chain.prev === x.no; }); out.push(nx.length ? "Next report opened from it: " + nx.map(function (z) { return qkName(qk(z)) + " " + z.no; }).join(", ") : "No later report has been opened from it yet.");
+      var nx = BR.qi.filter(function (z) { return z.no !== x.no && prevOf(z) === x.no; }); out.push(nx.length ? "Next report opened from it: " + nx.map(function (z) { return qkName(qk(z)) + " " + z.no; }).join(", ") : "No later report has been opened from it yet.");
       return out.join("\n");
     });
   }
@@ -609,7 +615,7 @@
       var fails = BR.qi.filter(function (x) { return /fail|reject|hold/i.test(resOf(x)); }).slice(0, 15); if (fails.length) { out.push("Failed / rejected app reports:"); fails.forEach(function (x) { out.push("- " + qiLine(x)); }); }
       var pend = BR.qi.filter(function (x) { var k = qk(x), s = BR.sig[x.no]; return /^(stc|chk|pki)$/.test(k) && x.st === "done" && !(s && Object.keys(SIG_STEPS).every(function (st) { return s[st]; })); });
       if (pend.length) out.push("Reports waiting for signatures: " + pend.slice(0, 20).map(function (x) { return x.no; }).join(", "));
-      var stuck = BR.qi.filter(function (x) { return qk(x) !== "ldv" && qk(x) !== "cutr" && /done|closed|pass/i.test(resOf(x)) && dOf(x) < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && !BR.qi.some(function (z) { return z.chain && z.chain.prev === x.no; }) && !BR.wash.some(function (m) { return m.chain && m.chain.prev === x.no; }); });
+      var stuck = BR.qi.filter(function (x) { return qk(x) !== "ldv" && qk(x) !== "cutr" && /done|closed|pass/i.test(resOf(x)) && dOf(x) < new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10) && !BR.qi.some(function (z) { return z.no !== x.no && prevOf(z) === x.no; }) && !BR.wash.some(function (m) { return m.chain && m.chain.prev === x.no; }); });
       if (stuck.length) out.push("Passed but next stage not opened for 2+ days: " + stuck.slice(0, 15).map(function (x) { return qkName(qk(x)) + " " + x.no + " (YTM " + x.ytm + ")"; }).join("; "));
       return out.join("\n");
     });
