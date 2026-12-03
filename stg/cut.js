@@ -149,19 +149,19 @@
     var qs = $("#ctQs"); if(qs) qs.innerHTML = K("Total wastage mtrs", f(T["qc:ws"])) + K("Wastage %", f(qw) + "%", qw > LIMIT ? "bad" : "ok") + K("Result", S.q && S.q.qst === "done" ? (qw > LIMIT ? "Fail" : "Pass") : "—", qw > LIMIT ? "bad" : "ok");
     var bars = $("#ctBars"); if(bars){ var D = DEF.map(function(d){ return [d[1], T["qc:" + d[0]] || 0]; }).filter(function(d){ return d[1] > 0; }).sort(function(a, b){ return b[1] - a[1]; }), mx = D.length ? D[0][1] : 1;
       bars.innerHTML = D.length ? D.map(function(d){ return '<div class="ctBar"><em>' + esc(d[0]) + '</em><i style="width:' + (d[1] / mx * 55) + '%"></i><span>' + f(d[1]) + '</span></div>'; }).join("") : '<p class="ctH">No defects entered yet.</p>'; }
-    var hi = $("#ctHist"); if(hi) hi.innerHTML = (S.p.log || []).concat(S.q ? S.q.qlog || [] : []).map(function(l){ return '<div class="ctH"><b>' + esc(l[0]) + '</b> — ' + esc(l[1]) + '</div>'; }).join(""); }
+    var hi = $("#ctHist"); if(hi) hi.innerHTML = (S.p.log || []).concat(S.q ? S.q.qlog || [] : []).map(function(l){ return '<div class="ctH"><b>' + esc(l.t || l[0]) + '</b> — ' + esc(l.m || l[1]) + '</div>'; }).join(""); }
 
   // ---------- actions ----------
-  function log(m){ S.p.log = S.p.log || []; S.p.log.push([stamp(), m + " · " + myName()]); }
-  function qlog(m){ S.q.qlog = S.q.qlog || []; S.q.qlog.push([stamp(), m + " · " + myName()]); }
+  function log(m){ S.p.log = S.p.log || []; S.p.log.push({t: stamp(), m: m + " · " + myName()}); }
+  function qlog(m){ S.q.qlog = S.q.qlog || []; S.q.qlog.push({t: stamp(), m: m + " · " + myName()}); }
   function newJob(){ var ref = col().doc(), d = new Date(now()), no = "CUT-" + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + ref.id.slice(0, 4).toUpperCase();
-    var p = {cut2: 1, type: "cutp", email: me(), name: myName(), no: no, date: ymd(d), h: {date: ymd(d)}, sg: {}, pre: [{}, {}, {}], post: [{}, {}, {}], dtx: "", ph: "", rem: "", status: "pre", mode: "", log: [[stamp(), "Report created · " + myName()]], at: now(), upd: now(), _id: ref.id};
+    var p = {cut2: 1, type: "cutp", email: me(), name: myName(), no: no, date: ymd(d), h: {date: ymd(d)}, sg: {}, pre: [{}, {}, {}], post: [{}, {}, {}], dtx: "", ph: "", rem: "", status: "pre", mode: "", log: [{t: stamp(), m: "Report created · " + myName()}], at: now(), upd: now(), _id: ref.id};
     J[ref.id] = {id: ref.id, p: clone(p)}; J[ref.id].p._id = ref.id; CUR = ref.id; S = {p: p, q: null}; TAB = 1; DIRTY = {}; flush("p"); draw(); }
   function openJob(id, resume){ var j = J[id]; if(!j || !j.p) return; CUR = id; S = {p: clone(j.p), q: j.q ? clone(j.q) : null}; S.p._id = j.p._id; if(S.q) S.q._id = j.q._id; DIRTY = {};
     if(ROLE === "prod"){ if(resume && S.p.status === "wait" && ownP()){ S.p.status = "post"; log("Lot back on floor — post-cut resumed"); save("p"); } TAB = 1; }
     else { if(!S.q && S.p.status !== "closed") startQC(); TAB = 2; }
     draw(); }
-  function startQC(){ var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [[stamp(), "QC started · " + myName()]], at: now(), upd: now(), _id: CUR + "_qc"};
+  function startQC(){ var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [{t: stamp(), m: "QC started · " + myName()}], at: now(), upd: now(), _id: CUR + "_qc"};
     flush("q"); alertQA("qs_" + CUR, "✂️ Cutting QC started · YTM " + (h.ytm || "—") + " · " + myName()); }
   function act(a, el){
     if(a === "new"){ if(ROLE === "prod") newJob(); return; }

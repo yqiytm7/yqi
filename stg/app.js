@@ -6011,7 +6011,8 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
 // ===== QL module end =====
 
 // ===== Cutting report (stg/cut.js): Production ↔ QC, opens from the Cutting tile =====
-QI_TYPES.push(["cutp", "Cutting report (production)", "note"]);
+var qiNameCut0 = qiName; qiName = function(t){ return t === "cutp" ? "Cutting report (production)" : qiNameCut0(t); };
+if(QP_T.cutr){ QP_T.cutr[1] = "Cutting report"; QP_T.cutr[2] = "Production + QC · wastage"; }
 QC_TILES.forEach(function(z){ if(z[0] === "cutr"){ z[1] = "Cutting report"; z[2] = "Production + QC · wastage"; } });
 window.YQAPI_CUT = {fs: function(){ return FS; }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
   lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
@@ -6666,7 +6667,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261203-135610", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261203-140516", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

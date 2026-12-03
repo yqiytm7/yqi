@@ -2100,7 +2100,8 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
 // ===== QL module end =====
 
 // ===== Cutting report (stg/cut.js): Production ↔ QC, opens from the Cutting tile =====
-QI_TYPES.push(["cutp", "Cutting report (production)", "note"]);
+var qiNameCut0 = qiName; qiName = function(t){ return t === "cutp" ? "Cutting report (production)" : qiNameCut0(t); };
+if(QP_T.cutr){ QP_T.cutr[1] = "Cutting report"; QP_T.cutr[2] = "Production + QC · wastage"; }
 QC_TILES.forEach(function(z){ if(z[0] === "cutr"){ z[1] = "Cutting report"; z[2] = "Production + QC · wastage"; } });
 window.YQAPI_CUT = {fs: function(){ return FS; }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
   lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
