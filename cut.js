@@ -1,0 +1,227 @@
+/* YQI · Cutting report — Production (pre-cut / post-cut / wastage) linked live with Cutting QC (roll-wise defects).
+   Opens from Inspections › Cutting. Data: Firestore "qi" (type "cutp" = production, "cutr" = QC, both cut2:1). Developed by Hamza Khan. */
+(function(){
+  "use strict";
+  var A = null, UN = null, J = {}, ROLE = "", CUR = null, S = null, TAB = 0, Q = "", FLT = "open", B = null, O = null, DIRTY = {}, TM = {};
+  function api(){ return A || (A = window.YQAPI_CUT || null); }
+  function $(s){ return B ? B.querySelector(s) : null; }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+  function n(v){ return parseFloat(String(v == null ? "" : v).replace(/,/g, "")) || 0; }
+  function f(x, d){ d = d == null ? 2 : d; return x ? (+x).toFixed(d) : "0"; }
+  function pad(x){ return (x < 10 ? "0" : "") + x; }
+  function ymd(d){ return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function now(){ return window.yqNow ? yqNow() : Date.now(); }
+  function stamp(){ var d = new Date(now()); return pad(d.getDate()) + " " + "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[d.getMonth()] + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function col(){ return api().fs().collection("qi"); }
+  function me(){ return api().email(); }
+  function myName(){ try{ return api().name() || me().split("@")[0]; }catch(e){ return me().split("@")[0]; } }
+  function lead(){ try{ return !!api().lead(); }catch(e){ return false; } }
+
+  // ---------- form definitions (same as the paper / HTML cutting report) ----------
+  var HF = [["ytm", "YTM No"], ["oq", "Order Qty (order book)", "number"], ["date", "Date", "date"], ["st", "Start Time", "time"], ["et", "End Time", "time"], ["cust", "Customer"], ["floor", "Floor"], ["fab", "Fabric Type"], ["ll", "Layer Length", "number"], ["pp", "Planned Pieces", "number"], ["pm", "Planned Meters", "number"], ["pat", "Pattern"], ["sb", "Spread By"]];
+  var QF = [["date", "Date", "date"], ["qn", "QC Name"], ["emp", "EMP#"], ["shift", "Shift"], ["floor", "Floor"], ["ytm", "YTM #"], ["cust", "Customer"], ["rel", "Relaxation Time"], ["rh", "Range Height"], ["asz", "Article Size"]];
+  var SG = [["prep", "Prepared By"], ["inc", "Incharge"], ["mgr", "Manager"], ["qcs", "QC Sign"], ["qch", "QC Head"]];
+  var PRE = [["design", "Design Name"], ["ver", "Version / Color"], ["w", "Width", "number"], ["roll", "Roll No#"], ["rm", "Roll Meters (fabric received)", "number", 1], ["art", "Article"], ["d2", "Design"], ["v2", "Version / Color"], ["sz", "Size / Dimension"], ["oq", "Order Qty", "number", 1], ["qty", "Cut Qty (actual)", "number", 1], ["cut", "Cut Size (m)", "number"], ["m", "Meters", "calc", 1]];
+  var POST = [["design", "Design Name"], ["ver", "Version / Color"], ["w", "Width", "number"], ["slip", "Roll Slip Meter", "number", 1], ["hand", "In-Hand Balance", "number", 1], ["av", "Available for Cut", "calc", 1], ["am", "Article Meters", "number", 1], ["ws", "Waste Meters", "calc", 1], ["pc", "Wastage %", "calc"], ["why", "Wastage Reason"]];
+  var DEF = [["joint", "Joint"], ["hole", "Hole"], ["sp", "Short Pattern"], ["mp", "Mis-Print"], ["patta", "Patta"], ["stain", "Stain"], ["weave", "Weaving Defects"], ["bleed", "Color Bleed"], ["spot", "Color Spot"], ["bow", "Print Bowing"], ["lcr", "Listing (LCR)"], ["sw", "Short Width"], ["oth", "Others"], ["hid", "Hidden Mtrs"], ["op", "Cutting Operator"]];
+  var QC = [["ob", "OB#"], ["w", "Width", "number"], ["gr", "Fabric Grade"], ["dc", "Design / Color"], ["art", "Article"], ["rn", "Roll Number"], ["rm", "Roll Mtrs", "number", 1], ["cm", "Consume Mtrs", "number", 1]].concat(DEF.map(function(d){ return [d[0], d[1], "number", 1]; })).concat([["ws", "Wastage Mtrs", "calc", 1], ["pc", "%", "calc"]]);
+  var COLS = {pre: PRE, post: POST, qc: QC}, LIMIT = 5;
+  var ST = {pre: ["Pre-cut in progress", "#9A6A00", "#FCE7BF"], wait: ["At next process", "#6941C6", "#ECE6FB"], post: ["Post-cut in progress", "#1F5FAF", "#DCE8F7"], closed: ["Closed", "#2a5216", "#DDF1C6"]};
+  var QL = {pending: ["QC pending", "#9A6A00", "#FCE7BF"], "in": ["QC in progress", "#1F5FAF", "#DCE8F7"], done: ["QC done", "#2a5216", "#DDF1C6"]};
+  function chip(s){ return '<span class="ctChip" style="color:' + s[1] + ';background:' + s[2] + '">' + esc(s[0]) + '</span>'; }
+
+  // ---------- maths ----------
+  function key(r){ return ((r.design || "") + "|" + (r.ver || "")).trim().toLowerCase(); }
+  function autoArt(r){ return key(r) === "|" ? 0 : (S.p.pre || []).filter(function(p){ return key(p) === key(r); }).reduce(function(a, p){ return a + n(p.qty) * n(p.cut); }, 0); }
+  function art(r){ return (r.am !== undefined && r.am !== "") ? n(r.am) : autoArt(r); }
+  var CALC = {pre: {m: function(r){ return n(r.qty) * n(r.cut); }},
+    post: {av: function(r){ return n(r.slip) - n(r.hand); }, ws: function(r){ return CALC.post.av(r) - art(r); }, pc: function(r){ var a = CALC.post.av(r); return a > 0 ? CALC.post.ws(r) / a * 100 : 0; }},
+    qc: {ws: function(r){ return DEF.reduce(function(a, d){ return a + n(r[d[0]]); }, 0); }, pc: function(r){ return n(r.cm) > 0 ? CALC.qc.ws(r) / n(r.cm) * 100 : 0; }}};
+  function rows(t){ return t === "qc" ? (S.q ? S.q.qc : []) : S.p[t] || []; }
+  function val(t, r, k){ return CALC[t] && CALC[t][k] ? CALC[t][k](r) : n(r[k]); }
+  function totals(){ var T = {}; ["pre", "post", "qc"].forEach(function(t){ COLS[t].forEach(function(c){ if(c[3]) T[t + ":" + c[0]] = rows(t).reduce(function(a, r){ return a + (c[0] === "am" && t === "post" ? art(r) : val(t, r, c[0])); }, 0); }); });
+    T["post:pc"] = T["post:av"] > 0 ? T["post:ws"] / T["post:av"] * 100 : 0; T["qc:pc"] = T["qc:cm"] > 0 ? T["qc:ws"] / T["qc:cm"] * 100 : 0; return T; }
+
+  // ---------- data ----------
+  function listen(){ if(UN) return; try{ UN = col().where("cut2", "==", 1).onSnapshot(function(s){
+      s.docChanges().forEach(function(c){ var d = c.doc.data(), id = c.doc.id, jid = d.type === "cutr" ? d.job : id; if(!jid) return; var j = J[jid] = J[jid] || {id: jid};
+        if(c.type === "removed" || d.del){ if(d.type === "cutr") delete j.q; else delete j.p; if(!j.p && !j.q) delete J[jid]; return; }
+        d._id = id; if(d.type === "cutr") j.q = d; else j.p = d; });
+      if(!B || !document.body.contains(B)){ stop(); return; } synced(); }, function(e){ UN = null; if(B) B.querySelector(".ctSync").textContent = "Could not load · " + (api().err ? api().err(e) : e.message); }); }catch(e){} }
+  function stop(){ if(UN){ try{ UN(); }catch(e){} UN = null; } }
+  function synced(){ var s = B.querySelector(".ctSync"); if(s) s.textContent = "Live"; if(CUR && S){ var j = J[CUR]; if(!j || !j.p){ CUR = null; S = null; TAB = 0; draw(); return; }
+      var mine = ROLE === "qc" ? "q" : "p", other = mine === "q" ? "p" : "q";
+      if(!DIRTY[other] && j[other]) S[other] = clone(j[other]);
+      if(!DIRTY[mine] && j[mine] && (!S[mine] || (j[mine].upd || 0) > (S[mine].upd || 0))) S[mine] = clone(j[mine]);
+      var a = document.activeElement; if(TAB === 0 || !(a && B.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) draw(); else recalc(); }
+    else if(TAB === 0) draw(); }
+  function clone(x){ return JSON.parse(JSON.stringify(x)); }
+  function save(which){ DIRTY[which] = 1; var sv = B.querySelector(".ctSync"); if(sv) sv.textContent = "Saving…"; clearTimeout(TM[which]); TM[which] = setTimeout(function(){ flush(which); }, 800); }
+  function flush(which){ var d = S && S[which]; if(!d || !d._id) return; d.upd = now(); var o = clone(d); delete o._id;
+    if(which === "p"){ o.ytm = o.h.ytm || ""; o.cust = o.h.cust || ""; o.date = o.h.date || o.date; }
+    else { var T = totals(); o.ytm = o.q.ytm || (S.p.h.ytm || ""); o.cust = o.q.cust || (S.p.h.cust || ""); o.date = o.q.date || o.date; o.calc = {cm: +f(T["qc:cm"]), ws: +f(T["qc:ws"]), pc: +f(T["qc:pc"])}; o.res = o.qst === "done" ? (T["qc:pc"] > LIMIT ? "Fail" : "Pass") : ""; o.lot = Math.round(T["qc:cm"]); }
+    col().doc(d._id).set(o).then(function(){ DIRTY[which] = 0; var sv = B && B.querySelector(".ctSync"); if(sv) sv.textContent = "Saved ✓"; }).catch(function(e){ var sv = B && B.querySelector(".ctSync"); if(sv) sv.textContent = "Not saved · " + (api().err ? api().err(e) : e.message); }); }
+  function alertQA(k, t){ try{ if(window.YQCHAT && YQCHAT.alert) YQCHAT.alert("cut_" + k, t); }catch(e){} }
+
+  // ---------- who may do what ----------
+  function ownP(){ return !S.p.email || S.p.email === me() || lead(); }
+  function ownQ(){ return !S.q || !S.q.email || S.q.email === me() || lead(); }
+  function canEdit(t){ if(!S) return false; if(t === "qc") return ROLE === "qc" && !!S.q && S.q.qst !== "done" && ownQ(); if(ROLE !== "prod" || !ownP()) return false;
+    var st = S.p.status; return t === "pre" ? st === "pre" : t === "post" ? st === "post" : st !== "closed"; }
+  function canDel(){ try{ return !!api().canDel(); }catch(e){ return false; } }
+
+  // ---------- styles ----------
+  function css(){ if(document.getElementById("yqCutCss")) return; var s = document.createElement("style"); s.id = "yqCutCss"; s.textContent =
+    ".ctW{--bg:#f4f7f1;--cd:#fff;--tx:#16230f;--mu:#5b6b52;--ln:#dfe7d6;--ac:#3d9a1f;--ac2:#2F5A1A;--hd:#eef5e8;--cl:#f1f8ea;--bad:#B3261E;--ok:#2a5216;max-width:1180px;margin:0 auto;padding:4px 4px 90px;color:var(--tx);font-variant-numeric:tabular-nums}" +
+    "#yqSh.dk .ctW{--bg:#0f150d;--cd:#161f14;--tx:#e8f0e2;--mu:#9fb094;--ln:#2a3826;--ac:#7ccc4f;--ac2:#b6f36a;--hd:#1c2a18;--cl:#1a2717;--bad:#ff8a80;--ok:#9be07a}" +
+    ".ctTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 10px}.ctTop h2{margin:0;font-size:18px;flex:1 1 220px}.ctSync{font-size:11.5px;color:var(--mu)}" +
+    ".ctTabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ln);margin-bottom:10px}.ctTabs button{border:0;background:none;padding:10px 12px;font:700 13px inherit;font-family:inherit;color:var(--mu);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;min-height:44px}.ctTabs button.on{color:var(--tx);border-color:var(--ac)}.ctTabs button:disabled{opacity:.4;cursor:default}" +
+    ".ctCard{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:0 0 12px}.ctCard h3{margin:0 0 10px;font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ac2)}" +
+    ".ctG{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.ctG label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mu);font-weight:600}" +
+    ".ctW input,.ctW textarea,.ctW select{font:inherit;font-size:14px;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:9px;padding:8px 9px;min-width:0;width:100%;box-sizing:border-box}.ctW input:focus,.ctW textarea:focus{outline:2px solid var(--ac);border-color:transparent}.ctW input:disabled,.ctW textarea:disabled{opacity:.65}" +
+    ".ctTw{overflow-x:auto;border:1px solid var(--ln);border-radius:10px}.ctT{border-collapse:collapse;width:100%}.ctT th{font-size:11px;background:var(--hd);color:var(--ac2);padding:7px 5px;min-width:76px;text-align:left;position:sticky;top:0}.ctT td{border-top:1px solid var(--ln);padding:2px}.ctT td input{border:0;border-radius:0;background:transparent;padding:8px 6px;min-width:72px}" +
+    ".ctT td.c{background:var(--cl);text-align:center;font-weight:700;min-width:72px;padding:6px}.ctT td.c.bad{color:var(--bad)}.ctT tfoot td{background:var(--hd);font-weight:800;text-align:center;color:var(--ac2);padding:7px 4px}.ctT td.sn{text-align:center;color:var(--mu);min-width:30px}.ctT .x{border:0;background:none;color:var(--bad);font-size:16px;cursor:pointer;min-width:36px;min-height:36px}" +
+    ".ctB{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:700 13.5px inherit;font-family:inherit;cursor:pointer;margin:8px 6px 0 0}#yqSh.dk .ctB{color:#0f150d}.ctB.o{background:transparent;color:var(--ac2)}.ctB.d{background:transparent;border-color:var(--bad);color:var(--bad)}.ctB:disabled{opacity:.4;cursor:not-allowed}" +
+    ".ctH{font-size:12px;color:var(--mu);margin:8px 0 0;line-height:1.45}.ctChip{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;margin-right:4px}" +
+    ".ctJob{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--ln);border-radius:12px;padding:12px;margin-top:8px;background:var(--cd)}.ctJob b{font-size:15px}" +
+    ".ctSteps{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px}.ctSteps span{font-size:11.5px;padding:5px 10px;border-radius:99px;border:1px solid var(--ln);color:var(--mu)}.ctSteps .cur{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800}#yqSh.dk .ctSteps .cur{color:#0f150d}.ctSteps .dn{color:var(--ok);border-color:var(--ok)}" +
+    ".ctK{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.ctK div{background:var(--bg);border:1px solid var(--ln);border-radius:11px;padding:10px 12px}.ctK b{display:block;font-size:21px}.ctK span{font-size:11.5px;color:var(--mu)}.ctK .bad{color:var(--bad)}.ctK .ok{color:var(--ok)}" +
+    ".ctBar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12.5px}.ctBar em{width:120px;font-style:normal;flex:none}.ctBar i{display:block;height:12px;background:var(--ac);border-radius:6px;min-width:2px}" +
+    ".ctRole{display:inline-flex;padding:3px;border-radius:11px;border:1px solid var(--ln);background:var(--bg)}.ctRole button{border:0;background:none;min-height:38px;padding:0 14px;border-radius:9px;font:700 13px inherit;font-family:inherit;color:var(--mu);cursor:pointer}.ctRole button.on{background:var(--cd);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.12)}" +
+    ".ctF{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.ctF input{flex:1 1 220px}.ctImg{max-width:100%;border-radius:10px;margin-top:8px;display:block}";
+    document.head.appendChild(s); }
+
+  // ---------- screens ----------
+  function draw(){ if(!B) return; var T = ["Reports", "Production", "QC Cutting", "Summary"];
+    B.innerHTML = '<div class="ctW"><div class="ctTop"><h2>✂️ Cutting report' + (S ? ' · YTM ' + esc(S.p.h.ytm || "—") : '') + '</h2><span class="ctSync">Live</span>' +
+      '<div class="ctRole" role="group" aria-label="My team"><button data-role="prod" class="' + (ROLE === "prod" ? "on" : "") + '">Production</button><button data-role="qc" class="' + (ROLE === "qc" ? "on" : "") + '">QC</button></div></div>' +
+      '<div class="ctTabs">' + T.map(function(t, i){ return '<button data-tab="' + i + '" class="' + (TAB === i ? "on" : "") + '"' + (i && !S ? " disabled" : "") + '>' + t + '</button>'; }).join("") + '</div><div id="ctBody"></div></div>';
+    var body = $("#ctBody"); if(TAB === 0) list(body); else if(TAB === 1) prod(body); else if(TAB === 2) qc(body); else summary(body);
+    wire(); if(S) recalc(); }
+
+  function list(el){ var q = Q.toLowerCase(), rk = {wait: 0, post: 1, pre: 2, closed: 3}, qk = {pending: 0, "in": 1, done: 2};
+    var L = Object.keys(J).map(function(k){ return J[k]; }).filter(function(j){ return j.p && !j.p.del; }).filter(function(j){ var qs = j.q ? j.q.qst : "pending", open = ROLE === "qc" ? qs !== "done" : j.p.status !== "closed"; return (FLT === "all" || (FLT === "open" ? open : !open)) && ((j.p.h.ytm || "") + " " + (j.p.h.cust || "") + " " + (j.p.no || "")).toLowerCase().indexOf(q) >= 0; })
+      .sort(function(a, b){ var r = ROLE === "qc" ? qk[a.q ? a.q.qst : "pending"] - qk[b.q ? b.q.qst : "pending"] : rk[a.p.status] - rk[b.p.status]; return r || (b.p.upd || 0) - (a.p.upd || 0); });
+    el.innerHTML = '<div class="ctCard"><h3>Reports</h3>' + (ROLE === "prod" ? '<button class="ctB" data-act="new" style="margin-top:0">+ New cutting report</button>' : '<p class="ctH" style="margin:0">Production opens a report and writes the YTM — you get an alert here and in QA alerts. Tap a report to fill your QC checks.</p>') +
+      '<div class="ctF"><input id="ctQ" placeholder="Search YTM, customer or report no" value="' + esc(Q) + '"><div class="ctRole">' + [["open", "Open"], ["done", "Closed"], ["all", "All"]].map(function(x){ return '<button data-flt="' + x[0] + '" class="' + (FLT === x[0] ? "on" : "") + '">' + x[1] + '</button>'; }).join("") + '</div></div>' +
+      (L.length ? L.map(function(j){ var p = j.p, qs = j.q ? j.q.qst : "pending", lb = ROLE === "qc" ? (qs === "done" ? "View QC" : "▶ Open QC checks") : {pre: "Continue pre-cut", wait: "▶ Resume post-cut", post: "Continue post-cut", closed: "View"}[p.status];
+        return '<div class="ctJob"><div><b>YTM ' + esc(p.h.ytm || "— not entered —") + '</b> <span class="ctH" style="margin:0">' + esc(p.no || "") + '</span><div style="margin-top:6px">' + chip(ST[p.status] || ST.pre) + chip(QL[qs]) + (j.q && j.q.calc && j.q.calc.cm ? '<span class="ctH">QC wastage ' + f(j.q.calc.pc) + '%</span>' : '') + '</div><div class="ctH">' + esc([p.h.cust, p.h.fab, p.h.floor, p.h.date].filter(Boolean).join(" · ")) + ' · by ' + esc(p.name || p.email || "") + '</div></div><div><button class="ctB" style="margin:0" data-open="' + esc(j.id) + '"' + (ROLE === "prod" && p.status === "wait" ? ' data-resume="1"' : '') + '>' + lb + '</button></div></div>'; }).join("")
+        : '<p class="ctH">No reports here yet.' + (ROLE === "prod" ? ' Tap “+ New cutting report”.' : '') + '</p>') +
+      '<p class="ctH">Flow: Production writes pre-cut → “Send to next process” → lot comes back → “Resume post-cut” → close. QC fills roll-wise defects on the same report. Both teams see each other live.</p></div>' +
+      '<div class="ctCard"><h3>Old quick check</h3><p class="ctH" style="margin:0 0 4px">Need the old “Cutting random” AQL panel check?</p><button class="ctB o" data-act="aql" style="margin-top:4px">Open cutting random (AQL)</button></div>'; }
+
+  function fields(list, obj, dis){ return list.map(function(c){ var v = (obj[c[0]] == null ? "" : obj[c[0]]); return '<label>' + esc(c[1]) + '<input data-o="' + (obj === S.p.h ? "h" : obj === S.p.sg ? "sg" : "q") + '" data-k="' + c[0] + '" type="' + (c[2] || "text") + '"' + (c[2] === "number" ? ' inputmode="decimal"' : '') + ' value="' + esc(v) + '"' + (dis ? " disabled" : "") + '></label>'; }).join(""); }
+  function table(t, dis){ var c = COLS[t], R = rows(t);
+    return '<div class="ctTw"><table class="ctT"><thead><tr><th>#</th>' + c.map(function(x){ return '<th>' + esc(x[1]) + '</th>'; }).join("") + '<th></th></tr></thead><tbody>' +
+      R.map(function(r, i){ return '<tr><td class="sn">' + (i + 1) + '</td>' + c.map(function(x){ return x[2] === "calc" ? '<td class="c" data-ct="' + t + '" data-i="' + i + '" data-c="' + x[0] + '"></td>' : '<td><input data-t="' + t + '" data-i="' + i + '" data-c="' + x[0] + '" type="' + (x[2] || "text") + '"' + (x[2] === "number" ? ' inputmode="decimal"' : '') + ' value="' + esc(r[x[0]] == null ? "" : r[x[0]]) + '"' + (x[0] === "am" ? ' placeholder="auto"' : '') + (dis ? " disabled" : "") + ' aria-label="' + esc(x[1]) + ' row ' + (i + 1) + '"></td>'; }).join("") + '<td class="sn">' + (dis ? '' : '<button class="x" data-del="' + t + ':' + i + '" aria-label="Remove row ' + (i + 1) + '">✕</button>') + '</td></tr>'; }).join("") +
+      '</tbody><tfoot><tr><td>Σ</td>' + c.map(function(x){ return '<td data-tot="' + t + ':' + x[0] + '"></td>'; }).join("") + '<td></td></tr></tfoot></table></div>' + (dis ? '' : '<button class="ctB o" data-add="' + t + '">+ Add ' + (t === "qc" ? "roll" : "row") + '</button>'); }
+
+  function prod(el){ var p = S.p, st = p.status, P = ROLE === "prod" && ownP(), o = ["pre", "wait", "post", "closed"], b = function(a, l, c){ return '<button class="ctB ' + (c || "") + '" data-act="' + a + '">' + l + '</button>'; };
+    var bar = '<div class="ctSteps">' + o.map(function(k){ return '<span class="' + (k === st ? "cur" : o.indexOf(k) < o.indexOf(st) ? "dn" : "") + '">' + ST[k][0] + '</span>'; }).join("") + '</div>' + chip(QL[S.q ? S.q.qst : "pending"]) +
+      (P ? (st === "pre" ? b("send", "Pre-cut done → send to next process") + b("closePre", "Pre-cut done → close (no post-cut)", "o") : st === "wait" ? b("resume", "▶ Resume post-cut") : st === "post" ? b("closePost", "Complete & close report") : b("reopen", "Re-open", "o")) : '<p class="ctH">' + (ROLE === "prod" ? "View only — made by " + esc(p.name || p.email) + "." : "View only — Production fills this part.") + '</p>');
+    el.innerHTML = '<div class="ctCard">' + bar + '</div>' +
+      '<div class="ctCard"><h3>Job details</h3><div class="ctG">' + fields(HF, p.h, !P || st === "closed") + '</div><p class="ctH" id="ctOm"></p></div>' +
+      '<div class="ctCard"><h3>Pre-cutting information</h3>' + table("pre", !canEdit("pre")) + '<p class="ctH">Meters = Cut Qty × Cut Size (auto).</p></div>' +
+      '<div class="ctCard"><h3>Post-cutting information</h3><p class="ctH" style="margin:0 0 8px">' + (st === "post" || !P ? "" : st === "closed" ? (p.mode === "pre" ? "Closed as pre-cut only — no post-cut." : "Report closed.") : st === "wait" ? "Waiting for the lot to come back — tap “Resume post-cut”." : "Post-cut opens after pre-cut is done and the lot is back on the floor.") + '</p>' + table("post", !canEdit("post")) + '<p class="ctH">Available = Roll Slip − In-Hand Balance · Article Meters fills itself from Pre-cutting (same design + color), or type your own · Waste = Available − Article Meters · Wastage % = Waste ÷ Available.</p></div>' +
+      '<div class="ctCard"><h3>Cutting diagram</h3><textarea id="ctDtx" rows="3" placeholder="Notes / marker details"' + (!P || st === "closed" ? " disabled" : "") + '>' + esc(p.dtx || "") + '</textarea>' + (!P || st === "closed" ? '' : '<label class="ctB o" style="width:auto">📷 ' + (p.ph ? "Change photo" : "Add photo") + '<input type="file" id="ctPh" accept="image/*" style="display:none"></label>') + (p.ph && P && st !== "closed" ? '<button class="ctB d" data-act="phx">Remove photo</button>' : '') + '<img id="ctImg" class="ctImg" alt="Cutting diagram" style="display:none"></div>' +
+      '<div class="ctCard"><h3>Remarks &amp; sign-off</h3><textarea id="ctRem" rows="2" placeholder="Remarks"' + (!P || st === "closed" ? " disabled" : "") + '>' + esc(p.rem || "") + '</textarea><div class="ctG" style="margin-top:10px">' + fields(SG, p.sg, !P || st === "closed") + '</div></div>';
+    if(p.ph && window.YQCHAT && YQCHAT.fileUrl) YQCHAT.fileUrl(p.ph).then(function(u){ var im = $("#ctImg"); if(im){ im.src = u; im.style.display = "block"; } }).catch(function(){}); }
+
+  function qc(el){ var q = S.q, b = function(a, l, c){ return '<button class="ctB ' + (c || "") + '" data-act="' + a + '">' + l + '</button>'; };
+    if(!q){ el.innerHTML = '<div class="ctCard"><h3>QC — Inline inspection &amp; range-wise cutting wastage</h3><p class="ctH" style="margin:0">' + (ROLE === "qc" ? "No QC checks on this report yet." : "QC has not started this report yet.") + '</p>' + (ROLE === "qc" ? b("qstart", "▶ Start QC checks") : '') + '</div>'; return; }
+    var ed = canEdit("qc"), qs = q.qst || "pending";
+    el.innerHTML = '<div class="ctCard"><div class="ctSteps">' + ["pending", "in", "done"].map(function(k){ return '<span class="' + (k === qs ? "cur" : "") + '">' + QL[k][0] + '</span>'; }).join("") + '</div><p class="ctH" style="margin:0">Production: ' + esc(ST[S.p.status][0]) + ' · QC by ' + esc(q.name || q.email || "") + '</p>' +
+      (ROLE === "qc" && ownQ() ? (qs === "done" ? b("qreopen", "Re-open QC", "o") : b("qdone", "✔ QC complete — tell production")) : '') + '</div>' +
+      '<div class="ctCard"><h3>QC details — Inline inspection &amp; range-wise cutting wastage</h3><div class="ctG">' + fields(QF, q.q, !ed) + '</div></div>' +
+      '<div class="ctCard"><h3>Inspection log (all defects in meters)</h3>' + table("qc", !ed) + '<p class="ctH">Wastage Mtrs = sum of all defect columns · % = Wastage ÷ Consume Mtrs · over ' + LIMIT + '% = Fail.</p><div class="ctK" id="ctQs" style="margin-top:10px"></div></div>'; }
+
+  function summary(el){ el.innerHTML = '<div class="ctCard"><h3>Production summary</h3><div class="ctK" id="ctK1"></div></div><div class="ctCard"><h3>Quality summary</h3><div class="ctK" id="ctK2"></div></div><div class="ctCard"><h3>Defect breakdown (meters)</h3><div id="ctBars"></div></div><div class="ctCard"><h3>History</h3><div id="ctHist"></div></div>' +
+      '<div class="ctCard"><button class="ctB" data-act="xls" style="margin-top:0">⬇ Excel</button>' + (canDel() ? '<button class="ctB d" data-act="delj">Delete this report</button>' : '') + '</div>'; }
+
+  function K(a, v, c){ return '<div><b class="' + (c || "") + '">' + esc(v) + '</b><span>' + esc(a) + '</span></div>'; }
+  function recalc(){ if(!S || !B) return; var T = totals();
+    B.querySelectorAll("td.c").forEach(function(e){ var t = e.dataset.ct, r = rows(t)[e.dataset.i], v = r ? CALC[t][e.dataset.c](r) : 0; e.textContent = r && Object.keys(r).length ? f(v) : ""; if(e.dataset.c === "ws" && t === "post") e.classList.toggle("bad", v > 0); if(e.dataset.c === "pc" && t === "qc") e.classList.toggle("bad", v > LIMIT); });
+    B.querySelectorAll('input[data-c="am"]').forEach(function(e){ var r = S.p.post[e.dataset.i]; if(r) e.placeholder = f(autoArt(r)) + " auto"; });
+    B.querySelectorAll("[data-tot]").forEach(function(e){ var v = T[e.dataset.tot]; e.textContent = v === undefined ? "" : f(v); });
+    var h = S.p.h, pp = n(h.pp), qty = T["pre:qty"], oq = n(h.oq), pw = T["post:pc"], qw = T["qc:pc"];
+    var k1 = $("#ctK1"); if(k1) k1.innerHTML = K("Order qty (book)", f(oq, 0)) + K("Cut vs order", f(qty - oq, 0), oq && qty < oq ? "bad" : "ok") + K("Planned pieces", f(pp, 0)) + K("Cut pieces", f(qty, 0), pp && qty >= pp ? "ok" : "") + K("Piece variance", f(qty - pp, 0), qty < pp ? "bad" : "ok") + K("Planned meters", f(n(h.pm))) + K("Roll meters", f(T["pre:rm"])) + K("Article meters", f(T["post:am"])) + K("Waste meters", f(T["post:ws"]), T["post:ws"] > 0 ? "bad" : "") + K("Wastage %", f(pw) + "%", pw > LIMIT ? "bad" : "ok");
+    var k2 = $("#ctK2"); if(k2) k2.innerHTML = S.q ? K("Rolls inspected", String(S.q.qc.filter(function(r){ return r.rn || n(r.rm); }).length)) + K("Roll mtrs", f(T["qc:rm"])) + K("Consumed mtrs", f(T["qc:cm"])) + K("Total defect mtrs", f(T["qc:ws"]), T["qc:ws"] > 0 ? "bad" : "") + K("QC wastage %", f(qw) + "%", qw > LIMIT ? "bad" : "ok") : '<p class="ctH">QC has not started yet.</p>';
+    var qs = $("#ctQs"); if(qs) qs.innerHTML = K("Total wastage mtrs", f(T["qc:ws"])) + K("Wastage %", f(qw) + "%", qw > LIMIT ? "bad" : "ok") + K("Result", S.q && S.q.qst === "done" ? (qw > LIMIT ? "Fail" : "Pass") : "—", qw > LIMIT ? "bad" : "ok");
+    var bars = $("#ctBars"); if(bars){ var D = DEF.map(function(d){ return [d[1], T["qc:" + d[0]] || 0]; }).filter(function(d){ return d[1] > 0; }).sort(function(a, b){ return b[1] - a[1]; }), mx = D.length ? D[0][1] : 1;
+      bars.innerHTML = D.length ? D.map(function(d){ return '<div class="ctBar"><em>' + esc(d[0]) + '</em><i style="width:' + (d[1] / mx * 55) + '%"></i><span>' + f(d[1]) + '</span></div>'; }).join("") : '<p class="ctH">No defects entered yet.</p>'; }
+    var hi = $("#ctHist"); if(hi) hi.innerHTML = (S.p.log || []).concat(S.q ? S.q.qlog || [] : []).map(function(l){ return '<div class="ctH"><b>' + esc(l.t || l[0]) + '</b> — ' + esc(l.m || l[1]) + '</div>'; }).join(""); }
+
+  // ---------- actions ----------
+  function log(m){ S.p.log = S.p.log || []; S.p.log.push({t: stamp(), m: m + " · " + myName()}); }
+  function qlog(m){ S.q.qlog = S.q.qlog || []; S.q.qlog.push({t: stamp(), m: m + " · " + myName()}); }
+  function newJob(){ var ref = col().doc(), d = new Date(now()), no = "CUT-" + String(d.getFullYear()).slice(2) + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + ref.id.slice(0, 4).toUpperCase();
+    var p = {cut2: 1, type: "cutp", email: me(), name: myName(), no: no, date: ymd(d), h: {date: ymd(d)}, sg: {}, pre: [{}, {}, {}], post: [{}, {}, {}], dtx: "", ph: "", rem: "", status: "pre", mode: "", log: [{t: stamp(), m: "Report created · " + myName()}], at: now(), upd: now(), _id: ref.id};
+    J[ref.id] = {id: ref.id, p: clone(p)}; J[ref.id].p._id = ref.id; CUR = ref.id; S = {p: p, q: null}; TAB = 1; DIRTY = {}; flush("p"); draw(); }
+  function openJob(id, resume){ var j = J[id]; if(!j || !j.p) return; CUR = id; S = {p: clone(j.p), q: j.q ? clone(j.q) : null}; S.p._id = j.p._id; if(S.q) S.q._id = j.q._id; DIRTY = {};
+    if(ROLE === "prod"){ if(resume && S.p.status === "wait" && ownP()){ S.p.status = "post"; log("Lot back on floor — post-cut resumed"); save("p"); } TAB = 1; }
+    else { if(!S.q && S.p.status !== "closed") startQC(); TAB = 2; }
+    draw(); }
+  function startQC(){ var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [{t: stamp(), m: "QC started · " + myName()}], at: now(), upd: now(), _id: CUR + "_qc"};
+    flush("q"); alertQA("qs_" + CUR, "✂️ Cutting QC started · YTM " + (h.ytm || "—") + " · " + myName()); }
+  function act(a, el){
+    if(a === "new"){ if(ROLE === "prod") newJob(); return; }
+    if(a === "aql"){ try{ api().aql(O); }catch(e){} return; }
+    if(a === "xls"){ xls(); return; }
+    if(a === "delj"){ api().ask("", {title: "Delete this cutting report?", ok: "Delete", danger: 1}).then(function(y){ if(!y) return; var id = CUR; Promise.all([col().doc(id).delete(), S.q ? col().doc(S.q._id).delete() : null]).then(function(){ delete J[id]; CUR = null; S = null; TAB = 0; draw(); }).catch(function(e){ api().toast(api().err ? api().err(e) : "Not deleted"); }); }); return; }
+    if(a === "phx"){ S.p.ph = ""; save("p"); draw(); return; }
+    if(ROLE === "qc"){
+      if(a === "qstart"){ startQC(); draw(); return; }
+      if(!S.q || !ownQ()) return;
+      if(a === "qdone"){ S.q.qst = "done"; qlog("QC completed"); var T = totals(); save("q"); alertQA("qd_" + CUR, "✅ Cutting QC done · YTM " + (S.p.h.ytm || "—") + " · wastage " + f(T["qc:pc"]) + "% · " + (T["qc:pc"] > LIMIT ? "FAIL" : "Pass")); TAB = 0; draw(); return; }
+      if(a === "qreopen"){ S.q.qst = "in"; qlog("QC re-opened"); save("q"); draw(); return; }
+      return; }
+    if(ROLE !== "prod" || !ownP()) return;
+    if((a === "send" || a === "closePre") && !String(S.p.h.ytm || "").trim()){ el.textContent = "⚠ Enter YTM No first"; var y = B.querySelector('[data-o="h"][data-k="ytm"]'); if(y) y.focus(); setTimeout(draw, 2500); return; }
+    if(a === "send"){ S.p.status = "wait"; S.p.mode = "both"; log("Pre-cut completed → sent to next process"); alertQA("snd_" + CUR, "✂️ Pre-cut done · YTM " + S.p.h.ytm + " sent to next process"); }
+    if(a === "closePre"){ S.p.status = "closed"; S.p.mode = "pre"; log("Pre-cut completed — report closed (no post-cut)"); }
+    if(a === "resume"){ S.p.status = "post"; log("Lot back on floor — post-cut resumed"); alertQA("rs_" + CUR, "✂️ Post-cut started · YTM " + S.p.h.ytm); }
+    if(a === "closePost"){ S.p.status = "closed"; var T2 = totals(); log("Post-cut completed — report closed · wastage " + f(T2["post:pc"]) + "%"); }
+    if(a === "reopen"){ S.p.status = S.p.mode === "pre" ? "pre" : "post"; log("Report re-opened"); }
+    save("p"); if(a === "resume" || a === "reopen") draw(); else { TAB = 0; draw(); } }
+  function lookup(v){ var m = $("#ctOm"), y = String(v || "").replace(/\.0$/, "").replace(/[^0-9]/g, ""); if(!y) return;
+    Promise.resolve(api().ol ? api().ol() : window.YQOL || {}).then(function(M){ var o = (M || {})[y], h = S.p.h; if(!m) return; if(!o){ m.textContent = "⚠ YTM " + y + " is not in the one-liner — fill the details by hand."; return; }
+      if(o.cust && !h.cust) h.cust = o.cust; if(o.unit && !h.floor) h.floor = o.unit; h.oq = o.qty || h.oq; if(o.prog && !h.pat) h.pat = o.prog;
+      var L = o.lines || []; if(L.length && (S.p.pre || []).every(function(r){ return !r.design && !r.rm && !r.qty; })) S.p.pre = L.map(function(l){ return {design: l.d || "", ver: l.set || "", sz: l.s || "", oq: l.q || "", d2: l.d || "", v2: l.set || ""}; });
+      save("p"); draw(); var m2 = $("#ctOm"); if(m2) m2.textContent = "✔ Filled from the one-liner: " + (o.cust || "") + " · " + L.length + " line(s) · order qty " + (o.qty || 0) + ". Now write actual fabric, cut qty and wastage."; }).catch(function(){}); }
+  function photo(fl){ if(!fl || !window.YQCHAT || !YQCHAT.putFile) return; var sv = B.querySelector(".ctSync"); if(sv) sv.textContent = "Uploading photo…";
+    var u = URL.createObjectURL(fl), im = new Image(); im.onload = function(){ var k = Math.min(1, 1400 / im.width), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      c.toBlob(function(bl){ YQCHAT.putFile(new File([bl], "cut.jpg", {type: "image/jpeg"}), "cut_" + Date.now() + ".jpg").then(function(r){ S.p.ph = r.id; save("p"); draw(); }).catch(function(e){ if(sv) sv.textContent = "Photo not uploaded"; }); }, "image/jpeg", .75); }; im.src = u; }
+  function xls(){ var p = S.p, q = S.q, T = totals(), R = [["Cutting report", p.no || ""], [], ["Job details"]];
+    HF.forEach(function(c){ R.push([c[1], p.h[c[0]] || ""]); }); R.push([], ["Pre-cutting"], PRE.map(function(c){ return c[1]; }));
+    p.pre.forEach(function(r){ R.push(PRE.map(function(c){ return c[2] === "calc" ? +f(val("pre", r, c[0])) : r[c[0]] || ""; })); });
+    R.push([], ["Post-cutting"], POST.map(function(c){ return c[1]; })); p.post.forEach(function(r){ R.push(POST.map(function(c){ return c[2] === "calc" ? +f(val("post", r, c[0])) : c[0] === "am" ? +f(art(r)) : r[c[0]] || ""; })); });
+    R.push(["Total waste meters", +f(T["post:ws"])], ["Wastage %", +f(T["post:pc"])]);
+    if(q){ R.push([], ["QC details"]); QF.forEach(function(c){ R.push([c[1], q.q[c[0]] || ""]); }); R.push([], ["QC inspection log (meters)"], QC.map(function(c){ return c[1]; }));
+      q.qc.forEach(function(r){ R.push(QC.map(function(c){ return c[2] === "calc" ? +f(val("qc", r, c[0])) : r[c[0]] || ""; })); }); R.push(["QC wastage mtrs", +f(T["qc:ws"])], ["QC wastage %", +f(T["qc:pc"])]); }
+    R.push([], ["Remarks", p.rem || ""]); SG.forEach(function(c){ R.push([c[1], p.sg[c[0]] || ""]); });
+    try{ api().aoa("YQI-cutting-" + (p.h.ytm || p.no), R, "Cutting report · YTM " + (p.h.ytm || "")); }catch(e){} }
+
+  function wire(){
+    B.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ TAB = +b.dataset.tab; draw(); }; });
+    B.querySelectorAll("[data-role]").forEach(function(b){ b.onclick = function(){ ROLE = b.dataset.role; try{ localStorage.setItem("yqi_cut_role", ROLE); }catch(e){} if(S && ROLE === "qc" && TAB === 1) TAB = 2; if(S && ROLE === "prod" && TAB === 2) TAB = 1; draw(); }; });
+    B.querySelectorAll("[data-flt]").forEach(function(b){ b.onclick = function(){ FLT = b.dataset.flt; draw(); }; });
+    B.querySelectorAll("[data-open]").forEach(function(b){ b.onclick = function(){ openJob(b.dataset.open, b.dataset.resume); }; });
+    B.querySelectorAll("[data-act]").forEach(function(b){ b.onclick = function(){ act(b.dataset.act, b); }; });
+    B.querySelectorAll("[data-add]").forEach(function(b){ b.onclick = function(){ var t = b.dataset.add; if(!canEdit(t)) return; rows(t).push({}); save(t === "qc" ? "q" : "p"); draw(); }; });
+    B.querySelectorAll("[data-del]").forEach(function(b){ b.onclick = function(){ var x = b.dataset.del.split(":"), t = x[0]; if(!canEdit(t)) return; var R = rows(t); R.splice(+x[1], 1); if(!R.length) R.push({}); save(t === "qc" ? "q" : "p"); draw(); }; });
+    var q = $("#ctQ"); if(q) q.oninput = function(){ Q = q.value; var pos = q.selectionStart; draw(); var q2 = $("#ctQ"); if(q2){ q2.focus(); try{ q2.setSelectionRange(pos, pos); }catch(e){} } };
+    B.querySelectorAll("input[data-o]").forEach(function(e){ e.oninput = function(){ var o = e.dataset.o, k = e.dataset.k, obj = o === "h" ? S.p.h : o === "sg" ? S.p.sg : S.q.q; obj[k] = e.value; recalc(); save(o === "q" ? "q" : "p"); };
+      if(e.dataset.o === "h" && e.dataset.k === "ytm") e.onchange = function(){ var v = e.value.trim(); if(!v) return; if(S.p.status === "pre") lookup(v); alertQA("ytm_" + CUR + "_" + v, "✂️ Cutting started · YTM " + v + " · QC checks needed · " + myName()); }; });
+    B.querySelectorAll("input[data-t]").forEach(function(e){ e.oninput = function(){ var r = rows(e.dataset.t)[e.dataset.i]; if(!r) return; r[e.dataset.c] = e.value; recalc(); save(e.dataset.t === "qc" ? "q" : "p"); }; });
+    var d = $("#ctDtx"); if(d) d.oninput = function(){ S.p.dtx = d.value; save("p"); };
+    var r = $("#ctRem"); if(r) r.oninput = function(){ S.p.rem = r.value; save("p"); };
+    var ph = $("#ctPh"); if(ph) ph.onchange = function(){ photo(ph.files[0]); }; }
+
+  // ---------- open ----------
+  window.YQCUT = {open: function(o, id){ if(!api()) return; css(); O = o; B = o.querySelector("#yqRpB"); if(!B) return;
+      try{ api().step(o, function(){ stop(); B = null; CUR = null; S = null; api().back(o); }); }catch(e){}
+      if(!ROLE){ try{ ROLE = localStorage.getItem("yqi_cut_role") || ""; }catch(e){} if(!ROLE){ var dp = ""; try{ dp = (api().me() || {}).dept || ""; }catch(e){} ROLE = dp === "prod" ? "prod" : "qc"; } }
+      CUR = null; S = null; TAB = 0; draw(); listen();
+      if(id){ var tries = 0, t = setInterval(function(){ if(J[id] && J[id].p){ clearInterval(t); openJob(id); } else if(++tries > 40) clearInterval(t); }, 150); }
+      try{ if(api().ol) api().ol(); }catch(e){} }};
+})();
