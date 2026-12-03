@@ -2106,7 +2106,9 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
 var qiNameCut0 = qiName; qiName = function(t){ return t === "cutp" ? "Cutting report (production)" : qiNameCut0(t); };
 if(QP_T.cutr){ QP_T.cutr[1] = "Cutting report"; QP_T.cutr[2] = "Production + QC · wastage"; }
 QC_TILES.forEach(function(z){ if(z[0] === "cutr"){ z[1] = "Cutting report"; z[2] = "Production + QC · wastage"; } });
-window.YQAPI_CUT = {fs: function(){ return FS; }, fl: function(f){ return qlFl(f); }, floors: function(){ return qlFloors(); }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
+window.YQAPI_CUT = {report: function(o, html, p, back){ var B = o.querySelector("#yqRpB"); if(!$("yqQ2Css")){ var st = document.createElement("style"); st.id = "yqQ2Css"; st.textContent = Q2CSS; document.head.appendChild(st); } sheetStep(o, back);
+    B.innerHTML = '<div id="yqRrP">' + html + '</div><div class="rrBar"><button id="yqRrB">‹ Back</button><button id="yqRrPdf">⬇ PDF</button></div>'; $("yqRrB").onclick = back; $("yqRrPdf").onclick = function(){ qiPdf({type: "cutp", ytm: p.ytm || (p.h && p.h.ytm) || "", no: p.no, __html: html}, {}); }; try{ o.querySelector(".ycpBody").scrollTop = 0; }catch(e){} },
+  fs: function(){ return FS; }, fl: function(f){ return qlFl(f); }, floors: function(){ return qlFloors(); }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
   lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
   ask: function(m, o){ return window.yqAsk(m, o); }, toast: toastQ, err: errTxt, aoa: function(n, r, t){ return yqAoaDl(n, r, t); },
   aql: function(o){ qiFormCut0(o, {type: "cutr", date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}); }};
@@ -2169,3 +2171,6 @@ var qiHtmlCH0 = qiHtml; qiHtml = function(x, U){ var h = qiHtmlCH0(x, U); try{ v
 
 // QC tiles in the order of the chain
 (function(){ var ord = ["cutr", "co:stitch", "stc", "chk", "wash", "co:pack", "pki"]; QC_TILES.sort(function(a, b){ var ia = ord.indexOf(a[0]), ib = ord.indexOf(b[0]); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }); })();
+
+// prepared html (cutting report) goes to PDF as it is
+var qiHtmlPre0 = qiHtml; qiHtml = function(x, U){ if(x && x.__html) return x.__html; return qiHtmlPre0(x, U); };
