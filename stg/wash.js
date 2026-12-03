@@ -307,7 +307,6 @@
     L.rcv = s.rv ? +s.rv.q || 0 : null; L.ret = s.rt ? +s.rt.q || 0 : null; L.back = s.fa ? +s.fa.q || 0 : null;
     L.short = (L.rcv != null ? Math.max(0, L.tot - L.rcv) : 0) + (L.back != null && L.ret != null ? Math.max(0, L.ret - L.back) : 0);
     L.stat = !L.nx ? (L.iss.length || L.short ? "iss" : "done") : L.iss.length ? "hold" : "open"; return L; }
-  window.YQWASH = {stat: function(m){ try{ return lcalc(JSON.parse(JSON.stringify(m))).stat; }catch(e){ return ""; } }};
   function lots(){ return ROWS.filter(function(m){ return m.wt === "lot"; }).map(lcalc).sort(function(a, b){ return (b.at || 0) - (a.at || 0); }); }
   function lotById(id){ var m = ROWS.filter(function(x){ return x.id === id; })[0] || (window.YQCHAT && YQCHAT.msg && YQCHAT.msg(id)); return m && m.wt === "lot" ? lcalc(m) : null; }
   function floors(){ var O = window.YQOL || {}, F = {}; Object.keys(O).forEach(function(k){ var u = O[k] && O[k].unit; if(u) F[String(u).trim()] = 1; }); ["YTM-7 First Floor-A", "YTM-7 Second Floor-A", "YTM-7 First Floor-B", "YTM-7 Second Floor-B", "YTM-6", "Multi Needle"].forEach(function(x){ F[x] = 1; }); return Object.keys(F).sort(); }
@@ -595,6 +594,6 @@
       B.querySelectorAll("[data-nw]").forEach(function(b){ b.onclick = function(){ lotForm(); }; });
       var qi = B.querySelector("[data-q]"); qi.oninput = function(){ BS.q = qi.value; clearTimeout(qi.__t); qi.__t = setTimeout(function(){ RF(null, 1); var q2 = B.querySelector("[data-q]"); if(q2){ q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 400); }; };
     RF(); }
-  window.YQWASH = {GID: GID, card: function(m){ return m && m.wt === "lot" ? lotCard(m) : card(m); }, strip: strip, report: board, oldReport: report, open: function(){ board(); }, group: openGroup, newForm: newForm, lotForm: lotForm, _lotHtml: function(m){ return "<style>" + PCSS + "</style>" + lotPrint(lcalc(m)); }};
+  window.YQWASH = {stat: function(m){ try{ return lcalc(JSON.parse(JSON.stringify(m))).stat; }catch(e){ return ""; } }, GID: GID, card: function(m){ return m && m.wt === "lot" ? lotCard(m) : card(m); }, strip: strip, report: board, oldReport: report, open: function(){ board(); }, group: openGroup, newForm: newForm, lotForm: lotForm, _lotHtml: function(m){ return "<style>" + PCSS + "</style>" + lotPrint(lcalc(m)); }};
 })();
 
