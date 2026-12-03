@@ -22,7 +22,7 @@
   var CHK = [["hand", "Hand feel"], ["col", "Colour / shade"], ["shr", "Shrinkage / size"], ["stn", "Stains / spots"], ["dmg", "Fabric / stitch damage"], ["odr", "Smell / dampness"]];
 
   // ---------- data ----------
-  function listen(){ if(UN) return; try{ UN = fs().collection("chats").doc(GID).collection("m").orderBy("at", "desc").limit(400).onSnapshot(function(q){ ROWS = q.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); }).filter(function(m){ return !m.del && m.k === "wash"; }).sort(function(a, b){ return a.at - b.at; }); if(RF) RF(); }, function(e){ ROWS = []; UN = null; if(RF) RF(e); }); }catch(e){} }
+  function listen(){ if(UN) return; try{ UN = fs().collection("chats").doc(GID).collection("m").orderBy("at", "desc").limit(400).onSnapshot(function(q){ ROWS = q.docs.map(function(d){ return Object.assign({id: d.id}, d.data()); }).filter(function(m){ return !m.del && m.k === "wash" && (!m.demo || (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })()); }).sort(function(a, b){ return a.at - b.at; }); if(RF) RF(); }, function(e){ ROWS = []; UN = null; if(RF) RF(e); }); }catch(e){} }
   function chains(){ var G = {}, L = [];
     ROWS.forEach(function(m){ if(m.wt === "gp"){ G[m.id] = {gp: m, qc: [], rt: []}; L.push(G[m.id]); } });
     ROWS.forEach(function(m){ var c = m.gp && G[m.gp]; if(!c) return; if(m.wt === "qc") c.qc.push(m); if(m.wt === "rt") c.rt.push(m); });
@@ -328,6 +328,7 @@
     var U = "in", items = [{p: "Front", l: "", w: "", q: ""}, {p: "Reverse", l: "", w: "", q: ""}], olm = null, ty = "pre";
     var o = ov('<div class="wqPg"><div class="wqHd"><button data-x>‹</button><div><b>🚚 New gate pass · Wash lot</b><small>Filled by Production / Cutting · one report runs to the end</small></div></div><div class="wqFm">' +
       '<div class="wlRole">' + STEPS.map(function(s){ return '<span><i>' + s.ic + '</i>' + esc(s.t) + '<small>' + esc(s.role) + '</small></span>'; }).join("") + '</div>' +
+      '<div class="wqF" style="border:1.5px solid #9fcf86;border-radius:12px;padding:10px"><label>Previous report no. <small style="font-weight:500;opacity:.75">· Precut panels: Cutting report · Stitched article: End-line checking</small></label><div style="display:flex;gap:6px"><input data-k="lnk" placeholder="e.g. 7-3A-CUT-00001" autocomplete="off" style="flex:1"><button type="button" data-lnk style="min-height:42px;padding:0 14px;border-radius:10px;border:1px solid #3d9a1f;background:#3d9a1f;color:#fff;font-weight:700">Check</button></div><div data-lkm style="font-size:12.5px;margin-top:6px"></div></div>' +
       '<div class="wqG2"><div class="wqF"><label>Floor</label><select data-k="floor"><option value="">— select —</option>' + floors().map(function(f){ return '<option>' + esc(f) + '</option>'; }).join("") + '</select></div>' +
       '<div class="wqF"><label>YTM</label><input data-k="ytm" placeholder="Enter YTM number" autocomplete="off" inputmode="text"><div class="wlSug" data-sug></div></div></div>' +
       '<div class="wlOl" data-ol></div>' +
@@ -374,9 +375,16 @@
       sug.innerHTML = ks.map(function(k){ return '<button data-y="' + esc(k) + '"><b>' + esc(k) + '</b> ' + esc((O[k].cust || "") + " · " + (O[k].prog || "")) + '</button>'; }).join("");
       sug.querySelectorAll("[data-y]").forEach(function(b){ b.onclick = function(){ pick(b.dataset.y); }; }); };
     yi.onchange = function(){ if(!olm){ var r = olFind(yi.value); if(r){ olm = r; showOl(); } } };
+    var LK = null, lkm = o.querySelector("[data-lkm]"), lkb = o.querySelector("[data-lnk]");
+    var lkCheck = function(){ var no = V("lnk"), kind = ty === "art" ? "washa" : "washp"; LK = null; if(!no){ lkm.textContent = ""; return; } if(!window.YQCHAIN){ lkm.textContent = "Open YQI once more and try again."; return; } lkm.textContent = "Checking…";
+      YQCHAIN.check(no, kind).then(function(r){ if(!r.ok){ lkm.innerHTML = '<b style="color:#b3261e">✕ ' + esc(r.why) + '</b>'; return; } LK = {kind: kind, r: r}; lkm.innerHTML = '<b style="color:#2f7a14">✓ ' + esc(r.name + " " + r.no) + '</b> · YTM ' + esc(r.pf.ytm) + (r.pf.cust ? ' · ' + esc(r.pf.cust) : '') + (r.floor ? ' · ' + esc(r.floor) : '');
+        if(r.pf.ytm){ pick(r.pf.ytm); } if(r.floor){ var fs0 = $k("floor"); if(![].some.call(fs0.options, function(x){ return x.value === r.floor; })) fs0.insertAdjacentHTML("beforeend", '<option>' + esc(r.floor) + '</option>'); fs0.value = r.floor; } }).catch(function(e){ lkm.textContent = "Could not check · " + (e && e.message || e); }); };
+    lkb.onclick = lkCheck; $k("lnk").onkeydown = function(e){ if(e.key === "Enter"){ e.preventDefault(); lkCheck(); } };
+    o.querySelectorAll('[data-seg="ty"] button').forEach(function(b){ b.addEventListener("click", function(){ if(LK && LK.kind !== (ty === "art" ? "washa" : "washp")){ LK = null; lkm.innerHTML = '<b style="color:#b3261e">Type changed — check the report number again.</b>'; } }); });
     var P = phPicker(o, "ph"), stE = o.querySelector("[data-st]"), st = function(x){ stE.textContent = x; }, go = o.querySelector("[data-go]");
     go.onclick = function(){
       var m = {k: "wash", wt: "lot", floor: V("floor"), ytm: V("ytm").toUpperCase(), design: V("design") === "__o" ? "" : V("design"), size: V("size") === "__o" ? "" : V("size"), art: V("art"), type: ty, color: V("color"), shade: V("shade"), bun: +V("bun") || 0, pb: +V("pb") || 0, eta: (function(){ var e = new Date(NOW() + (+V("etah") || 24) * 36e5); e.setMinutes(e.getMinutes() - e.getTimezoneOffset()); return e.toISOString().slice(0, 16); })(), to: V("to"), note: V("note"), s: {}};
+      if(window.YQCHAIN){ if(!LK || LK.kind !== (ty === "art" ? "washa" : "washp")) return st(ty === "art" ? "Write the End-line checking report no. and tap Check" : "Write the Cutting report no. and tap Check"); if(String(LK.r.pf.ytm) !== String(m.ytm).replace(/[^0-9]/g, "")) return st("YTM must match the linked report (" + LK.r.pf.ytm + ")"); m.chain = LK.r.pf.chain; }
       if(!m.floor) return st("Select floor"); if(!m.ytm) return st("Enter YTM");
       m.items = items.map(function(p){ var f = U === "cm" ? 1 / 2.54 : 1; return {p: p.p, l: p.l ? r1(+p.l * f) : 0, w: p.w ? r1(+p.w * f) : 0, q: +p.q || 0}; }).filter(function(p){ return p.q > 0; });
       if(!m.items.length) return st("Enter quantity for at least one panel / article");
@@ -586,6 +594,6 @@
       B.querySelectorAll("[data-nw]").forEach(function(b){ b.onclick = function(){ lotForm(); }; });
       var qi = B.querySelector("[data-q]"); qi.oninput = function(){ BS.q = qi.value; clearTimeout(qi.__t); qi.__t = setTimeout(function(){ RF(null, 1); var q2 = B.querySelector("[data-q]"); if(q2){ q2.focus(); q2.setSelectionRange(q2.value.length, q2.value.length); } }, 400); }; };
     RF(); }
-  window.YQWASH = {GID: GID, card: function(m){ return m && m.wt === "lot" ? lotCard(m) : card(m); }, strip: strip, report: board, oldReport: report, open: function(){ board(); }, group: openGroup, newForm: newForm, lotForm: lotForm, _lotHtml: function(m){ return "<style>" + PCSS + "</style>" + lotPrint(lcalc(m)); }};
+  window.YQWASH = {stat: function(m){ try{ return lcalc(JSON.parse(JSON.stringify(m))).stat; }catch(e){ return ""; } }, GID: GID, card: function(m){ return m && m.wt === "lot" ? lotCard(m) : card(m); }, strip: strip, report: board, oldReport: report, open: function(){ board(); }, group: openGroup, newForm: newForm, lotForm: lotForm, _lotHtml: function(m){ return "<style>" + PCSS + "</style>" + lotPrint(lcalc(m)); }};
 })();
 

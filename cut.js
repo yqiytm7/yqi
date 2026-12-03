@@ -47,6 +47,7 @@
       s.docChanges().forEach(function(c){ var d = c.doc.data(), id = c.doc.id, jid = d.type === "cutr" ? d.job : id; if(!jid) return; var j = J[jid] = J[jid] || {id: jid};
         if(c.type === "removed" || d.del){ if(d.type === "cutr") delete j.q; else delete j.p; if(!j.p && !j.q) delete J[jid]; return; }
         d._id = id; if(d.type === "cutr") j.q = d; else j.p = d; });
+      var dmo = (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })(); if(!dmo) Object.keys(J).forEach(function(k){ if(J[k].p && J[k].p.demo) delete J[k]; });
       if(!B || !document.body.contains(B)){ stop(); return; } synced(); }, function(e){ UN = null; if(B) B.querySelector(".ctSync").textContent = "Could not load · " + (api().err ? api().err(e) : e.message); }); }catch(e){} }
   function stop(){ if(UN){ try{ UN(); }catch(e){} UN = null; } }
   function synced(){ var s = B.querySelector(".ctSync"); if(s) s.textContent = "Live"; if(CUR && S){ var j = J[CUR]; if(!j || !j.p){ CUR = null; S = null; TAB = 0; draw(); return; }
