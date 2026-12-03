@@ -490,7 +490,7 @@
 
 
   // ---------------------------------------------------------------- YQI brain: every report of the chain, wash lots, one-liner, AQL
-  var QK_NAME = { cutp: "Cutting report", cutr: "Cutting QC", "co:stitch": "Stitching changeover", "co:pack": "Packing changeover", stc: "Stitching inline", inline: "Stitching inline (hourly)", chk: "End-line checking", endline: "End-line checking", pki: "Packing inline inspection", packing: "Packing random inspection", final: "Final (internal)", ldv: "Load verification", fext: "FRI final (buyer)", prefinal: "Pre-final", reins: "Re-inspection", inlqa: "Inline (QA)", top: "TOP", dupro: "DUPRO", pfri: "Partial FRI", cust: "Customer inspection", pp: "PP meeting", sample: "Sample evaluation", bulk1: "1st bulk output" };
+  var QK_NAME = { cutp: "Cutting report", cutr: "Cutting QC", "co:stitch": "Stitching changeover", "co:pack": "Packing changeover", stc: "Stitching inline", inline: "Stitching inline (hourly)", chk: "End-line checking", endline: "End-line checking", pki: "Packing inline inspection", packing: "Packing random inspection", final: "Final (internal)", ldv: "Load verification", fext: "FRI final (buyer)", prefinal: "Pre-final", reins: "Re-inspection", inlqa: "Inline (QA)", top: "TOP", dupro: "DUPRO", pfri: "Partial FRI", cust: "Customer inspection", pp: "PP meeting", sample: "Sample evaluation", bulk1: "1st bulk output", fri: "QA inspection", old: "Old software report" };
   var QK_ORDER = ["cutp", "cutr", "washp", "co:stitch", "stc", "inline", "chk", "endline", "washa", "co:pack", "pki", "packing", "final", "ldv"];
   var SIG_STEPS = { head: "QC head", qmgr: "QC manager", pin: "section incharge", pmg: "production manager" };
   function demoOn() { try { return localStorage.getItem("yqi_demo") === "1"; } catch (e) { return false; } }
@@ -498,7 +498,7 @@
   function qkName(k) { return QK_NAME[k] || (k === "washp" ? "Panel wash lot" : k === "washa" ? "Article wash lot" : k); }
   var BR = { at: 0, p: null, qi: [], sig: {}, wash: [] };
   function brainLoad(force) {
-    if (!force && BR.at && Date.now() - BR.at < 90000) return Promise.resolve(BR);
+    if (!force && BR.at && BR.dm === demoOn() && Date.now() - BR.at < 90000) return Promise.resolve(BR);
     if (BR.p) return BR.p;
     var FS = firebase.firestore(), dm = demoOn();
     BR.p = Promise.all([
@@ -514,7 +514,7 @@
       });
       BR.qi = qi; BR.sig = sig;
       BR.wash = r[1].docs.map(function (d) { var m = d.data(); m._id = d.id; return m; }).filter(function (m) { return !m.demo || dm; });
-      BR.at = Date.now(); BR.p = null; return BR;
+      BR.at = Date.now(); BR.dm = dm; BR.p = null; return BR;
     }).catch(function (e) { BR.p = null; throw e; });
     return BR.p;
   }
