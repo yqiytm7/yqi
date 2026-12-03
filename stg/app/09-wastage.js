@@ -2174,3 +2174,21 @@ var qiHtmlCH0 = qiHtml; qiHtml = function(x, U){ var h = qiHtmlCH0(x, U); try{ v
 
 // prepared html (cutting report) goes to PDF as it is
 var qiHtmlPre0 = qiHtml; qiHtml = function(x, U){ if(x && x.__html) return x.__html; return qiHtmlPre0(x, U); };
+
+// ===== Washing in the chain: panel wash (after cutting) and article wash (after end-line) =====
+CH_PREV["co:stitch"] = ["cutp", "washp"]; CH_PREV["co:pack"] = ["chk", "endline", "washa"]; CH_PREV.washp = ["cutp"]; CH_PREV.washa = ["chk", "endline"];
+CH_NAME.washp = "Panel wash lot"; CH_NAME.washa = "Article wash lot";
+var chKeyW0 = chKey; chKey = function(x){ return x && x.wt === "lot" ? (x.type === "art" ? "washa" : "washp") : chKeyW0(x); };
+var chWhyW0 = chWhy; chWhy = function(x, qc){ var k = chKey(x); if(k === "washp" || k === "washa"){ var st = window.YQWASH ? YQWASH.stat(x) : ""; return st === "done" ? "" : st === "iss" ? "wash lot closed with issue" : "wash lot not closed yet"; }
+  if(x.__washLot) return "sent to " + (k === "cutp" ? "panel" : "article") + " wash — continue from wash lot " + x.__washLot; return chWhyW0(x, qc); };
+function chWashCol(){ return FS.collection("chats").doc("grp_wash").collection("m"); }
+var chFindW0 = chFind; chFind = function(q){ q = String(q || "").trim(); return chFindW0(q).then(function(A){ var y = q.replace(/[^0-9]/g, ""), add = function(s){ s.docs.forEach(function(d){ var x = d.data(); if(x.wt !== "lot" || x.del || A.some(function(z){ return z._id === d.id; })) return; x._id = d.id; A.push(x); }); };
+    return Promise.all([chWashCol().where("no", "==", q).limit(5).get().then(add).catch(function(){}), y && y === q ? chWashCol().where("ytm", "==", y).limit(60).get().then(add).catch(function(){}) : null]).then(function(){ return A; }); }); };
+// a cutting / end-line that went to washing must continue from its wash lot
+var chQcW0 = chQc; chQc = function(list){ return chQcW0(list).then(function(L){ var need = L.filter(function(x){ var k = chKey(x); return k === "cutp" || k === "chk" || k === "endline"; }).slice(0, 25);
+    return Promise.all(need.map(function(x){ return chWashCol().where("chain.prev", "==", chNo(x)).limit(1).get().then(function(s){ if(s.docs.length) x.__washLot = s.docs[0].data().no || s.docs[0].id; }).catch(function(){}); })).then(function(){ return L; }); }); };
+// used by the wash gate pass: check the previous report number
+window.YQCHAIN = {check: function(no, kind){ return chFind(no).then(chQc).then(function(L){ var prev = CH_PREV[kind] || [], x = L.filter(function(z){ return prev.indexOf(chKey(z)) >= 0 && String(chNo(z)).toUpperCase() === String(no).trim().toUpperCase(); })[0];
+    if(!x) return {ok: false, why: "No " + prev.map(chName).filter(function(v, i, a){ return a.indexOf(v) === i; }).join(" or ") + " with number " + no};
+    delete x.__washLot; var w = chWhy(x, x.__qc); if(w) return {ok: false, why: chName(chKey(x)) + " " + chNo(x) + ": " + w};
+    var pf = chPrefill(x, kind); return {ok: true, no: chNo(x), name: chName(chKey(x)), floor: x.floor || (x.h && x.h.floor) || "", pf: pf}; }); }};
