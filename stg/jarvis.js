@@ -628,6 +628,8 @@
     return p.catch(function (e) { return "data error: " + (e && e.message || e); });
   }
   window.__altronData = yqiData;
+  // quiet test hook (owner): ask a typed question, no speech, returns the answer text
+  window.__altronAsk = function (t) { return new Promise(function (res) { var sp = SETTINGS.autoSpeak; SETTINGS.autoSpeak = false; HISTORY.push({ role: "user", text: t }); var n0 = HISTORY.length; ask(t); var k = 0, iv = setInterval(function () { if (!BUSY || ++k > 120) { clearInterval(iv); SETTINGS.autoSpeak = sp; res(HISTORY.slice(n0).map(function (m) { return m.role + ": " + (m.text || ""); }).join("\n")); } }, 500); }); };
   // pick lookups automatically from a typed question (chat path)
   function autoLookups(q) {
     q = String(q || ""); return brainLoad().then(function () { var jobs = [], seen = {};
