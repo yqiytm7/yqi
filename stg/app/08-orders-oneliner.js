@@ -98,8 +98,9 @@ function olApply(v, box){ var o = v.ol, L = o.lines || [], sm = olSelSum(o); o.s
   if(!sm.n) return;
   var ds = []; L.forEach(function(l, i){ if(o.sel[i] && l.d && ds.indexOf(l.d) < 0) ds.push(l.d); }); var des = [o.prog, ds.length === 1 ? ds[0] : ds.length ? ds.length + " designs" : ""].filter(Boolean).join(" · ");
   if(Array.isArray(v.styles) && v.styles.every(function(r){ return L.some(function(l){ return l.d === r.sid && String(l.s || "") === String(r.size || ""); }); })) v.styles = L.map(function(l, i){ return o.sel[i] ? {sid: l.d || "", size: l.s || "", color: l.set || "", oq: l.q || 0, aq: +o.off[i] || 0, pull: 0} : null; }).filter(Boolean);
+  if(Array.isArray(v.styles)) try{ friPull(v); }catch(e){}
   var root = (box && (box.closest("#yqRpB") || box.closest(".ycpBody"))) || document, set = function(sel, val){ var e = root.querySelector(sel); if(!e || String(e.value) === String(val)) return; e.value = val; e.dispatchEvent(new Event("input", {bubbles: true})); e.dispatchEvent(new Event("change", {bubbles: true})); };
-  if(sm.n < L.length || v.design) set('[data-k="design"]', des);
+  if(sm.n < L.length || v.design){ set('[data-k="design"]', des); set('[data-p="design"]', des); }
   set('[data-k="lot"]', sm.t); set('[data-k="aq"]', sm.t); set('[data-p="aq"]', sm.t); }
 (function(){ var on = function(e){ var t = e.target, d = t && t.dataset; if(!d || !(d.ols || d.olo || d.olall)) return; var x = String(d.ols || d.olo || d.olall).split(":"), v = OLV[x[0]]; if(!v || !v.ol) return; var o = v.ol; olSelInit(o);
     if(d.olall){ var c = t.checked; o.sel = o.sel.map(function(){ return c; }); }

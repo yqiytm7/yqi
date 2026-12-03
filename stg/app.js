@@ -2445,8 +2445,9 @@ function olApply(v, box){ var o = v.ol, L = o.lines || [], sm = olSelSum(o); o.s
   if(!sm.n) return;
   var ds = []; L.forEach(function(l, i){ if(o.sel[i] && l.d && ds.indexOf(l.d) < 0) ds.push(l.d); }); var des = [o.prog, ds.length === 1 ? ds[0] : ds.length ? ds.length + " designs" : ""].filter(Boolean).join(" · ");
   if(Array.isArray(v.styles) && v.styles.every(function(r){ return L.some(function(l){ return l.d === r.sid && String(l.s || "") === String(r.size || ""); }); })) v.styles = L.map(function(l, i){ return o.sel[i] ? {sid: l.d || "", size: l.s || "", color: l.set || "", oq: l.q || 0, aq: +o.off[i] || 0, pull: 0} : null; }).filter(Boolean);
+  if(Array.isArray(v.styles)) try{ friPull(v); }catch(e){}
   var root = (box && (box.closest("#yqRpB") || box.closest(".ycpBody"))) || document, set = function(sel, val){ var e = root.querySelector(sel); if(!e || String(e.value) === String(val)) return; e.value = val; e.dispatchEvent(new Event("input", {bubbles: true})); e.dispatchEvent(new Event("change", {bubbles: true})); };
-  if(sm.n < L.length || v.design) set('[data-k="design"]', des);
+  if(sm.n < L.length || v.design){ set('[data-k="design"]', des); set('[data-p="design"]', des); }
   set('[data-k="lot"]', sm.t); set('[data-k="aq"]', sm.t); set('[data-p="aq"]', sm.t); }
 (function(){ var on = function(e){ var t = e.target, d = t && t.dataset; if(!d || !(d.ols || d.olo || d.olall)) return; var x = String(d.ols || d.olo || d.olall).split(":"), v = OLV[x[0]]; if(!v || !v.ol) return; var o = v.ol; olSelInit(o);
     if(d.olall){ var c = t.checked; o.sel = o.sel.map(function(){ return c; }); }
@@ -6692,7 +6693,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261203-141148", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261203-141413", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
