@@ -514,7 +514,8 @@
         qi.push(x);
       });
       BR.qi = qi; BR.sig = sig;
-      BR.wash = r[1].docs.map(function (d) { var m = d.data(); m._id = d.id; return m; }).filter(function (m) { return !m.demo || dm; });
+      var wn = {}; BR.wash = r[1].docs.map(function (d) { var m = d.data(); m._id = d.id; return m; }).filter(function (m) { if (m.demo && !dm) return false; if (m.no && wn[m.no]) return false; if (m.no) wn[m.no] = 1; return true; });
+      var cp = {}; qi.forEach(function (x) { if (x.type === "cutp" && x.no) cp[x.no] = x; }); qi.forEach(function (x) { if (x.type === "cutr" && !x.floor) { var p = cp[String(x.no || "").replace(/-QC$/, "")]; if (p) { x.floor = p.floor; x.sec = x.sec || p.sec; } } });
       BR.at = Date.now(); BR.dm = dm; BR.p = null; return BR;
     }).catch(function (e) { BR.p = null; throw e; });
     return BR.p;
