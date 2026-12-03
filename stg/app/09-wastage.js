@@ -875,7 +875,7 @@ function oldHtml(x, U){ var U2 = U || {}, st = TR_ST.filter(function(t){ return 
     '<h2>FILES</h2><div class="ph">' + (x.docs || []).map(function(p){ var u = U2[p.id] || ""; return '<figure><a href="' + esc(u) + '" target="_blank" rel="noopener">' + (p.img && (u || p.th) ? '<img src="' + esc(u || p.th) + '" alt="">' : '<div class="fl">📄 ' + esc(p.name || "File") + '</div>') + '</a><figcaption>' + esc(p.name || "") + '</figcaption></figure>'; }).join("") + '</div><div class="ft"><span>Uploaded to YQI from the old software</span><span>' + e(x.email) + '</span></div></div>'; }
 var qiHtmlOld0 = qiHtml; qiHtml = function(x, U){ if(x && x.type === "old") return oldHtml(x, U); return qiHtmlOld0(x, U); };
 var qiFormOld0 = qiForm; qiForm = function(o, x){ if(x && x.type === "old") return trOld(o, x.ytm || "", x.stage); return qiFormOld0(o, x); };
-var qiPickOld0 = qiPick; qiPick = function(o){ qiPickOld0(o); var b = o.querySelector('[data-qt="old"]'); if(b) b.remove(); var l = o.querySelector('[data-qt="ldv"]'); if(l){ l.innerHTML = '🚢 Load verification<small>Container, seal, cartons and loading photos · loading team</small>'; } var c2 = o.querySelector('[data-qt="cutr"]'); if(c2) c2.innerHTML = '✂️ Cutting random (QC)<small>Random panel check per lot</small>'; };
+var qiPickOld0 = qiPick; qiPick = function(o){ qiPickOld0(o); var b = o.querySelector('[data-qt="old"]'); if(b) b.remove(); var l = o.querySelector('[data-qt="ldv"]'); if(l){ l.innerHTML = '🚢 Load verification<small>Container, seal, cartons and loading photos · loading team</small>'; } var c2 = o.querySelector('[data-qt="cutr"]'); if(c2) c2.innerHTML = '✂️ Cutting report<small>Production + QC · roll-wise wastage</small>'; };
 var qiListTr0 = qiList; qiList = function(o){ qiListTr0(o); var top = o.querySelector(".caTop"); if(top && !top.querySelector("#yqQiTr")){ var b = document.createElement("button"); b.className = "caNew"; b.id = "yqQiTr"; b.textContent = "🧭 Order tracker"; b.onclick = function(){ trBoard(o, ""); }; top.insertBefore(b, top.children[1] || null); }
   var vt = o.querySelector('.qiT [data-qv="done"]'); if(vt && !o.querySelector("#yqQiLd")){ var l = document.createElement("button"); l.id = "yqQiLd"; l.textContent = "🚢 Load verification"; if((o.__qf || "") === "ldv") l.className = "on"; l.onclick = function(){ o.__qf = o.__qf === "ldv" ? "all" : "ldv"; qiList(o); }; vt.parentNode.appendChild(l); } };
 
@@ -2098,3 +2098,13 @@ function ogAdd(o, T, boss0){ var inOrg = {}; T.forEach(function(d){ inOrg[d.emai
       (old && !old._meta ? ORGCOL().doc(d.email).set(d) : (function(){ var ch = {}; ch[d.email.replace(/\./g, ",")] = d; return FS.collection("meta").doc("orgadd").set({m: ch}, {merge: true}); })()).then(function(){ qlNotifyOne(d.email, "👥 You were added to the YQI organogram as " + ogTk(d.tk) + " under " + d.bossName + ". Open Teams to see your team."); qlToast(d.name + " added"); M.remove(); ogHome(o); }).catch(function(e){ sv.disabled = false; yqAsk(ogErr(e), {alert: 1}); }); }; };
   draw(); }
 // ===== QL module end =====
+
+// ===== Cutting report (stg/cut.js): Production ↔ QC, opens from the Cutting tile =====
+QI_TYPES.push(["cutp", "Cutting report (production)", "note"]);
+QC_TILES.forEach(function(z){ if(z[0] === "cutr"){ z[1] = "Cutting report"; z[2] = "Production + QC · wastage"; } });
+window.YQAPI_CUT = {fs: function(){ return FS; }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
+  lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
+  ask: function(m, o){ return window.yqAsk(m, o); }, toast: toastQ, err: errTxt, aoa: function(n, r, t){ return yqAoaDl(n, r, t); },
+  aql: function(o){ qiFormCut0(o, {type: "cutr", date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}); }};
+var qiFormCut0 = qiForm; qiForm = function(o, x){ if(x && window.YQCUT && (x.cut2 || (x.type === "cutr" && !x._id))){ YQCUT.open(o, x.cut2 ? (x.type === "cutr" ? x.job : x._id) : ""); return; } return qiFormCut0.apply(this, arguments); };
+var qiShowCut0 = qiShow; qiShow = function(o, x){ if(x && x.cut2 && window.YQCUT){ YQCUT.open(o, x.type === "cutr" ? x.job : x._id); return; } return qiShowCut0.apply(this, arguments); };
