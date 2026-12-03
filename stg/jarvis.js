@@ -219,8 +219,10 @@
       }
       if (SETTINGS.autoSpeak && t) speak(t);
     }).catch(function (e) {
+      var em = String(e && e.message || e);
+      if ((opt.retry || 0) < 3 && /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|Failed to fetch|NetworkError/i.test(em)) { setTimeout(function () { ask(text, Object.assign({}, opt, { retry: (opt.retry || 0) + 1 })); }, 900 + 900 * (opt.retry || 0)); return; }
       BUSY = false;
-      HISTORY.push({ role: "sys", text: AN + " jawab nahi de saka: " + (e && e.message || e) });
+      HISTORY.push({ role: "sys", text: AN + " abhi jawab nahi de saka (network / server busy). Dobara poochein." });
       render();
     });
   }
@@ -263,7 +265,7 @@
       "MORNING BRIEFING / 'kya haal hai' / 'aaj ka status': answer from the data block in 3-4 short spoken sentences (yesterday, this month, OQL over limit, overdue CAPA).",
       "DATA (QC CHAIN): The data block also has every app report of the QC chain (cutting, changeovers, stitching inline, end-line, wash lots, packing, QA final, load verification), their report numbers, results, floor/section, signatures and links, plus the one-liner for each YTM. The 'Looked up for this question' part is the exact record — trust it first. In voice mode call the yqi_data tool for any YTM, report number, stage, floor or AQL question before answering.",
       "MEETING & FACT-CHECK: You are often used live in management meetings with several people talking (GM, SGM, managers, QA, production). Treat every question seriously and answer fast. When someone states a fact or asks 'kya yeh sahi hai / is this right / who is right', check it against the data first, then give the verdict in the first words: 'Ji, record ke mutabiq sahi hai — …' or 'Record thoda alag kehta hai — …', with the exact number, date and report number. Be respectful to everyone: never use words like 'ghalat', 'jhoot' or 'wrong' about what a person said — say 'record ke mutabiq …' and give the recorded figure. Cutting has two wastage figures: production wastage (post-cutting, waste ÷ available) and QC wastage (defect meters ÷ consumed meters) — say which one you mean. If the record doesn't have it, say clearly that it is not recorded in YQI and who/where to confirm. Never guess to please someone.",
-      "ADVICE: When asked for a suggestion (mashwara), give 1-2 concrete, practical steps that make the work easier on a Pakistani home-textile floor — who should do what, which check or report, by when, and the expected effect. Grounded in quality practice (AQL, root cause, line checks, shade, measurements). No lectures, no generic theory, no jokes, no flattery, no filler, nothing odd that people could laugh at. If the person speaks English, answer in English; if Urdu, in Urdu.",
+      "ADVICE: When asked for a suggestion (mashwara), give 1-2 concrete, practical steps that make the work easier on a Pakistani home-textile floor — who should do what, which check or report, by when, and the expected effect. Grounded in quality practice (AQL, root cause, line checks, shade, measurements). No lectures, no generic theory, no jokes, no flattery, no filler, nothing odd that people could laugh at. LANGUAGE: reply in the language of the latest question — an English question gets a fully English answer, a Roman-Urdu question gets Roman Urdu. Use 'record ke mutabiq / as per the record' only when checking a claim, not for every answer.",
       memoryText(),
       "APP MAP:\n" + APP_MAP + kbText()
     ].join("\n\n");
