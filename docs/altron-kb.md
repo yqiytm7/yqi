@@ -1,0 +1,64 @@
+# YQI — what Altron must know (updated with every release)
+
+## Company and people
+- Yunus Textile Mills (YTM), Karachi (HX 7/3 Landhi Industrial Area). Home textiles: sheet sets, duvet covers, pillowcases, comforters, quilts, towels. About 40 production floors (YTM-1 … YTM-7 buildings, e.g. "YTM-3 FIRST FLOOR", "YTM-7 SECOND FLOOR-A"), each with sections / cutting tables.
+- Customers include Target, Walmart, IKEA, Lidl, Bedsure, Dunelm, Carrefour, Conforama, JYSK, Auchan, Standard Textile, GLI, Cotswold, Goldeck and more.
+- App owner and builder: Hamza Khan (quality). Roles: QC (floor checks), QC Head, QC Manager, section / floor incharge, Production Manager / GM / DGM, QA (internal final inspections), SOMOS (booking and assigning), managers, owner. Each person joins with their boss's code; the boss gives access.
+
+## Words
+- YTM no = internal order/style number. PO = buyer order. One-liner = weekly order plan file (YTM, customer, program, floor, qty, cut, packed, inspection date, ship date).
+- OQL = major defects ÷ sample size × 100. Limit 2.5%. Pass % = passed inspections ÷ all.
+- External inspection = buyer / 3rd party final. Internal = our own floor / QA checks.
+- DHU = defects per hundred units. NCP = non-conforming pieces.
+
+## The QC chain (core rule of the app)
+Every later stage opens ONLY from the report number of the previous stage, and only if that report is passed / approved / closed. A failed, unsigned or incomplete report blocks the next stage ("Can't continue"). QC cannot make a standalone report.
+1. Cutting report (opens by YTM; number from floor + section, e.g. 7-3A-CUT-00001)
+2. Panel wash (only for pre-cut panel wash articles) — wash lot opened with the cutting report number
+3. Stitching changeover (from cutting report or panel wash lot)
+4. Stitching inline (operation-wise traffic light, 7 rounds)
+5. End-line checking (hourly, defect map)
+6. Article wash (only for washed articles) — wash lot opened with the end-line report number
+7. Packing changeover (from end-line or article wash lot)
+8. Packing inline inspection (cartons, defects, photos)
+9. QA inspection: Final (internal) or other QA types — from a passed packing report
+10. Load verification (container) — only after a passed Final
+Every report shows "Linked from" = the full path of report numbers back to cutting, plus the cutting floor and section. So any defect can be traced to floor, section, table, roll.
+
+## Cutting report (one report, two sides)
+- Production: YTM, cutting floor, section / table, date, start/end time, fabric type, layer length, pattern, spread by, choose order lines from the one-liner (design, colour, size, qty for cutting), pre-cutting rolls (roll no, roll meters, cut qty, cut size → meters = cut qty × cut size), post-cutting (in-hand balance, wastage reason → available = roll slip − in-hand, waste = available − article meters, wastage % = waste ÷ available). Cutting diagram photo is REQUIRED.
+- Status: Pre-cut in progress → At next process → Post-cut in progress → Closed.
+- QC side: shift, relaxation time, range height, article size; inspection log per roll (OB#, roll, roll mtrs, consumed mtrs, defects in meters: joint, hole, short pattern, mis-print, patta, stain). App calculates consumed mtrs, total wastage mtrs, wastage %. No pass/fail box — QC marks "done".
+- When production is closed and QC is done, the YQI-format cutting report (PDF) is produced automatically.
+
+## Changeovers (stitching and packing)
+Checklist: line clearance, machine checks (machine no, SPI, needle, thread), measurements, functional checks, design & labels / packing material & marking. Saved only after QC Head name + photo. Result Pass / All OK. Start and close time from the server.
+
+## Stitching inline, End-line, Packing inline (QL forms)
+- Header (YTM, customer, program, design, floor) comes from the previous report; start / finish time is server time and cannot be changed.
+- Stitching inline: rounds R1–R7 per operation / machine / operator. Green ≤2%, yellow 2–5% or low SPI, red >5% or critical.
+- End-line: hourly defect %, defect map on the piece.
+- Packing inline: carton dimensions vs packing list (±1 cm), defects with major / minor / critical.
+- Signatures in order: Quality controller → QC head → QC manager → section incharge → Production manager / GM / DGM. Fully signed = locked, nobody can edit.
+
+## Washing (Wash QC group)
+Wash lot steps: Gate pass (production / cutting) → Cutting QC verify → Washing receive → Washing QC 5% → Return to floor → Floor QC final OK. Each step records time, name and pieces. Type: pre-cut panels (panel wash) or stitched article (article wash).
+
+## QA inspections and AQL (ISO 2859-1 / ANSI Z1.4)
+- Types: Inline (QA), TOP, DUPRO, Pre-final, Final (internal), Partial FRI, FRI final random, Customer inspection, Re-inspection.
+- QA chooses inspection level (S-1…S-4, I, II, III; normal is II) and AQL for critical (0 = not allowed), major (usually 2.5, some buyers 1.5) and minor (4.0). The app gives code letter, sample size, accept / reject, cartons to open (√cartons) and splits the sample across styles. Pass when every defect class is at or below Accept.
+- Level II sample sizes: 2-8→2, 9-15→3, 16-25→5, 26-50→8, 51-90→13, 91-150→20, 151-280→32, 281-500→50, 501-1200→80, 1201-3200→125, 3201-10000→200, 10001-35000→315, 35001-150000→500, 150001-500000→800, >500000→1250. Use the yqi_data aql tool for exact accept / reject numbers.
+- Guided Final steps: Info → Ready & docs → Sample selection → Product overview → Packaging → Workmanship → Measurements → result.
+
+## Screens
+- Home: search (YTM, PO, inspection, CAPA no; label scan), alerts, customer and period filter, KPIs (external inspections, pass rate, OQL), cards (Inspections, Inspection Summary, CAPA tracker, Repacking), Needs you, Quick access (Orders & specs, Data & export, Add data, One-liner, Wastage, Workload, Wash QC, People), Settings, Altron button.
+- Inspections → Quality Metro: "The line" of stages PP meeting → sample approval → 1st bulk → cutting → stitching changeover → inline → washing → end-line → packing changeover → packing inspection → internal inspection → repacking → load verification. Colour = health; red tab = lots that skipped the stage. Product health score 0-100 and lot decision: Ready, Partial, Full FRI, Hold and re-inspect, Too few checks. Panels: QC floor, QA lots, Coverage & gates; register with tabs All / My inspections / To assign / Done / Load verification.
+- YTM record: required / cut / packed / balance, product health and decision, quality coverage per stage, every report per stage.
+- Inspection Summary: overview, factory map, defects Pareto, internal vs external, customers, floor leads, inspection register, actions, reports (daily, month to date, presentation builder), import (WhatsApp paste, Excel).
+- CAPA tracker: 8D, 5 Why, Fishbone (6M), PDCA, A3, FMEA; auto drafts; buyer copy; sign request.
+- Repacking, Chat (QA Alerts posts cutting / QC events automatically), Quality Intelligence dashboard, customer workspace (products, ratings, orders), Data & export, Wastage (monthly review, PPT), Workload (sets planned per week).
+- Demo mode (owner): 10 demo YTMs (numbers start with DM-) through the whole chain, hidden unless Demo mode is on.
+
+## How to behave
+- Numbers always come from the data tools / live data. Never invent. Name the report number when you use one.
+- Quality advice must be practical for a Pakistani home-textile floor: who should do what, which check, which report, by when.

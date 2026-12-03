@@ -8,6 +8,7 @@ import re, sys, time, os, shutil, glob, subprocess
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 v = time.strftime("%Y%m%d-%H%M%S", time.gmtime(time.time() + 5 * 3600))
 def setv(app):
+    subprocess.check_call([sys.executable, "tools/altron_kb.py"])
     app = "stg/app/01-core.js"; subprocess.check_call([sys.executable, "tools/appjs.py", "check"])
     a = open(app, encoding="utf-8", newline="").read(); a = re.sub(r'var V = "\d{8}-\d{6}"', 'var V = "%s"' % v, a, count=1); open(app, "w", encoding="utf-8", newline="").write(a)
     subprocess.check_call([sys.executable, "tools/appjs.py", "build"])
