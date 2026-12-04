@@ -1,6 +1,7 @@
 //@yqi-piece 0015
 // ---------- booking → number → line manager assigns → inspector fills ----------
-function sheetStep(o, fn){ try{ YQBACK.killTag("qi"); YQBACK.push(function(){ if(document.getElementById("yqSh") === o){ fn(); return true; } return false; }, "qi"); }catch(e){} }
+// one back = one step: every screen opened forward adds one step; screens shown by "back" or re-drawn (tabs, filters) do not add steps
+function sheetStep(o, fn){ try{ if(YQBACK.busy && YQBACK.busy()) return; var key = String(fn), w = function(){ if(document.getElementById("yqSh") === o){ fn(); return true; } return false; }, t = YQBACK.top && YQBACK.top(); if(t && t.t === "qi" && t.k === key){ t.f = w; return; } YQBACK.push(w, "qi", key); }catch(e){} }
 function sheetTop(){ try{ YQBACK.killTag("qi"); YQBACK.purge(); }catch(e){} }
 function qiNo(id, date){ var d = String(date || ymd(new Date())).replace(/-/g, "").slice(2); return "QI-" + d + "-" + String(id || "").slice(-4).toUpperCase(); }
 function qiStaff(duty){ var P = (window.YQCHAT && YQCHAT.people) ? YQCHAT.people() : {}, L0 = Object.keys(P).map(function(u){ var p = P[u]; return {u: u, name: p.name || p.email, email: String(p.email || "").toLowerCase(), dept: p.dept || ""}; }).filter(function(p){ return p.email; }); var seen = {}; L0.forEach(function(p){ seen[p.email] = 1; }); Object.keys(LEVELS.m || {}).concat(Object.keys(LEVELS.du || {}), [EMAIL]).forEach(function(e){ e = String(e || "").toLowerCase(); if(e && !seen[e]){ seen[e] = 1; L0.push({u: e, name: e.split("@")[0], email: e, dept: ""}); } }); return L0.filter(function(p){ return lvOf(p.email) !== "guest" && (!duty || hasDuty(duty, p.email)); }).sort(function(a, b){ return a.name.localeCompare(b.name); }); }
