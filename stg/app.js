@@ -6484,7 +6484,7 @@ var PCCSS = "@media (min-width:1200px){.ycpBody:has(> #yqRpB .ilW.pcOn){max-widt
   ".pcG{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:18px;align-items:start;margin-top:14px}.pcL{min-width:0}" +
   ".pcR{position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px;scrollbar-width:thin}" +
   ".pcR .mtG{display:flex!important;flex-direction:column;gap:14px}.pcR .mtG>*{width:auto!important}.pcR .smG{grid-template-columns:minmax(0,1fr)!important}.pcR .smP{min-width:0;overflow:hidden}" +
-  ".pcR .smL{grid-template-columns:minmax(0,1fr)!important;width:auto!important;min-width:0!important}.pcR .smLo{grid-template-columns:44px minmax(0,1fr) auto!important}.pcR .smLo .smMi{display:none!important}.pcR .smLo .smTg{white-space:nowrap}.pcR .smV{min-width:0}" +
+  ".pcR .smL{grid-template-columns:minmax(0,1fr)!important;width:auto!important;min-width:0!important}.pcR .smLo{grid-template-columns:44px minmax(0,1fr) auto!important}.pcR .smLo .smMi{display:none!important}.pcR .smLo .smTg{white-space:nowrap}.pcR .smLo>*{min-width:0}.pcR .smLo>span:nth-child(2){overflow-wrap:anywhere}.pcR .smV{min-width:0}" +
   ".ilW.pcOn .smH{flex-wrap:nowrap!important;align-items:flex-start}.ilW.pcOn .smH>:first-child{flex:1;min-width:0}" +
   "#yqRpB:has(.ilW.pcOn){display:flex;flex-wrap:wrap;column-gap:12px;align-items:stretch}#yqRpB:has(.ilW.pcOn)>*{flex:1 1 100%;min-width:0}#yqRpB:has(.ilW.pcOn)>.dmBar{flex:1 1 640px;margin-bottom:10px!important}#yqRpB:has(.ilW.pcOn)>.qlW{flex:0 1 460px;margin:0 0 10px!important;width:auto!important;display:block}" +
   ".pcR h3,.pcR h2{font-size:15px!important}.ilW.pcOn .smS{padding-bottom:10px}.ilW.pcOn .smH p{max-width:none}" +
@@ -7153,7 +7153,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-150357", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-150517", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
