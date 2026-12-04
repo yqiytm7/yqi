@@ -213,8 +213,9 @@
       if (!steps) { var cb = /```(?:json)?\s*(\[[\s\S]*?\])\s*```/.exec(t) || /(\[\s*\{\s*"t"\s*:[\s\S]*\])\s*$/.exec(t); if (cb) { try { var st2 = JSON.parse(cb[1]); if (Array.isArray(st2) && st2.length && st2[0] && st2[0].t) { steps = st2; t = t.replace(cb[0], "").trim(); } } catch (e) { } } }
       BUSY = false;
       HISTORY.push({ role: "model", text: t || (steps ? "Ye kaam karun?" : "(jawab nahi mila)") });
-      if (steps && steps.length) { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); }
+      if (steps && steps.length) { if (SETTINGS.auto && !/delete|remove|hata|mita|erase/i.test(JSON.stringify(steps))) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: kar raha hoon…" }); setTimeout(function () { runSteps(steps); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
       render();
+      if (d.pendingActions && d.pendingActions.length && SETTINGS.auto) { d.pendingActions.forEach(function (pa) { var id = typeof pa === "string" ? pa : (pa && (pa.id || pa.pendingId)); if (id) call("/assistantApprove", { pendingId: id }).catch(function () { }); }); HISTORY.push({ role: "sys", text: "⚡ Auto mode: " + d.pendingActions.length + " kaam khud approve kar diye." }); setTimeout(refreshPending, 1500); d.pendingActions = []; }
       if (d.pendingActions && d.pendingActions.length) {
         HISTORY.push({ role: "sys", text: d.pendingActions.length + " kaam approval ke liye bheje — Approvals tab dekhein." });
         refreshPending(); render();
@@ -457,8 +458,8 @@
   function buildCtx(question) {
     if (!window.YQJDATA) return Promise.resolve("");
     return Promise.resolve(window.YQJDATA()).then(function (D) {
-      var q = String(question || "").toLowerCase(), out = [], today = new Date().toISOString().slice(0, 10);
-      var ago = function (d) { var t = new Date(); t.setDate(t.getDate() - d); return t.toISOString().slice(0, 10); };
+      var q = String(question || "").toLowerCase(), out = [], today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+      var ago = function (d) { return new Date(Date.now() + 5 * 36e5 - d * 864e5).toISOString().slice(0, 10); };
       var E = (D.ext || []).filter(function (r) { return r && r.date; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       var I = (D.int || []).filter(function (r) { return r && r.date; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       out.push("Today: " + today + ". OQL = major defects / sample size (limit 2.5%). Answer for exactly the period the user asks (\"is mahine\"/this month = " + today.slice(0, 7) + ", \"aaj\" = today, \"kal\" = yesterday). Reply in the user's language, short.");
@@ -618,7 +619,7 @@
   }
   function qcOverview() {
     return brainLoad().then(function () {
-      var today = new Date().toISOString().slice(0, 10), wk = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10), out = ["## QC chain in the app (app reports" + (demoOn() ? ", demo mode ON: DM- numbers are demo data" : "") + ")"];
+      var today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), wk = new Date(Date.now() + 5 * 36e5 - 6 * 864e5).toISOString().slice(0, 10), out = ["## QC chain in the app (app reports" + (demoOn() ? ", demo mode ON: DM- numbers are demo data" : "") + ")"];
       var cnt = function (from) { var c = {}; BR.qi.filter(function (x) { return dOf(x) >= from; }).forEach(function (x) { var k = qkName(qk(x)); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(function (k) { return k + " " + c[k]; }).join(", ") || "none"; };
       out.push("Today: " + cnt(today)); out.push("Last 7 days: " + cnt(wk)); out.push("All time: " + BR.qi.length + " reports, " + BR.wash.length + " wash lots.");
       var cr = BR.qi.filter(function (x) { return qk(x) === "cutr" && x.calc && x.calc.cm; }), fl = {};
@@ -633,7 +634,8 @@
     });
   }
   // ---- one-liner, workload, customers, wastage, CAPA — the whole app, not only the chain
-  function isoD(d) { return d.toISOString().slice(0, 10); }
+  function isoD(d) { return new Date(d.getTime() + 5 * 36e5).toISOString().slice(0, 10); }
+  function pkDay(off) { return isoD(new Date(Date.now() - (off || 0) * 864e5)); }
   function wkStart(ds) { var d = new Date(ds + "T00:00:00Z"), k = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - k); return isoD(d); }
   function olAll() { return Promise.resolve(window.yqOlLoad ? window.yqOlLoad() : window.YQOL).then(function () { var M = window.YQOL || {}; return Object.keys(M).map(function (k) { var o = M[k]; o.ytm = o.ytm || k; return o; }).filter(Boolean); }).catch(function () { return []; }); }
   function n0(v) { return Math.round(+v || 0).toLocaleString("en-US"); }
@@ -671,11 +673,11 @@
   }
   function customerBrief(name) {
     var cu = String(name || "").toLowerCase();
-    return Promise.all([olSummary({ customer: name }), Promise.resolve(window.YQJDATA ? window.YQJDATA() : {})]).then(function (r) {
+    return Promise.all([olSummary({ customer: name }), Promise.resolve(window.YQJDATA ? window.YQJDATA() : {}), articleMix({ customer: name }).catch(function () { return ""; })]).then(function (r) {
       var D = r[1] || {}, E = (D.ext || []).filter(function (x) { return String(x.customer || "").toLowerCase().indexOf(cu) >= 0; }), I = (D.int || []).filter(function (x) { return String(x.customer || x.product || "").toLowerCase().indexOf(cu) >= 0; });
       var sm = E.reduce(function (t, x) { return t + (+x.sample || 0); }, 0), mj = E.reduce(function (t, x) { return t + (+x.major || 0); }, 0), F = E.filter(isFail);
       var C = (D.capa || []).filter(function (x) { return String(x.customer || "").toLowerCase().indexOf(cu) >= 0; });
-      return r[0] + "\n\n## Quality for " + name + ": external inspections " + E.length + ", failed " + F.length + ", pass " + pct(E.length - F.length, E.length) + "%, OQL " + pct(mj, sm) + "%. Internal inspections " + I.length + ", failed " + I.filter(isFail).length + ". CAPA: " + (C.length ? C.map(function (x) { return (x.no || "") + " " + (x.status || ""); }).join(", ") : "none") + (F.length ? "\nLatest fails: " + F.slice(0, 6).map(function (x) { return x.date + " YTM " + (x.ytm || "") + " " + String(x.defects || "").slice(0, 60); }).join("; ") : "");
+      return r[0] + "\n\n## Quality for " + name + ": external inspections " + E.length + ", failed " + F.length + ", pass " + pct(E.length - F.length, E.length) + "%, OQL " + pct(mj, sm) + "%. Internal inspections " + I.length + ", failed " + I.filter(isFail).length + ". CAPA: " + (C.length ? C.map(function (x) { return (x.no || "") + " " + (x.status || ""); }).join(", ") : "none") + (F.length ? "\nLatest fails: " + F.slice(0, 6).map(function (x) { return x.date + " YTM " + (x.ytm || "") + " " + String(x.defects || "").slice(0, 60); }).join("; ") : "") + (r[2] ? "\n\n" + r[2] : "");
     });
   }
   function wastageBrief() {
@@ -684,13 +686,40 @@
       try { var s = JSON.stringify(W); return "## Wastage report data (from the Wastage upload)\n" + s.slice(0, 3500); } catch (e) { return "Wastage data not readable."; }
     });
   }
+  // repeat vs new articles in a period (by planned inspection date), vs the previous period, and the past problems of repeat articles
+  function articleMix(f) {
+    f = f || {};
+    return Promise.all([olAll(), Promise.resolve(window.YQJDATA ? window.YQJDATA() : {})]).then(function (r) {
+      var A = r[0], D = r[1] || {}; if (!A.length) return "One-liner not loaded.";
+      var today = pkDay(0), w0 = wkStart(today), from = f.from || w0, to = f.to || isoD(new Date(Date.parse(w0) + 13 * 864e5)), len = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1), pf = isoD(new Date(Date.parse(from) - len * 864e5)), pt = isoD(new Date(Date.parse(from) - 864e5));
+      var cu = String(f.customer || "").toLowerCase(), mine = function (o) { return !cu || String(o.cust || "").toLowerCase().indexOf(cu) >= 0 || String(o.custRaw || "").toLowerCase().indexOf(cu) >= 0; };
+      var key = function (o) { return String(o.cust || "").toLowerCase() + "|" + String(o.prog || "").toLowerCase().replace(/\s+/g, " ").trim(); };
+      var first = {}; A.forEach(function (o) { var k = key(o), d = o.insp || o.ship || ""; if (!d) return; if (!first[k] || d < first[k].d || (d === first[k].d && +o.ytm < +first[k].y)) first[k] = { d: d, y: o.ytm }; });
+      var inR = function (a, b) { return A.filter(function (o) { return mine(o) && o.insp && o.insp >= a && o.insp <= b; }); };
+      var cls = function (L) { var rep = [], nw = []; L.forEach(function (o) { var fz = first[key(o)]; (fz && String(fz.y) !== String(o.ytm) && fz.d <= (o.insp || "")) ? rep.push(o) : nw.push(o); }); return { rep: rep, nw: nw }; };
+      var sum = function (L) { return L.reduce(function (t, o) { return t + (+o.qty || 0); }, 0); };
+      var cur = cls(inR(from, to)), prv = cls(inR(pf, pt));
+      var ytmProg = {}; A.forEach(function (o) { ytmProg[String(o.ytm)] = key(o); });
+      var hist = {}; (D.ext || []).forEach(function (x) { var k = ytmProg[String(x.ytm || "")]; if (!k) return; var h = hist[k] = hist[k] || { n: 0, f: 0, d: {} }; h.n++; if (/fail/i.test(x.result || "")) h.f++; (x.dlist || []).forEach(function (z) { var nm = String(z.n || "").replace(/\s*\d+\.?$/, "").trim(); if (nm) h.d[nm] = (h.d[nm] || 0) + (+z.q || 1); }); });
+      var progs = {}; cur.rep.forEach(function (o) { var k = key(o); (progs[k] = progs[k] || { o: o, y: [], q: 0 }).y.push(o.ytm); progs[k].q += +o.qty || 0; });
+      var chal = Object.keys(progs).map(function (k) { var p = progs[k], h = hist[k]; if (!h || !h.n) return null; var top = Object.keys(h.d).sort(function (a, b) { return h.d[b] - h.d[a]; }).slice(0, 3); return { t: (p.o.cust || "") + " " + (p.o.prog || "") + " (YTM " + p.y.slice(0, 4).join(", ") + "): before — " + h.n + " external inspections, " + h.f + " failed" + (top.length ? "; top defects " + top.map(function (d) { return d + " " + h.d[d]; }).join(", ") : ""), s: h.f * 10 + h.n }; }).filter(Boolean).sort(function (a, b) { return b.s - a.s; });
+      var pct = function (a, b) { return b ? Math.round(100 * a / b) : 0; };
+      var out = ["## Articles: repeat vs new" + (f.customer ? " · " + f.customer : "") + " (by planned inspection date)",
+        "This period " + from + " to " + to + ": " + (cur.rep.length + cur.nw.length) + " YTMs, " + n0(sum(cur.rep) + sum(cur.nw)) + " sets. Repeat: " + cur.rep.length + " YTMs (" + n0(sum(cur.rep)) + " sets, " + pct(cur.rep.length, cur.rep.length + cur.nw.length) + "%). New: " + cur.nw.length + " YTMs (" + n0(sum(cur.nw)) + " sets).",
+        "Previous period " + pf + " to " + pt + ": " + (prv.rep.length + prv.nw.length) + " YTMs, repeat " + prv.rep.length + ", new " + prv.nw.length + ".",
+        "Repeat = same customer + same program already made in an earlier YTM; new = first time in the one-liner."];
+      if (cur.nw.length) out.push("New articles this period: " + cur.nw.slice(0, 12).map(function (o) { return "YTM " + o.ytm + " " + (o.cust || "") + " " + (o.prog || "") + " " + n0(o.qty); }).join("; ") + ".");
+      out.push(chal.length ? "Challenges in repeat articles (from past external inspections):\n" + chal.slice(0, 8).map(function (c) { return "- " + c.t; }).join("\n") : "No past inspection problems found for this period's repeat articles.");
+      return out.join("\n");
+    });
+  }
   function appSnapshot() {
     return Promise.all([olSummary({}), workload({}), qcOverview().catch(function () { return ""; })]).then(function (r) { return r.join("\n\n"); }).catch(function () { return ""; });
   }
   function aqlPlan(a) { if (!window.YQAQL) return "AQL engine not loaded."; var P = YQAQL(a.lot, a.level, a.critical, a.major, a.minor, a.cartons); if (!P) return "Give the lot size."; return "Lot " + P.lot + ", level " + P.level + ", code letter " + P.letter + ", sample " + P.sample + " pcs. Critical AQL " + P.aql.critical + ": accept " + P.critical.ac + " reject " + P.critical.re + ". Major AQL " + P.aql.major + ": sample " + P.major.n + ", accept " + P.major.ac + " reject " + P.major.re + ". Minor AQL " + P.aql.minor + ": sample " + P.minor.n + ", accept " + P.minor.ac + " reject " + P.minor.re + "." + (P.cartonsToOpen ? " Open " + P.cartonsToOpen + " cartons." : ""); }
   function yqiData(a) {
     a = a || {}; var w = String(a.what || "").toLowerCase();
-    var p = w === "ytm" ? ytmBrief(a.ytm || a.value || "") : w === "report" ? reportBrief(a.no || a.value || "") : w === "find" ? qcFind(a) : w === "aql" ? Promise.resolve(aqlPlan(a)) : w === "oneliner" ? olSummary(Object.assign({ detail: 1 }, a)) : w === "workload" ? workload(a) : w === "customer" ? customerBrief(a.customer || a.value || "") : w === "wastage" ? wastageBrief() : w === "snapshot" ? appSnapshot() : qcOverview();
+    var p = w === "ytm" ? ytmBrief(a.ytm || a.value || "") : w === "report" ? reportBrief(a.no || a.value || "") : w === "find" ? qcFind(a) : w === "aql" ? Promise.resolve(aqlPlan(a)) : w === "oneliner" ? olSummary(Object.assign({ detail: 1 }, a)) : w === "workload" ? workload(a) : w === "customer" ? customerBrief(a.customer || a.value || "") : w === "wastage" ? wastageBrief() : w === "articles" || w === "repeat" ? articleMix(a) : w === "snapshot" ? appSnapshot() : qcOverview();
     return p.catch(function (e) { return "data error: " + (e && e.message || e); });
   }
   window.__altronData = yqiData;
@@ -705,6 +734,7 @@
     if (/one.?liner|van ?liner|wan ?liner|order ?book|orders?\b|planned|plan insp|late|ship/i.test(q)) jobs.push(olSummary({ detail: 1 }));
     if (/work ?load|load\b|kitna kaam|capacity|is hafte|this week|next week|agle hafte/i.test(q)) jobs.push(workload({ by: /ship/i.test(q) ? "ship" : "insp" }));
     if (/wastage|waste/i.test(q) && !/ytm|cut/i.test(q)) jobs.push(wastageBrief());
+    if (/repeat|new article|naye? article|purane? article|article mix|challenge|masla|problem/i.test(q)) { var cuA = Object.keys(OLm).map(function (k) { return OLm[k] && OLm[k].cust; }).filter(function (c) { return c && c.length > 2 && new RegExp("\\b" + c.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ")[0] + "\\b", "i").test(q.toLowerCase()); })[0]; jobs.unshift(articleMix({ customer: cuA || "" })); }
     var custs = {}; Object.keys(OLm).forEach(function (k) { var c = OLm[k] && OLm[k].cust; if (c && c.length > 2) custs[c] = 1; });
     Object.keys(custs).filter(function (c) { return new RegExp("\\b" + c.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ")[0] + "\\b", "i").test(q.toLowerCase()); }).slice(0, 2).forEach(function (c) { jobs.push(customerBrief(c)); });
     if (/\baql\b|sample size|kitne piece|how many pieces/i.test(q)) { var lot = (q.match(/\b(\d{2,7})\s*(?:pcs|pieces|piece|sets|lot)\b/i) || [])[1]; if (lot) jobs.push(Promise.resolve(aqlPlan({ lot: lot, level: (q.match(/level\s*(I{1,3}|S-?\d)/i) || [])[1] }))); }
@@ -888,6 +918,7 @@
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWake" type="checkbox"' + (wakeAllowed() ? " checked" : "") + '> "' + AN + '" bolne se jaage (jab YQI khuli ho)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWatch" type="checkbox"' + (SETTINGS.watch !== false ? " checked" : "") + '> Fail / overdue khud batao (notification + awaaz)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Roz subah ki briefing (Alerts mein)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode — kaam bina poochhe kar do (delete phir bhi poochhega)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
       '<div class="lbl">' + AN + ' ki awaaz</div><select id="jvGv">' + [["Charon", "Charon — mard, saaf"], ["Orus", "Orus — mard, gehri"], ["Puck", "Puck — mard, josh wali"], ["Fenrir", "Fenrir — mard, tez"], ["Kore", "Kore — aurat, saaf"], ["Aoede", "Aoede — aurat, naram"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="lbl">Mic ki zabaan</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
@@ -901,6 +932,7 @@
     body.querySelector("#jvWatch").onchange = function (e) { SETTINGS.watch = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvBrief").onchange = function (e) { SETTINGS.brief = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvNat").onchange = function (e) { SETTINGS.natural = !!e.target.checked; saveSettings(); };
+    body.querySelector("#jvAuto").onchange = function (e) { SETTINGS.auto = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvGv").onchange = function (e) { SETTINGS.gvoice = e.target.value; saveSettings(); speak("Assalam-o-Alaikum, main " + AN + " hoon. Ye meri nayi awaaz hai."); };
     body.querySelector("#jvMl").onchange = function (e) { SETTINGS.micLang = e.target.value; saveSettings(); };
     loadVoices();
@@ -983,7 +1015,7 @@
     { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
     { name: "web_search", description: "Search the internet for current outside information (prices, rates, news, standards).", parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "short English search query" } }, required: ["query"] } },
     { name: "screen_info", description: "List the buttons and fields visible on the app screen right now (use after opening a new screen).", parameters: { type: "OBJECT", properties: {} } },
-    { name: "yqi_data", description: "Exact YQI records. Use (silently, it is instant) before answering any question about the one-liner (upload date, orders, planned inspections, late, ship), workload per week, a customer, wastage, a YTM, a report number, a QC stage, a floor, signatures, wash lots, what is stuck, or an AQL sample plan, and to check whether something someone said is true.", parameters: { type: "OBJECT", properties: { what: { type: "STRING", description: "ytm | report | find | overview | aql | oneliner | workload | customer | wastage" }, ytm: { type: "STRING", description: "YTM number for what=ytm" }, no: { type: "STRING", description: "report number for what=report, e.g. DM-3-1-CUT-00010" }, stage: { type: "STRING", description: "for find: cutting, changeover, stitching inline, end-line, wash, packing, final, load verification" }, floor: { type: "STRING" }, customer: { type: "STRING" }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, result: { type: "STRING", description: "fail | pass | open" }, pending_sign: { type: "BOOLEAN" }, lot: { type: "NUMBER", description: "for aql: lot / offered qty" }, level: { type: "STRING", description: "for aql: I, II, III, S-1..S-4" }, major: { type: "STRING", description: "major AQL, e.g. 2.5" }, minor: { type: "STRING", description: "minor AQL, e.g. 4.0" }, critical: { type: "STRING" }, cartons: { type: "NUMBER" } }, required: ["what"] } }
+    { name: "yqi_data", description: "Exact YQI records. Use (silently, it is instant) before answering any question about the one-liner (upload date, orders, planned inspections, late, ship), workload per week, a customer, wastage, a YTM, a report number, a QC stage, a floor, signatures, wash lots, what is stuck, or an AQL sample plan, and to check whether something someone said is true.", parameters: { type: "OBJECT", properties: { what: { type: "STRING", description: "ytm | report | find | overview | aql | oneliner | workload | customer | wastage | articles (repeat vs new articles, previous period, past problems of repeat articles; use customer/from/to)" }, ytm: { type: "STRING", description: "YTM number for what=ytm" }, no: { type: "STRING", description: "report number for what=report, e.g. DM-3-1-CUT-00010" }, stage: { type: "STRING", description: "for find: cutting, changeover, stitching inline, end-line, wash, packing, final, load verification" }, floor: { type: "STRING" }, customer: { type: "STRING" }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, result: { type: "STRING", description: "fail | pass | open" }, pending_sign: { type: "BOOLEAN" }, lot: { type: "NUMBER", description: "for aql: lot / offered qty" }, level: { type: "STRING", description: "for aql: I, II, III, S-1..S-4" }, major: { type: "STRING", description: "major AQL, e.g. 2.5" }, minor: { type: "STRING", description: "minor AQL, e.g. 4.0" }, critical: { type: "STRING" }, cartons: { type: "NUMBER" } }, required: ["what"] } }
   ] }];
   function livePrompt(ctx) {
     return sysPrompt().replace(/INTERNET:[\s\S]*?(?=\n\nDOING THINGS IN THE APP)/, "").replace("then on the same message add [[DO: [steps]]] — a JSON array of steps:", "then STOP and wait. Only after the user agrees, call the app_action tool with steps_json = a JSON array of steps (never speak the steps or any JSON):").replace(/put ALL steps in one DO list/g, "put ALL steps in one app_action call").replace(/Write the marker literally[^.]*\.[^.]*\./, "").replace("For pure questions don't add DO.", "") + "\n\nLIVE MODE OVERRIDE: never write [[DO: ...]] or [[WEB: ...]] markers — the step list above is passed as steps_json to the app_action tool, and web lookups use the web_search tool." +
