@@ -6481,12 +6481,15 @@ var qiListSG0 = qiList; qiList = function(o){ var r = qiListSG0.apply(this, argu
 // ---- Quality Metro on a PC (1200 px and wider): wider page, the line on top, register on the left, team cards and lot health in a side column
 var PCCSS = "@media (min-width:1200px){.ycpBody:has(> #yqRpB .ilW.pcOn){max-width:1720px!important}" +
   ".ilW.pcOn .mtHd .mtTop{flex-wrap:wrap;gap:10px}.ilW.pcOn .rqW{margin:0 0 0 6px!important;display:inline-flex!important;align-items:center}" +
-  ".pcG{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:18px;align-items:start;margin-top:14px}.pcL{min-width:0}" +
+  ".pcG{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:18px;align-items:start;margin-top:14px}.pcL{min-width:0}" +
   ".pcR{position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px;scrollbar-width:thin}" +
   ".pcR .mtG{display:flex!important;flex-direction:column;gap:14px}.pcR .mtG>*{width:auto!important}.pcR .smG{grid-template-columns:1fr!important}" +
+  ".pcR .smL{grid-template-columns:minmax(0,1fr)!important;width:auto!important;min-width:0!important}.pcR .smLo{grid-template-columns:44px minmax(0,1fr) auto!important}.pcR .smLo .smMi{display:none!important}.pcR .smLo .smTg{white-space:nowrap}.pcR .smV{min-width:0}" +
+  ".ilW.pcOn .smH{flex-wrap:nowrap!important;align-items:flex-start}.ilW.pcOn .smH>:first-child{flex:1;min-width:0}" +
+  "#yqRpB:has(.ilW.pcOn){display:flex;flex-wrap:wrap;column-gap:12px;align-items:stretch}#yqRpB:has(.ilW.pcOn)>*{flex:1 1 100%;min-width:0}#yqRpB:has(.ilW.pcOn)>.dmBar{flex:1 1 640px;margin-bottom:10px!important}#yqRpB:has(.ilW.pcOn)>.qlW{flex:0 1 460px;margin:0 0 10px!important;width:auto!important;display:block}" +
   ".pcR h3,.pcR h2{font-size:15px!important}.ilW.pcOn .smS{padding-bottom:10px}.ilW.pcOn .smH p{max-width:none}" +
-  "#yqRpB:has(.ilW.pcOn) > .qlW{display:inline-flex;vertical-align:middle;width:calc(100% - 4px);margin-top:6px}#yqRpB:has(.ilW.pcOn) > .qlW .sbar{padding:8px 14px}" +
-  "}@media (min-width:1600px){.pcG{grid-template-columns:minmax(0,1fr) 500px}}";
+  "#yqRpB:has(.ilW.pcOn) > .qlW .sbar{padding:8px 14px;margin:0!important;height:100%;box-sizing:border-box}" +
+  "}@media (min-width:1500px){.pcG{grid-template-columns:minmax(0,1fr) 520px}}";
 var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, arguments);
   try{ if(!$("yqPcCss")){ var st = document.createElement("style"); st.id = "yqPcCss"; st.textContent = PCCSS; document.head.appendChild(st); }
     if(window.innerWidth < 1200) return r;
@@ -6497,7 +6500,7 @@ var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, argu
     var reg = W.querySelector(":scope > .ilReg"); if(reg) L.appendChild(reg);
     var after = [], seen = false; [].slice.call(W.children).forEach(function(c){ if(c === X){ seen = true; return; } if(seen) after.push(c); }); after.forEach(function(c){ L.appendChild(c); });
     side.forEach(function(c){ R.appendChild(c); }); G.appendChild(L); G.appendChild(R); X.appendChild(G);
-    var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var nw = top.querySelector(".mtNew"); top.insertBefore(rq, top.children[1] || nw || null); }
+    var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var ttl = top.children[1] || null; top.insertBefore(rq, ttl ? ttl.nextSibling : null); }
     W.classList.add("pcOn"); }catch(e){ try{ console.warn("pc layout", e); }catch(e2){} } return r; };
 // ---------- Repacking report (YQI theme): preview before sending, view, PDF ----------
 function rpNo(x){ var d = x.done ? new Date(x.done) : new Date(); return "RP-" + String(d.getFullYear()).slice(2) + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + String(x._id || "NEW").slice(-4).toUpperCase(); }
@@ -7150,7 +7153,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-150041", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-150228", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
