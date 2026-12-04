@@ -412,6 +412,7 @@ function hideGate(){ gate.style.display = "none"; }
 function msg(t, bad){ var m = $("yqMsg"); if(m){ m.textContent = t || ""; m.className = "msg " + (bad ? "bad" : "ok"); } }
 function errTxt(e){ var c = e && e.code || "", M = {"auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with this email. Create one first.", "auth/email-already-in-use": "This email already has an account. Sign in instead.", "auth/weak-password": "Password must be at least 6 characters.", "auth/invalid-email": "This email address is not valid.", "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.", "permission-denied": "You do not have access to this. Ask the YQI owner."}; return M[c] || (e && e.message) || String(e); }
 
+window.YQBSOPEN = function(o){ return bsOpen(o); };
 // ---------- Create account: 3 short steps, then email check, then the owner gives access ----------
 var SUDEPTS = ["QA", "QC", "DQA", "Production / SOMOS", "IE", "PE", "Merchandising", "Planning", "Lab", "Stitching", "Cutting", "Packing", "Management", "Other"];
 var SUCSS = "#yqiGate .bx.su{max-width:540px;width:100%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto}" +
@@ -7153,7 +7154,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-173528", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-173712", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
