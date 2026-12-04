@@ -2462,3 +2462,25 @@ var qlReportOpenSG0 = qlReportOpen; qlReportOpen = function(o, x, S, preview){ v
     b.onclick = function(){ mySig().then(function(s){ var go = function(img){ b.disabled = true; qlSign(x, st.step, "sign", "", img).then(function(){ qlToast("Signed"); qlView(o, x); }).catch(function(e){ b.disabled = false; yqAsk(errTxt(e), {title: "Could not sign", alert: 1}); }); }; if(s) go(s); else sigPad("Save your signature first", go); }); }; } }catch(e){} return r; };
 // entry point on the Inspections screen
 var qiListSG0 = qiList; qiList = function(o){ var r = qiListSG0.apply(this, arguments); try{ var t = o.querySelector(".mtHd .mtTop") || o.querySelector(".mtTop"); if(t && !t.querySelector(".mtSig")){ var b = document.createElement("button"); b.className = "mtChip mtSig"; b.textContent = "✍ My signature"; b.onclick = function(){ sigManage(); }; var nw = t.querySelector(".mtNew"); t.insertBefore(b, nw || null); } }catch(e){} return r; };
+
+// ---- Quality Metro on a PC (1200 px and wider): wider page, the line on top, register on the left, team cards and lot health in a side column
+var PCCSS = "@media (min-width:1200px){.ycpBody:has(> #yqRpB .ilW.pcOn){max-width:1720px!important}" +
+  ".ilW.pcOn .mtHd .mtTop{flex-wrap:wrap;gap:10px}.ilW.pcOn .rqW{margin:0 0 0 6px!important;display:inline-flex!important;align-items:center}" +
+  ".pcG{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:18px;align-items:start;margin-top:14px}.pcL{min-width:0}" +
+  ".pcR{position:sticky;top:8px;max-height:calc(100vh - 120px);overflow:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px;scrollbar-width:thin}" +
+  ".pcR .mtG{display:flex!important;flex-direction:column;gap:14px}.pcR .mtG>*{width:auto!important}.pcR .smG{grid-template-columns:1fr!important}" +
+  ".pcR h3,.pcR h2{font-size:15px!important}.ilW.pcOn .smS{padding-bottom:10px}.ilW.pcOn .smH p{max-width:none}" +
+  "#yqRpB:has(.ilW.pcOn) > .qlW{display:inline-flex;vertical-align:middle;width:calc(100% - 4px);margin-top:6px}#yqRpB:has(.ilW.pcOn) > .qlW .sbar{padding:8px 14px}" +
+  "}@media (min-width:1600px){.pcG{grid-template-columns:minmax(0,1fr) 500px}}";
+var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, arguments);
+  try{ if(!$("yqPcCss")){ var st = document.createElement("style"); st.id = "yqPcCss"; st.textContent = PCCSS; document.head.appendChild(st); }
+    if(window.innerWidth < 1200) return r;
+    var W = o.querySelector("#yqRpB .ilW"); if(!W || W.classList.contains("pcOn")) return r;
+    var Xs = W.querySelectorAll(":scope > .mtX:not(.mtHd)"), X = Xs[Xs.length - 1]; if(!X) return r;
+    var kids = [].slice.call(X.children), line = X.querySelector(":scope > .smS"), side = kids.filter(function(k){ return k !== line; });
+    var G = document.createElement("div"), L = document.createElement("div"), R = document.createElement("div"); G.className = "pcG"; L.className = "pcL"; R.className = "pcR";
+    var reg = W.querySelector(":scope > .ilReg"); if(reg) L.appendChild(reg);
+    var after = [], seen = false; [].slice.call(W.children).forEach(function(c){ if(c === X){ seen = true; return; } if(seen) after.push(c); }); after.forEach(function(c){ L.appendChild(c); });
+    side.forEach(function(c){ R.appendChild(c); }); G.appendChild(L); G.appendChild(R); X.appendChild(G);
+    var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var nw = top.querySelector(".mtNew"); top.insertBefore(rq, top.children[1] || nw || null); }
+    W.classList.add("pcOn"); }catch(e){ try{ console.warn("pc layout", e); }catch(e2){} } return r; };
