@@ -6553,7 +6553,10 @@ async function custWipe(kind){ var X = HCUST; if(!X) return; if(!(OWNER || ISED)
 
 
 // Jarvis reads the data already loaded in this browser (no extra Firebase reads)
-window.YQJDATA = function(){ var g = function(c){ try{ return isRows(c) || []; }catch(e){ return []; } }, D = {ext: g("is_ext"), int: g("is_int"), wst: window.YQWST || null, capa: CAPA || []}; if(CAPA || !FS) return Promise.resolve(D); return Promise.race([capaLoad().then(function(L){ D.capa = L || []; return D; }), new Promise(function(r){ setTimeout(function(){ r(D); }, 2500); })]).catch(function(){ return D; }); };
+var YQJX = {}; function yqjFetch(c){ if(YQJX[c]) return YQJX[c]; if(!ISROOT || !ISROOT.collection) return Promise.resolve([]); YQJX[c] = Promise.resolve(ISROOT.collection(c).get()).then(function(q){ var r = q && q.docs ? (ISQSX && !q.__x ? ISQSX(q) : q) : q; var L = r && r.docs ? r.docs.map(function(d){ var x = (d.data && d.data()) || d || {}; x._id = d.id || x._id; return x; }) : Array.isArray(r) ? r : []; return L; }).catch(function(){ YQJX[c] = null; return []; }); return YQJX[c]; }
+window.YQJDATA = function(){ var g = function(c){ try{ return isRows(c) || []; }catch(e){ return []; } }, D = {ext: g("is_ext"), int: g("is_int"), wst: window.YQWST || null, capa: CAPA || []};
+  if(!D.ext.length || !D.int.length){ return Promise.all([D.ext.length ? D.ext : yqjFetch("is_ext"), D.int.length ? D.int : yqjFetch("is_int")]).then(function(r){ D.ext = r[0] || []; D.int = r[1] || []; return window.YQJDATA2(D); }); } return window.YQJDATA2(D); };
+window.YQJDATA2 = function(D){ if(CAPA || !FS) return Promise.resolve(D); return Promise.race([capaLoad().then(function(L){ D.capa = L || []; return D; }), new Promise(function(r){ setTimeout(function(){ r(D); }, 2500); })]).catch(function(){ return D; }); };
 window.YQMENAME = function(){ try{ return frName(); }catch(e){ return ""; } };
 window.yqSaveBlob = saveBlob;
 window.yqScanCode = yqScanCode; window.yqLoadJs = loadJs;
@@ -7017,7 +7020,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261204-070324", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261204-070500", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
