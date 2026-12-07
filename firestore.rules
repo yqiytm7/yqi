@@ -49,6 +49,11 @@ service cloud.firestore {
       allow create, update: if (isOwner() || inOrg()) && request.resource.data.email == em();
       allow delete: if isOwner() || (signedIn() && resource.data.email == em());
     }
+    // SQA tracker (/sqa/): the owner and the emails listed in sqa_meta/access
+    function sqaOk() { return isOwner() || (signedIn() && exists(/databases/$(database)/documents/sqa_meta/access) && em() in get(/databases/$(database)/documents/sqa_meta/access).data.emails); }
+    match /sqa_meta/{d} { allow read: if sqaOk(); allow write: if isOwner() || (d != 'access' && sqaOk()); }
+    match /sqa_entries/{d} { allow read, create, update: if sqaOk(); allow delete: if isOwner(); }
+    match /sqa_photos/{d} { allow read, create, delete: if sqaOk(); }
     match /meta/{doc} { allow read: if canRead() && (doc != 'pubidx' || isStaff()); allow write: if isOwner(); }
     // a purple customer's own results link
     match /cust/{email} { allow read: if isOwner() || isStaff() || (signedIn() && em() == email); allow write: if isOwner(); }
