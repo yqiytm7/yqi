@@ -28,25 +28,45 @@ def clean(v):
     return v
 
 
-SKIP = set(os.environ.get("SKIP", "cblob,cblobc,blob,blobc").split(","))  # photo/file chunks: too big for free 500 MB
-SUBS = set(os.environ.get("SUBS", "chats,calls,people,meets").split(","))
+SKIP = set(os.environ.get("SKIP", "cblob,cblobc,blob,blobc,sqa_photos").split(","))  # photo/file chunks: too big for free 500 MB
+SUBS = set(os.environ.get("SUBS", "chats,calls,people,meets,ws,assistant_sessions").split(","))  # the only collections with subcollections (see firestore.rules)
+
+
+def pages(c, size=100):
+    """All docs of a collection in short requests: one long stream was cut off by Firebase after 5 minutes."""
+    last = None
+    while True:
+        q = c.order_by("__name__").limit(size)
+        if last is not None:
+            q = q.start_after(last)
+        for i in range(4):
+            try:
+                got = list(q.stream(timeout=120)); break
+            except Exception:
+                if i == 3:
+                    raise
+                time.sleep(5 * (i + 1))
+        yield from got
+        if len(got) < size:
+            return
+        last = got[-1]
 
 
 def walk(db):
     """Yield (path, collection, data) for every doc. 1 Firebase read per doc.
-    Subcollections: looked up under every top-level doc (incl. empty parents like ws/_all)
-    and under docs of collections named in SUBS (chats/{id}/m, calls/{id}/sig, ...)."""
+    Subcollections: looked up only under collections named in SUBS (chats/{id}/m, ws/_all/..., ...),
+    because every lookup costs a Firebase read too."""
     def coll(c, depth):
         if c.id in SKIP:
             return
         seen = set()
-        for snap in c.stream():
+        for snap in pages(c):
             seen.add(snap.id)
             yield snap.reference.path, c.id, clean(snap.to_dict() or {})
-            if depth == 1 or c.id in SUBS:
+            if c.id in SUBS:
                 for sub in snap.reference.collections():
                     yield from coll(sub, depth + 1)
-        if depth == 1:  # parents that have no fields themselves (e.g. ws/_all)
+        if depth == 1 and c.id in SUBS:  # parents that have no fields themselves (e.g. ws/_all)
             for ref in c.list_documents(page_size=500):
                 if ref.id not in seen:
                     for sub in ref.collections():
@@ -123,7 +143,20 @@ class Mongo:
         s.buf = []
 
 
+def wait_for_slot():
+    """Scheduled runs start just before Firebase's daily limit resets (08:00 UTC, 1 PM Pakistan),
+    so the copy never eats the reads the app needs. GitHub starts them at uneven times, so wait here."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        return
+    now = datetime.datetime.now(datetime.timezone.utc)
+    at = now.replace(hour=7, minute=35, second=0, microsecond=0)
+    if now > at + datetime.timedelta(minutes=20):
+        sys.exit("started too late (after the safe time), skipped today")
+    time.sleep(max(0, (at - now).total_seconds()))
+
+
 def main():
+    wait_for_slot()
     sa = json.loads(os.environ["FIREBASE_SA"])
     firebase_admin.initialize_app(credentials.Certificate(sa))
     db = firestore.client()
