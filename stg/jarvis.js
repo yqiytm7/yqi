@@ -165,7 +165,7 @@
   function renderChat(body) {
     body.innerHTML = HISTORY.map(function (m) {
       if (m.role === "sys") return '<div class="jvMsg sys">' + esc(m.text) + "</div>";
-      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Ye kaam karun?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Yaad: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : ""); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Haan, karo</button><button class="no" data-dono>Nahi</button></div></div>' : "";
+      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Ye kaam karun?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Yaad: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "pc" ? pcLabel(x) : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : "").replace(/\n/g, "<br>"); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Haan, karo</button><button class="no" data-dono>Nahi</button></div></div>' : "";
       return '<div class="jvMsg ' + (m.role === "user" ? "me" : "ai") + '">' + esc(m.text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^\* /gm, "• ") + "</div>";
     }).join("") + (BUSY ? '<div class="jvMsg ai"><span class="jvDot"></span><span class="jvDot"></span><span class="jvDot"></span></div>' : "");
     body.scrollTop = body.scrollHeight;
@@ -196,7 +196,7 @@
     buildCtx(text).catch(function () { return ""; }).then(function (ctx) {
       var en = /^[\x00-\x7F]*$/.test(text) && (text.match(/\b(the|is|are|was|were|what|which|who|how|many|did|does|right|reports?|waiting|please|tell|show|says?)\b/gi) || []).length >= 2;
       var cmp = /kaun sahi|who is right|kis ki baat|kaun theek|which one is right/i.test(text);
-      var body = { text: text + (en ? "\n\n(Reply in English only.)" : "") + (cmp ? "\n\n(For 'who is right': first write each person's figure, then the recorded figure from the data, then name the person whose figure matches the record.)" : ""), history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + "\n\n" + screenCtx(), sys: sysPrompt() };
+      var body = { text: text + (en ? "\n\n(Reply in English only.)" : "") + (cmp ? "\n\n(For 'who is right': first write each person's figure, then the recorded figure from the data, then name the person whose figure matches the record.)" : ""), history: geminiHistory.slice(0, -1), scope: { sessionId: SID }, ctx: (ctx || "") + mailCtx() + "\n\n" + screenCtx(), sys: sysPrompt() };
       if (opt.webq) { body.web = true; body.webq = opt.webq; }
       return call("/assistantChat", body);
     }).then(function (d) {
@@ -213,7 +213,9 @@
       if (!steps) { var cb = /```(?:json)?\s*(\[[\s\S]*?\])\s*```/.exec(t) || /(\[\s*\{\s*"t"\s*:[\s\S]*\])\s*$/.exec(t); if (cb) { try { var st2 = JSON.parse(cb[1]); if (Array.isArray(st2) && st2.length && st2[0] && st2[0].t) { steps = st2; t = t.replace(cb[0], "").trim(); } } catch (e) { } } }
       BUSY = false;
       HISTORY.push({ role: "model", text: t || (steps ? "Ye kaam karun?" : "(jawab nahi mila)") });
-      if (steps && steps.length) { if (SETTINGS.auto && !/delete|remove|hata|mita|erase/i.test(JSON.stringify(steps))) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: kar raha hoon…" }); setTimeout(function () { runSteps(steps); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
+      var pcRO = steps && steps.length && steps.every(function (x) { return (x.t || x.type) === "pc" && /^mail_(list|read)$/.test(x.a || x.act || ""); });
+      if (pcRO) { PLAN_TEXT = t; setTimeout(function () { runSteps(steps); }, 50); }
+      else if (steps && steps.length) { if (SETTINGS.auto && !/delete|remove|hata|mita|erase|mail_reply|mail_send/i.test(JSON.stringify(steps))) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: kar raha hoon…" }); setTimeout(function () { runSteps(steps); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
       render();
       if (d.pendingActions && d.pendingActions.length && SETTINGS.auto) { d.pendingActions.forEach(function (pa) { var id = typeof pa === "string" ? pa : (pa && (pa.id || pa.pendingId)); if (id) call("/assistantApprove", { pendingId: id }).catch(function () { }); }); HISTORY.push({ role: "sys", text: "⚡ Auto mode: " + d.pendingActions.length + " kaam khud approve kar diye." }); setTimeout(refreshPending, 1500); d.pendingActions = []; }
       if (d.pendingActions && d.pendingActions.length) {
@@ -265,6 +267,7 @@
       "TEXTILE EXPERT: You know the whole chain from fiber to container — cotton/poly/blends, fiber length & micronaire, yarn count (Ne), twist, spinning (ring/open-end), weaving (plain/percale/sateen, thread count, EPI/PPI), knitting, GSM, desizing/scouring/bleaching, dyeing (reactive/vat/disperse/pigment), printing (rotary/digital), shade matching (D65, Delta E, CMC), finishing (sanforizing, peach, anti-pilling), cutting, stitching (SPI, seam & stitch types 301/401/504), quilting & filling (fiber fill, down, GSM of filling), home-textile construction, QC (AQL 1.0/2.5/4.0, ISO 2859-1 sampling, inline/end-line/final, defect classification critical/major/minor, needle control, metal detection), lab testing (dimensional stability/shrinkage ISO 6330, colour fastness ISO 105, pilling ISO 12945, tensile/tear, seam slippage), packing & labelling (care labels, barcodes, carton marks, drop test), shipping (CBM, carton fill, 20ft/40ft/40HC loading, container inspection, Incoterms), and buyer standards (IKEA IWAY, Target, Walmart, JYSK, OEKO-TEX, BSCI, GOTS). Give practical, technical answers with real figures and standards — like an experienced QA manager, not textbook filler.",
       "INTERNET: If the answer needs current outside information you can't know (prices, market rates, news, exchange rates, weather, latest standard changes) reply with ONLY: [[WEB: short English search query]] — nothing else. When web results are given, use them and mention the source name briefly.",
       "DOING THINGS IN THE APP: You can operate the app for the user. The SCREEN block lists buttons/fields visible right now; APP MAP below describes where things are. When the user asks you to open/show/go/filter/download/start something, reply with ONE short line in Urdu saying exactly what you will do and asking for a go-ahead (e.g. 'Theek hai — CAPA tracker khol ke naya CAPA shuru karta hoon. Karun?'), then on the same message add [[DO: [steps]]] — a JSON array of steps: {\"t\":\"tap\",\"x\":\"exact button text\"}, {\"t\":\"type\",\"x\":\"field placeholder or label\",\"v\":\"text\"}, {\"t\":\"home\"}, {\"t\":\"back\"}, {\"t\":\"wait\",\"ms\":800}, and {\"t\":\"excel\",\"what\":\"ext|int|capa\",\"customer\":\"name or empty\",\"from\":\"YYYY-MM-DD\",\"to\":\"YYYY-MM-DD\",\"result\":\"all|fail|pass|open|closed\",\"floor\":\"\"} which builds and downloads a styled Excel file directly from app data (use it for any 'Excel/list/report bana do' request — no taps needed). {\"t\":\"report\",\"period\":\"today|yesterday|week|month|last month\",\"customer\":\"\",\"from\":\"\",\"to\":\"\"} builds a full multi-sheet quality report Excel (summary by customer, failed list, top defects, all inspections, internal by floor, open CAPA); {\"t\":\"msg\",\"to\":\"person name or email\",\"text\":\"message\"} sends a YQI chat message to a colleague (write the message text yourself in clear Roman Urdu, from the user); {\"t\":\"remember\",\"text\":\"fact\"} saves something the user asks you to remember; {\"t\":\"brief\"} reads today's briefing. One command can contain several tasks: put ALL steps in one DO list so they run back-to-back after a single yes; the app then reports what was done in the Alerts tab and notifies the user. Use button texts exactly as in SCREEN/APP MAP; for buttons on the next screen chain taps with a wait. Write the marker literally as [[DO: [...]]] on the same message — never inside a code block, never JSON without the marker. Never say it is already done — the app runs it after the user taps Yes. For pure questions don't add DO.",
+      "OUTLOOK EMAIL (on the user's PC, through the Altron PC Bridge): extra step types — {\"t\":\"pc\",\"a\":\"mail_list\",\"days\":1,\"unread\":false} lists the inbox (days 1 = today; use for 'aaj ki emails / nayi emails / inbox dikhao'); {\"t\":\"pc\",\"a\":\"mail_read\",\"n\":2} reads one email in full (n = number in the list; or \"from\":\"sender name\"); {\"t\":\"pc\",\"a\":\"mail_reply\",\"n\":2,\"body\":\"full reply text\",\"all\":false} replies; {\"t\":\"pc\",\"a\":\"mail_send\",\"to\":\"full@email\",\"cc\":\"\",\"subject\":\"...\",\"body\":\"...\"} sends a new email. Listing and reading run at once (no go-ahead needed): reply with one short line like 'Aaj ki emails dekh raha hoon.' plus the DO marker. For a reply or new email: write the complete, polished email yourself from what the user said — English by default for buyers and outside people, Urdu/Roman Urdu only if the user asks — greeting with the person's name, clear points, real figures from the data block when relevant, and a sign-off with '" + (nm || "the user") + "', Yunus Textile Mills. In your one line, say to whom it goes and read the full text, then ask 'Bhej doon?' — it is sent only after the user says yes. Use the OUTLOOK EMAILS block to know which number is whom. You cannot delete, move or forward emails.",
       "MORNING BRIEFING / 'kya haal hai' / 'aaj ka status': answer from the data block in 3-4 short spoken sentences (yesterday, this month, OQL over limit, overdue CAPA).",
       "DATA (QC CHAIN): The data block also has every app report of the QC chain (cutting, changeovers, stitching inline, end-line, wash lots, packing, QA final, load verification), their report numbers, results, floor/section, signatures and links, plus the one-liner for each YTM. The 'Looked up for this question' part is the exact record — trust it first. In voice mode call the yqi_data tool for any YTM, report number, stage, floor or AQL question before answering.",
       "YOU KNOW THE APP: You are part of YQI and already know every screen and every number in the data block (one-liner, workload, inspections, QC chain, wastage, CAPA). Never say 'main jaa kar dekhta hoon', 'let me check the screen', 'main app khol kar batata hoon' or ask the user to look themselves. Answer at once from the data block; in voice, call yqi_data silently and answer. Open a screen only when the user asks you to open or show something.",
@@ -305,8 +308,11 @@
     return best ? best.e : null;
   }
   function runSteps(steps) {
+    var pcOnly = steps.every(function (x) { return x && (x.t || x.type) === "pc"; });
+    if (!pcOnly) {
     var vv = $("jvVoice"); if (vv && !vv.classList.contains("dock")) { vv.classList.remove("mini"); vv.classList.add("dock"); var sz = vv.querySelector("[data-vsz]"); if (sz) sz.textContent = "⤢"; }
     closePanel(); closeVoice(true);
+    } else if (OPEN) { BUSY = true; render(); }
     if (LIVE) LIVE.tool = true;
     var i = 0, fail = ""; DONE = [];
     var next = function () {
@@ -320,6 +326,7 @@
       else if (t === "report") p = makeReport(s).then(function (r) { DONE.push(r); }, function (e) { fail = "Report (" + (e && e.message || e) + ")"; });
       else if (t === "msg") p = sendMsg(s).then(function (r) { DONE.push(r); }, function (e) { fail = "Message (" + (e && e.message || e) + ")"; });
       else if (t === "remember") { remember(s.text || s.v || ""); DONE.push("yaad rakh liya"); p = Promise.resolve(); }
+      else if (t === "pc") p = pcMail(s).then(function (r) { DONE.push(r); }, function (e) { fail = pcErr(e); });
       else if (t === "brief") p = briefing().then(function (b) { DONE.push("briefing"); HISTORY.push({ role: "model", text: b }); });
       else if (t === "type") { var f = findEl(s.x, 1); if (!f) { fail = s.x; return Promise.resolve(); } f.focus(); f.value = s.v || ""; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); p = sleep(400); }
       else { var tries = 0, go = function () { var el = findEl(s.x); if (el) { el.scrollIntoView({ block: "center" }); el.click(); return sleep(900); } if (tries++ < 6) return sleep(500).then(go); fail = s.x; return Promise.resolve(); }; p = go(); }
@@ -327,7 +334,8 @@
     };
     return next().then(function () {
       var what = (PLAN_TEXT || "").replace(/^(theek hai|ji|ok|acha|achha)[\s,—-]*/i, "").replace(/\s*(karun|karoon|kar doon|kar dun)\s*\?\s*$/i, "").trim();
-      var msg = fail ? "“" + fail + "” nahi ho saka — main wahin ruk gaya." : "Ho gaya" + (DONE.length ? " — " + DONE.join("; ") : "") + ".";
+      var msg = fail ? (pcOnly ? fail : "“" + fail + "” nahi ho saka — main wahin ruk gaya.") : pcOnly ? DONE.join("\n\n") : "Ho gaya" + (DONE.length ? " — " + DONE.join("; ") : "") + ".";
+      if (pcOnly) { BUSY = false; HISTORY.push({ role: fail ? "sys" : "model", text: msg }); if (/mail_(reply|send)/.test(JSON.stringify(steps))) jobAdd((fail ? "✗ " : "") + msg); if (OPEN) render(); if (LIVE) { LIVE.tool = false; return msg; } if (SETTINGS.autoSpeak) speak(msg); return Promise.resolve(msg); }
       HISTORY.push({ role: fail ? "sys" : "model", text: msg });
       jobAdd((fail ? "✗ " : "") + (what ? what + " → " : "") + msg);
       try { if (window.YQNATIVE && YQNATIVE.notify) YQNATIVE.notify({ title: AN, body: msg, tag: "jarvis" }); else if (window.Notification && Notification.permission === "granted" && document.hidden) new Notification(AN, { body: msg }); } catch (e) { }
@@ -336,6 +344,72 @@
       return msg;
     });
   }
+
+  // ------------------------------------------------- PC Bridge: Outlook on this computer (altron_bridge.py on 127.0.0.1)
+  var PC = { ws: null, q: {}, n: 0, ready: null }, MAIL = [], MAIL_AT = 0;
+  function pcConnect() {
+    if (PC.ws && PC.ws.readyState === 1) return Promise.resolve(PC.ws);
+    if (PC.ws && PC.ws.readyState === 0 && PC.ready) return PC.ready;
+    PC.ready = new Promise(function (res, rej) {
+      var ws; try { ws = new WebSocket("ws://127.0.0.1:8765"); } catch (e) { return rej(new Error("nobridge")); }
+      PC.ws = ws;
+      var t = setTimeout(function () { try { ws.close(); } catch (e) { } rej(new Error("nobridge")); }, 5000);
+      ws.onopen = function () { clearTimeout(t); res(ws); };
+      ws.onerror = function () { clearTimeout(t); rej(new Error("nobridge")); };
+      ws.onclose = function () { Object.keys(PC.q).forEach(function (k) { clearTimeout(PC.q[k].t); PC.q[k].rej(new Error("nobridge")); }); PC.q = {}; if (PC.ws === ws) PC.ws = null; };
+      ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } var w = PC.q[m.id]; if (!w) return; delete PC.q[m.id]; clearTimeout(w.t); if (m.ok) w.res(m.res); else w.rej(new Error(m.err || "failed")); };
+    });
+    return PC.ready;
+  }
+  function pcCall(act, args) {
+    return pcConnect().then(function (ws) {
+      return new Promise(function (res, rej) {
+        var id = ++PC.n;
+        PC.q[id] = { res: res, rej: rej, t: setTimeout(function () { delete PC.q[id]; rej(new Error("PC ne waqt par jawab nahi diya")); }, 60000) };
+        ws.send(JSON.stringify({ id: id, act: act, args: args || {} }));
+      });
+    });
+  }
+  function pcErr(e) {
+    var m = String(e && e.message || e);
+    if (/nobridge/.test(m)) return "Is PC par Altron Bridge chal nahi raha. PC par “Altron Bridge - Start” chalayein (pehli dafa “Setup”), phir dobara kahein. Download: " + AN + " › Voice & settings › PC Bridge.";
+    return "Outlook ka kaam nahi ho saka: " + m;
+  }
+  function mailPick(s) {
+    var m = null, k = +s.n;
+    if (k && MAIL[k - 1]) m = MAIL[k - 1];
+    if (!m && s.id) m = MAIL.filter(function (x) { return x.id === s.id; })[0];
+    if (!m && s.from) { var f = String(s.from).toLowerCase(); m = MAIL.filter(function (x) { return (x.from + " " + x.email + " " + x.subject).toLowerCase().indexOf(f) >= 0; })[0]; }
+    if (!m) throw new Error("woh email list mein nahi mili — pehle “aaj ki emails” dikhayein");
+    return m;
+  }
+  function pcLabel(x) {
+    var a = x.a || x.act, m = null; try { m = (a === "mail_reply" || a === "mail_read") ? mailPick(x) : null; } catch (e) { }
+    if (a === "mail_reply") return "✉ Reply" + (x.all ? " (sab ko)" : "") + " → " + (m ? m.from + " <" + m.email + ">\n“" + m.subject + "”" : "email #" + (x.n || "?")) + "\n\n" + (x.body || "");
+    if (a === "mail_send") return "✉ Nayi email → " + (x.to || "?") + (x.cc ? " (cc " + x.cc + ")" : "") + "\n“" + (x.subject || "") + "”\n\n" + (x.body || "");
+    if (a === "mail_read") return "📧 Email parhna" + (m ? ": " + m.from : "");
+    return "📧 Emails dekhna";
+  }
+  function pcMail(s) {
+    var a = s.a || s.act || "mail_list";
+    if (a === "mail_list") return pcCall("mail_list", { days: s.days || 1, unread: !!s.unread, limit: s.limit || 30 }).then(function (r) {
+      MAIL = r.mails || []; MAIL_AT = Date.now();
+      if (!MAIL.length) return (s.days > 1 ? "In dino" : "Aaj") + " koi email nahi aayi" + (s.unread ? " (na-parhi)" : "") + ".";
+      var nu = MAIL.filter(function (m) { return m.unread; }).length;
+      return (s.days > 1 ? "Pichhle " + s.days + " din mein " : "Aaj ") + MAIL.length + " emails" + (nu ? " (" + nu + " na-parhi)" : "") + ":\n" + MAIL.map(function (m, i) { return (i + 1) + ") " + m.from + " — " + m.subject + (m.unread ? " •" : "") + (m.att ? " 📎" : ""); }).join("\n");
+    });
+    if (a === "mail_read") { var m; try { m = mailPick(s); } catch (e) { return Promise.reject(e); } return pcCall("mail_read", { id: m.id }).then(function (r) { m.body = r.body; m.read = true; return m.from + " — “" + r.subject + "”" + (r.files && r.files.length ? "\n📎 " + r.files.join(", ") : "") + "\n\n" + String(r.body || "").slice(0, 1800); }); }
+    if (a === "mail_reply") { var m2; try { m2 = mailPick(s); } catch (e) { return Promise.reject(e); } return pcCall("mail_reply", { id: m2.id, body: s.body || "", all: !!s.all }).then(function (r) { m2.replied = true; return "✓ Reply bhej diya — " + (r.to || m2.email) + " (“" + (r.subject || "") + "”)."; }); }
+    if (a === "mail_send") return pcCall("mail_send", { to: s.to || "", cc: s.cc || "", subject: s.subject || "", body: s.body || "" }).then(function (r) { return "✓ Email bhej di — " + r.to + " (“" + (r.subject || "") + "”)."; });
+    return Promise.reject(new Error("unknown email action"));
+  }
+  function mailCtx() {
+    if (!MAIL.length || Date.now() - MAIL_AT > 6 * 3600e3) return "";
+    return "\n\nOUTLOOK EMAILS on this PC (numbered exactly as shown to the user):\n" + MAIL.map(function (m, i) {
+      return (i + 1) + ") " + m.from + " <" + m.email + "> · " + m.time + " · “" + m.subject + "”" + (m.replied ? " [replied]" : "") + "\n   " + String(m.body ? m.body.slice(0, 1200) : m.preview || "").replace(/\s+/g, " ");
+    }).join("\n");
+  }
+  window.YQPC = { ping: function () { return pcCall("ping"); } };
 
   // ------------------------------------------------- Excel files made by Jarvis (from data already in the app)
   function makeExcel(o) {
@@ -921,9 +995,12 @@
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode — kaam bina poochhe kar do (delete phir bhi poochhega)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
       '<div class="lbl">' + AN + ' ki awaaz</div><select id="jvGv">' + [["Charon", "Charon — mard, saaf"], ["Orus", "Orus — mard, gehri"], ["Puck", "Puck — mard, josh wali"], ["Fenrir", "Fenrir — mard, tez"], ["Kore", "Kore — aurat, saaf"], ["Aoede", "Aoede — aurat, naram"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
+      '<div class="lbl">PC Bridge (Outlook)</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="jvPcSt" style="font-size:12.5px">Check karein…</span><button id="jvPcChk" style="padding:6px 10px;border-radius:10px">Check</button><a href="stg/bridge/AltronBridge.zip" download style="font-size:12.5px">⬇ Bridge download (Windows)</a></div><div style="font-size:11.5px;opacity:.75;margin-top:4px">Zip kholein → “Altron Bridge - Setup” chalayein (ek dafa). Phir ' + AN + ' se kahein: “aaj ki emails dikhao”. Email sirf aap ki “haan” par jaati hai.</div>' +
       '<div class="lbl">Mic ki zabaan</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="jvMsg sys" style="margin-top:14px;text-align:left">Voices listed here are your device\'s own free built-in voices (no card, no cloud cost) - the set varies by phone/browser. Urdu/Hindi voices, where installed, read Roman Urdu text phonetically rather than natively.</div>';
 
+    var pcSt = function () { var el = body.querySelector("#jvPcSt"); if (!el) return; el.textContent = "Check ho raha hai…"; pcCall("ping").then(function (r) { el.innerHTML = '<b style="color:#2F7A14">✓ Juda hua</b> — Outlook ' + esc(r.me || "") + (r.fake ? " (test)" : ""); }, function () { el.innerHTML = '<b style="color:#B42318">Juda nahi</b> — PC par bridge chalayein'; }); };
+    body.querySelector("#jvPcChk").onclick = pcSt; pcSt();
     body.querySelector("#jvLang").onchange = function (e) { SETTINGS.languageCode = e.target.value; SETTINGS.voiceURI = ""; saveSettings(); loadVoices(); };
     body.querySelector("#jvRate").oninput = function (e) { SETTINGS.speakingRate = +e.target.value; saveSettings(); };
     body.querySelector("#jvPitch").oninput = function (e) { SETTINGS.pitch = +e.target.value; saveSettings(); };
@@ -1013,12 +1090,13 @@
   function b64FromI16(i16) { var u8 = new Uint8Array(i16.buffer), s = "", CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
   var LIVE_TOOLS = [{ functionDeclarations: [
     { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
+    { name: "pc_mail", description: "Outlook on the user's PC (via the Altron PC Bridge). action=list (today's inbox; days for more), read (one email, n = its number in the list or from = sender), reply (n + body), send (to + subject + body). Call list/read straight away. For reply/send: first say the complete email text aloud and ask 'Bhej doon?'; call only after the user clearly says yes. Write buyer emails in English unless the user asks for Urdu.", parameters: { type: "OBJECT", properties: { action: { type: "STRING", description: "list | read | reply | send" }, days: { type: "NUMBER" }, unread: { type: "BOOLEAN" }, n: { type: "NUMBER", description: "email number from the list" }, from: { type: "STRING" }, body: { type: "STRING" }, all: { type: "BOOLEAN", description: "reply to all" }, to: { type: "STRING" }, cc: { type: "STRING" }, subject: { type: "STRING" } }, required: ["action"] } },
     { name: "web_search", description: "Search the internet for current outside information (prices, rates, news, standards).", parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "short English search query" } }, required: ["query"] } },
     { name: "screen_info", description: "List the buttons and fields visible on the app screen right now (use after opening a new screen).", parameters: { type: "OBJECT", properties: {} } },
     { name: "yqi_data", description: "Exact YQI records. Use (silently, it is instant) before answering any question about the one-liner (upload date, orders, planned inspections, late, ship), workload per week, a customer, wastage, a YTM, a report number, a QC stage, a floor, signatures, wash lots, what is stuck, or an AQL sample plan, and to check whether something someone said is true.", parameters: { type: "OBJECT", properties: { what: { type: "STRING", description: "ytm | report | find | overview | aql | oneliner | workload | customer | wastage | articles (repeat vs new articles, previous period, past problems of repeat articles; use customer/from/to)" }, ytm: { type: "STRING", description: "YTM number for what=ytm" }, no: { type: "STRING", description: "report number for what=report, e.g. DM-3-1-CUT-00010" }, stage: { type: "STRING", description: "for find: cutting, changeover, stitching inline, end-line, wash, packing, final, load verification" }, floor: { type: "STRING" }, customer: { type: "STRING" }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, result: { type: "STRING", description: "fail | pass | open" }, pending_sign: { type: "BOOLEAN" }, lot: { type: "NUMBER", description: "for aql: lot / offered qty" }, level: { type: "STRING", description: "for aql: I, II, III, S-1..S-4" }, major: { type: "STRING", description: "major AQL, e.g. 2.5" }, minor: { type: "STRING", description: "minor AQL, e.g. 4.0" }, critical: { type: "STRING" }, cartons: { type: "NUMBER" } }, required: ["what"] } }
   ] }];
   function livePrompt(ctx) {
-    return sysPrompt().replace(/INTERNET:[\s\S]*?(?=\n\nDOING THINGS IN THE APP)/, "").replace("then on the same message add [[DO: [steps]]] — a JSON array of steps:", "then STOP and wait. Only after the user agrees, call the app_action tool with steps_json = a JSON array of steps (never speak the steps or any JSON):").replace(/put ALL steps in one DO list/g, "put ALL steps in one app_action call").replace(/Write the marker literally[^.]*\.[^.]*\./, "").replace("For pure questions don't add DO.", "") + "\n\nLIVE MODE OVERRIDE: never write [[DO: ...]] or [[WEB: ...]] markers — the step list above is passed as steps_json to the app_action tool, and web lookups use the web_search tool." +
+    return sysPrompt().replace(/INTERNET:[\s\S]*?(?=\n\nDOING THINGS IN THE APP)/, "").replace("then on the same message add [[DO: [steps]]] — a JSON array of steps:", "then STOP and wait. Only after the user agrees, call the app_action tool with steps_json = a JSON array of steps (never speak the steps or any JSON):").replace(/put ALL steps in one DO list/g, "put ALL steps in one app_action call").replace(/Write the marker literally[^.]*\.[^.]*\./, "").replace("For pure questions don't add DO.", "") + "\n\nOUTLOOK IN LIVE MODE: use the pc_mail tool for every email task (list, read, reply, send) — never the pc steps.\n\nLIVE MODE OVERRIDE: never write [[DO: ...]] or [[WEB: ...]] markers — the step list above is passed as steps_json to the app_action tool, and web lookups use the web_search tool." +
       "\n\nYOU ARE SPEAKING LIVE (voice call, often in a meeting room with several people). Start with the answer itself in the first few words — no 'ji bilkul', no 'acha sawal hai'. For any YTM, report, stage, floor, signature, stuck work or AQL question, call yqi_data first (it is instant), then answer. Speak natural Pakistani Urdu like a real person on a call — short, warm, quick. Never read lists or numbers like a robot; round and summarise. Answer only what was asked, then stop and listen. If the user interrupts, stop and listen." +
       "\n\nTOOLS: To do anything in the app, first say in ONE short line what you will do and ask 'Karun?'; when the user agrees (haan/ji/kar do), call app_action with all steps at once, then tell the result in one line. For current outside facts call web_search. If you need to know what is on screen, call screen_info." +
       "\n\n" + (ctx || "") + "\n\n" + screenCtx();
@@ -1107,6 +1185,11 @@
         if (fc.name === "screen_info") return reply(screenCtx());
         if (fc.name === "yqi_data") { L.tool = true; renderVoice(); return yqiData(a).then(function (r) { L.tool = false; renderVoice(); reply(r); }); }
         if (fc.name === "web_search") { L.tool = true; renderVoice(); return call("/assistantChat", { text: a.query || "", webq: a.query || "", web: true, history: [], scope: { sessionId: SID }, ctx: "(none)", sys: "Answer from the web search results: 2-3 factual sentences in English with numbers and the source name." }).then(function (d) { L.tool = false; reply(d.text || "no result"); }).catch(function (e) { L.tool = false; reply("search failed: " + (e && e.message || e)); }); }
+        if (fc.name === "pc_mail") {
+          var ps = Object.assign({ t: "pc" }, a, { a: "mail_" + String(a.action || "list").replace(/^mail_/, "") });
+          L.tool = true; renderVoice();
+          return pcMail(ps).then(function (r) { L.tool = false; renderVoice(); if (/mail_(reply|send)/.test(ps.a)) jobAdd(r); HISTORY.push({ role: "model", text: r }); reply(r + (ps.a === "mail_list" ? "\n(Read this list aloud briefly: number, sender, subject.)" : "")); }, function (e) { L.tool = false; renderVoice(); reply(pcErr(e)); });
+        }
         if (fc.name === "app_action") {
           var steps = null; try { steps = JSON.parse(a.steps_json || "[]"); if (!Array.isArray(steps)) steps = [steps]; } catch (e) { return reply("steps_json was not valid JSON"); }
           PLAN_TEXT = a.summary || ""; renderVoice();

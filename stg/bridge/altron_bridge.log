@@ -1,0 +1,16 @@
+2026-12-15 00:33:06  Altron PC Bridge 1.0 (FAKE test mode) — listening on 127.0.0.1:8765
+2026-12-15 00:33:06  Keep this window open. Altron in YQI can now read and reply to Outlook emails (send only after you say yes).
+2026-12-15 00:33:07  YQI connected (http://localhost:5000)
+2026-12-15 00:33:07  OK   mail_list
+2026-12-15 00:33:07  OK   mail_read id=f2
+2026-12-15 00:33:07  OK   mail_reply id=f2
+2026-12-15 00:33:07  FAIL mail_send to=x -> a full email address is needed
+2026-12-15 00:33:07  FAIL delete -> unknown action: delete
+2026-12-15 00:33:07  REFUSED connection from origin 'https://evil.example'
+2026-12-15 00:34:59  Altron PC Bridge 1.0 (FAKE test mode) — listening on 127.0.0.1:8765
+2026-12-15 00:34:59  Keep this window open. Altron in YQI can now read and reply to Outlook emails (send only after you say yes).
+2026-12-15 00:35:00  YQI connected ()
+2026-12-15 00:35:00  OK   mail_list
+2026-12-15 00:35:00  OK   mail_read id=f2
+2026-12-15 00:35:00  OK   mail_reply id=f2
+2026-12-15 00:35:00  OK   mail_send to=a@b.com
