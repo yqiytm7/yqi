@@ -12,7 +12,7 @@ Test:   python3 altron_bridge.py --fake (sample emails, no Outlook)
 import asyncio, base64, datetime, hashlib, html, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, traceback
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "2.0"
+VERSION = "2.1"
 HOST, PORT = "127.0.0.1", 8765
 ALLOWED_ORIGINS = {"https://yqi-app.pages.dev", "https://yqiytm7.github.io"}
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -223,11 +223,11 @@ def risky(code):
     return ""
 
 
-def _run(cmd, stdin_text, timeout):
+def _run(cmd, stdin_text, timeout, env=None):
     t = max(5, min(600, int(timeout or 120)))
     try:
         p = subprocess.run(cmd, input=stdin_text.encode("utf-8"), capture_output=True, timeout=t, cwd=WORK,
-                           creationflags=(0x08000000 if IS_WIN else 0))
+                           env=env, creationflags=(0x08000000 if IS_WIN else 0))
         out = p.stdout.decode("utf-8", "replace")
         err = p.stderr.decode("utf-8", "replace")
         return {"code": p.returncode, "out": out[-20000:], "err": err[-6000:]}
@@ -249,6 +249,30 @@ def tool_py(code, timeout=120):
     with open(f, "w", encoding="utf-8") as fh:
         fh.write("# -*- coding: utf-8 -*-\nimport sys\ntry:\n    sys.stdout.reconfigure(encoding='utf-8')\nexcept Exception:\n    pass\n" + str(code))
     return _run([sys.executable, f], "", timeout)
+
+
+UI_PS1 = os.path.join(HERE, "altron_ui.ps1")
+UI_RISKY = re.compile(r"delete|remove|send|post|submit|approve|confirm|pay|transfer|discard|erase|shut ?down|restart|sign ?out|ہٹا|حذف", re.I)
+
+
+def tool_ui(args):
+    a = dict(args or {})
+    cmd = str(a.get("cmd") or "")
+    if cmd == "click" and UI_RISKY.search(str(a.get("name") or "")) and not a.get("ok"):
+        return {"needs_ok": True, "why": "“" + str(a.get("name")) + "” button dabana"}
+    if cmd == "keys" and re.search(r"\{DEL|\{DELETE|%\{F4\}", str(a.get("keys") or ""), re.I) and not a.get("ok"):
+        return {"needs_ok": True, "why": "delete ya band karne wali key dabana"}
+    if not IS_WIN:
+        if FAKE:
+            return {"fake": True, "cmd": cmd, "windows": [{"name": "SAP Business One", "app": "SAP", "active": True}], "items": [{"i": 0, "type": "Button", "name": "Save", "x": 10, "y": 10}]}
+        raise ValueError("UI control is only on Windows")
+    env = dict(os.environ, ALTRON_ARGS=json.dumps(a))
+    r = _run(["powershell", "-NoProfile", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", UI_PS1], "", a.get("timeout", 60), env)
+    out = (r.get("out") or "").strip()
+    try:
+        return json.loads(out.splitlines()[-1]) if out else {"error": (r.get("err") or "no output")[-1500:]}
+    except Exception:
+        return {"error": ((r.get("err") or "") + out)[-1500:]}
 
 
 def _path(p):
@@ -318,6 +342,8 @@ async def handle(msg):
             return {"needs_ok": True, "why": why}
         fn = tool_ps if act == "ps" else tool_py
         return await loop.run_in_executor(None, fn, a.get("code", ""), a.get("timeout", 120))
+    if act == "ui":
+        return await loop.run_in_executor(None, tool_ui, a)
     if act == "ls":
         return await loop.run_in_executor(None, tool_ls, a.get("path", "~"), a.get("limit", 200))
     if act == "read":
