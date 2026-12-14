@@ -1,16 +1,18 @@
-"""Altron PC Bridge — lets YQI's Altron use Outlook on this PC.
+"""Altron PC Bridge — lets YQI's Altron work on this PC (files, Excel, Outlook, programs).
 
 Runs on 127.0.0.1 only. Accepts commands only from the YQI web app
-(checked by the browser's Origin header). Never deletes anything.
+(checked by the browser's Origin header). Deleting, sending email or
+shutting down needs the user's yes first; files it overwrites are copied
+to ~/AltronBackups first.
 Every action is written to altron_bridge.log next to this file.
 
 Start:  py -3 altron_bridge.py          (needs: pip install pywin32)
 Test:   python3 altron_bridge.py --fake (sample emails, no Outlook)
 """
-import asyncio, base64, datetime, hashlib, html, json, os, struct, sys, threading, traceback
+import asyncio, base64, datetime, hashlib, html, json, os, re, shutil, struct, subprocess, sys, tempfile, threading, traceback
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "1.0"
+VERSION = "2.0"
 HOST, PORT = "127.0.0.1", 8765
 ALLOWED_ORIGINS = {"https://yqi-app.pages.dev", "https://yqiytm7.github.io"}
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -196,13 +198,132 @@ FAKE_MAILS = [
 
 OUT = Outlook()
 
+# ------------------------------------------------------------------ general PC tools (v2)
+HOME = os.path.expanduser("~")
+WORK = os.path.join(HOME, "AltronWork")
+BACKUP = os.path.join(HOME, "AltronBackups")
+os.makedirs(WORK, exist_ok=True)
+IS_WIN = os.name == "nt"
+
+# anything that deletes, sends, or shuts down needs the user's yes ("ok": true) first
+RISKY = [
+    (r"\bremove-item\b|\brm\s+-|\brmdir\b|\brd\s+/s|\bdel\s+|\berase\s+|\bri\s+-|clear-recyclebin", "files delete karna"),
+    (r"os\.remove|os\.unlink|shutil\.rmtree|\.unlink\(|send2trash|\.delete\(\)|\.Delete\(", "files ya items delete karna"),
+    (r"\.send\(\)|\.Send\(\)|send-mailmessage|smtplib|sendmail", "email bhejna"),
+    (r"stop-computer|restart-computer|shutdown\s|format-volume|\bformat\s+[a-z]:|diskpart|reg\s+delete|remove-itemproperty", "PC band karna ya system badalna"),
+    (r"\bnet\s+user\b|set-executionpolicy|uninstall|stop-process\s+.*-force|taskkill\s+/f", "system setting ya program band karna"),
+]
+
+
+def risky(code):
+    c = str(code or "")
+    for pat, why in RISKY:
+        if re.search(pat, c, re.I):
+            return why
+    return ""
+
+
+def _run(cmd, stdin_text, timeout):
+    t = max(5, min(600, int(timeout or 120)))
+    try:
+        p = subprocess.run(cmd, input=stdin_text.encode("utf-8"), capture_output=True, timeout=t, cwd=WORK,
+                           creationflags=(0x08000000 if IS_WIN else 0))
+        out = p.stdout.decode("utf-8", "replace")
+        err = p.stderr.decode("utf-8", "replace")
+        return {"code": p.returncode, "out": out[-20000:], "err": err[-6000:]}
+    except subprocess.TimeoutExpired:
+        return {"code": -1, "out": "", "err": "timed out after " + str(t) + "s"}
+
+
+def tool_ps(code, timeout=120):
+    if not IS_WIN:
+        if FAKE:
+            return _run(["bash", "-s"], str(code), timeout)
+        raise ValueError("PowerShell is only on Windows")
+    pre = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue';\n"
+    return _run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"], pre + str(code), timeout)
+
+
+def tool_py(code, timeout=120):
+    f = os.path.join(WORK, "_altron_task.py")
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write("# -*- coding: utf-8 -*-\nimport sys\ntry:\n    sys.stdout.reconfigure(encoding='utf-8')\nexcept Exception:\n    pass\n" + str(code))
+    return _run([sys.executable, f], "", timeout)
+
+
+def _path(p):
+    p = os.path.expandvars(os.path.expanduser(str(p or "").strip().strip('"')))
+    if not p:
+        raise ValueError("path missing")
+    if not os.path.isabs(p):
+        p = os.path.join(WORK, p)
+    return os.path.abspath(p)
+
+
+def tool_ls(path="~", limit=200):
+    p = _path(path or "~")
+    out = []
+    for n in sorted(os.listdir(p))[: max(1, min(1000, int(limit or 200)))]:
+        f = os.path.join(p, n)
+        try:
+            st = os.stat(f)
+            out.append({"name": n, "dir": os.path.isdir(f), "size": st.st_size,
+                        "mod": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")})
+        except Exception:
+            out.append({"name": n})
+    return {"path": p, "items": out}
+
+
+def tool_read(path, b64=False, max_bytes=8_000_000):
+    p = _path(path)
+    size = os.path.getsize(p)
+    if b64:
+        if size > max_bytes:
+            raise ValueError("file is %.1f MB — too big to send (max %.0f MB)" % (size / 1e6, max_bytes / 1e6))
+        with open(p, "rb") as f:
+            return {"path": p, "name": os.path.basename(p), "size": size, "b64": base64.b64encode(f.read()).decode()}
+    with open(p, "rb") as f:
+        raw = f.read(200_000)
+    return {"path": p, "size": size, "text": raw.decode("utf-8", "replace")}
+
+
+def tool_write(path, text=None, b64=None):
+    p = _path(path)
+    backup = ""
+    if os.path.exists(p):
+        d = os.path.join(BACKUP, datetime.datetime.now().strftime("%Y-%m-%d"))
+        os.makedirs(d, exist_ok=True)
+        backup = os.path.join(d, datetime.datetime.now().strftime("%H%M%S_") + os.path.basename(p))
+        shutil.copy2(p, backup)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    data = base64.b64decode(b64) if b64 else str(text or "").encode("utf-8")
+    with open(p, "wb") as f:
+        f.write(data)
+    return {"path": p, "size": len(data), "backup": backup}
+
 
 async def handle(msg):
     act = msg.get("act")
     a = msg.get("args") or {}
     if act == "ping":
-        r = await OUT.run(OUT.ping)
-        return dict(r, version=VERSION)
+        try:
+            r = await OUT.run(OUT.ping)
+        except Exception as e:
+            r = {"outlook": False, "outlookErr": str(e)[:120]}
+        return dict(r, version=VERSION, pc=os.environ.get("COMPUTERNAME") or os.uname().nodename, user=os.environ.get("USERNAME") or os.environ.get("USER", ""), home=HOME, work=WORK)
+    loop = asyncio.get_running_loop()
+    if act in ("ps", "py"):
+        why = risky(a.get("code"))
+        if why and not a.get("ok"):
+            return {"needs_ok": True, "why": why}
+        fn = tool_ps if act == "ps" else tool_py
+        return await loop.run_in_executor(None, fn, a.get("code", ""), a.get("timeout", 120))
+    if act == "ls":
+        return await loop.run_in_executor(None, tool_ls, a.get("path", "~"), a.get("limit", 200))
+    if act == "read":
+        return await loop.run_in_executor(None, tool_read, a.get("path"), bool(a.get("b64")))
+    if act == "write":
+        return await loop.run_in_executor(None, tool_write, a.get("path"), a.get("text"), a.get("b64"))
     if act == "mail_list":
         return await OUT.run(OUT.mail_list, a.get("days", 1), a.get("limit", 30), a.get("unread", False))
     if act == "mail_read":
@@ -287,9 +408,9 @@ async def client(reader, writer):
             rid = msg.get("id")
             act = str(msg.get("act"))
             a = msg.get("args") or {}
-            note = act + (" id=" + str(a.get("id"))[:16] if a.get("id") else "") + (" to=" + str(a.get("to")) if a.get("to") else "")
+            note = act + (" id=" + str(a.get("id"))[:16] if a.get("id") else "") + (" to=" + str(a.get("to")) if a.get("to") else "") + (" path=" + str(a.get("path")) if a.get("path") else "") + (" ok" if a.get("ok") else "") + ((": " + " ".join(str(a.get("code")).split())[:160]) if a.get("code") else "")
             try:
-                res = await asyncio.wait_for(handle(msg), 60)
+                res = await asyncio.wait_for(handle(msg), 660)
                 out = {"id": rid, "ok": True, "res": res}
                 if act != "ping":
                     log("OK   " + note)
@@ -314,7 +435,8 @@ async def client(reader, writer):
 async def main():
     srv = await asyncio.start_server(client, HOST, PORT)
     log("Altron PC Bridge " + VERSION + (" (FAKE test mode)" if FAKE else "") + " — listening on " + HOST + ":" + str(PORT))
-    log("Keep this window open. Altron in YQI can now read and reply to Outlook emails (send only after you say yes).")
+    log("Keep this window open. Altron in YQI can now work on this PC (files, Excel, Outlook, programs).")
+    log("Deleting, sending email or shutting down always needs your yes. Changed files are backed up in " + BACKUP)
     async with srv:
         await srv.serve_forever()
 
