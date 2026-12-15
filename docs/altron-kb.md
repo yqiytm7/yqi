@@ -7,7 +7,7 @@
 
 ## Words
 - YTM no = internal order/style number. PO = buyer order. One-liner = weekly order plan file (YTM, customer, program, floor, qty, cut, packed, inspection date, ship date).
-- OQL = major defects ÷ sample size × 100. Limit 2.5%. Pass % = passed inspections ÷ all.
+- OQL = (critical + major defects) ÷ sample size × 100. Target 1.5% (same as the management Internal/External dashboard). Pass % = passed inspections ÷ all.
 - External inspection = buyer / 3rd party final. Internal = our own floor / QA checks.
 - DHU = defects per hundred units. NCP = non-conforming pieces.
 
