@@ -807,7 +807,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-021514", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-023233", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -836,3 +836,8 @@ function yqZoomApply(){ var z = yqZoomF(), set = function(d){ try{ if(d && d.doc
     if(!d.getElementById("yqZmCss")){ var st = d.createElement("style"); st.id = "yqZmCss"; st.textContent = "html.yqzm #app.insp{height:calc(100dvh / var(--yqz,1))!important}"; d.head.appendChild(st); } }catch(e){} };
   set(document); } // pages inside frames scale with the main page, so they are not zoomed again
 window.yqZoomApply = yqZoomApply; try{ yqZoomApply(); window.addEventListener("resize", yqZoomApply); }catch(e){}
+
+// ----- Computer: every screen uses the full width (no empty side bands); printable reports keep their paper size -----
+(function(){ try{ if(document.getElementById("yqFitPc")) return; var st = document.createElement("style"); st.id = "yqFitPc";
+  st.textContent = "@media (min-width:1000px){#yqSh .ycpBody{max-width:none!important;padding:16px 22px 40px!important}#yqHome .hw{max-width:none!important;padding:14px 22px 60px!important}#yqCD .cw{max-width:none!important;padding:0 22px 50px!important}#yqWst .wm,#yqWst.tgx .wm,#yqWst.tgy .wm{max-width:none!important;padding:18px 22px 40px!important;margin:0!important}.qpW,.tbW,.ilW,.rqW,.qlW,#yqSh .qlW,.ctW,#yqBuy .w{max-width:none!important}#yqWst .wcmp .wct{max-width:none!important}}input[type=date]::-webkit-calendar-picker-indicator{opacity:1!important;display:block!important;cursor:pointer}";
+  (document.head || document.documentElement).appendChild(st); }catch(e){} })();
