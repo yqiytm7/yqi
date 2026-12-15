@@ -22,7 +22,10 @@ jobs:
           try:
               c = MongoClient(mu, serverSelectionTimeoutMS=20000)
               n = c["yqi"]["docs"].estimated_document_count()
-              c.drop_database("yqi")
-              print("MongoDB: deleted database yqi with", n, "docs; left:", "yqi" in c.list_database_names())
+              db = c["yqi"]; names = db.list_collection_names()
+              for nm in names:
+                  try: db[nm].drop()
+                  except Exception: db[nm].delete_many({})
+              print("MongoDB: collections", names, "had", n, "docs in docs; now left:", db.list_collection_names(), "docs left:", db["docs"].estimated_document_count())
           except Exception as e:
-              print("MongoDB error:", type(e).__name__)
+              print("MongoDB error:", type(e).__name__, str(getattr(e, "details", "") or "")[:200])
