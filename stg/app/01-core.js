@@ -365,7 +365,7 @@ function isSrMgrUp(e){ return rankOf(e) >= 4; }
 function roleOf(e){ e = String(e || "").toLowerCase(); return (LEVELS.rl || {})[e] || ""; }
 function lvName(e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return "Owner · full access"; var r = roleOf(e), l = lvOf(e); return (r ? ROLEN[r] : LVN[l] || l) + (l === "auth" ? " · can change data" : l === "qa" ? " · view only" : ""); }
 // modules the owner switched off for one person (People & access → Custom)
-var MODS = [["qi", "Inspections"], ["is", "Inspection Summary"], ["ca", "CAPA tracker"], ["rp", "Repacking"], ["dash", "Dashboard"], ["ws", "Orders & specs"], ["dx", "Data & export"], ["wst", "Wastage"], ["ol", "One-liner"], ["tgt", "Target Desk"], ["up", "Add data"], ["scan", "Scan"], ["ppl", "People list"], ["wq", "Wash QC"]];
+var MODS = [["qi", "Inspections"], ["is", "Inspection Summary"], ["ca", "CAPA tracker"], ["rp", "Repacking"], ["dash", "Dashboard"], ["ws", "Orders & specs"], ["dx", "Data & export"], ["wst", "Wastage"], ["ol", "One-liner"], ["tgt", "Target Desk"], ["up", "Add data"], ["scan", "Scan"], ["ppl", "People list"]];
 function modOff(k, e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return false; return ((LEVELS.hx || {})[e] || []).indexOf(k) >= 0; }
 function modMsg(n){ yqAsk("The owner has not given you access to " + n + ". Ask in People & access.", {title: "No access", alert: 1}); }
 function hasDuty(d, e){ e = e || EMAIL; return ((LEVELS.du || {})[e] || []).indexOf(d) >= 0; }
@@ -807,7 +807,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-000550", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-002814", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
