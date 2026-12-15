@@ -1,0 +1,28 @@
+name: YQI one-off - remove MongoDB backup
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  drop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q pymongo
+      - shell: python
+        env: { MONGO_URI: "${{ secrets.MONGO_URI }}" }
+        run: |
+          import os
+          from pymongo import MongoClient
+          from urllib.parse import quote, unquote
+          mu = os.environ["MONGO_URI"].strip(); pre, rest = mu.split("://", 1)
+          if "@" in rest:
+              cred, host = rest.rsplit("@", 1); u, _, pw = cred.partition(":"); pw = pw.strip().strip("<>")
+              mu = pre + "://" + quote(unquote(u), safe="") + ":" + quote(unquote(pw), safe="") + "@" + host
+          try:
+              c = MongoClient(mu, serverSelectionTimeoutMS=20000)
+              n = c["yqi"]["docs"].estimated_document_count()
+              c.drop_database("yqi")
+              print("MongoDB: deleted database yqi with", n, "docs; left:", "yqi" in c.list_database_names())
+          except Exception as e:
+              print("MongoDB error:", type(e).__name__)
