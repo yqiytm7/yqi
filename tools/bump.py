@@ -16,7 +16,6 @@ h = open("staging.html", encoding="utf-8").read(); h = re.sub(r'(\.js\?v=)\d{8}-
 if "--release" in sys.argv:
     setv("stg/app.js"); open("staging.html", "w", encoding="utf-8").write(h)
     for f in glob.glob("stg/*.js"): shutil.copy(f, os.path.basename(f))
-    for f in glob.glob("stg/idash.html"): shutil.copy(f, os.path.basename(f))
     open("index.html", "w", encoding="utf-8").write(h.replace('src="stg/', 'src="'))
     open("version.json", "w").write('{"v":"%s"}\n' % v); print("released", v)
 else:
