@@ -435,7 +435,8 @@ function frSearch(){ var r = $("yfRes"), s = FRQ.trim().toLowerCase(); if(!r) re
 function frNum(el, v, suf, dec){ if(!el) return; var txt = v == null || v === "" ? "—" : (dec ? (+v).toFixed(dec) : String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",")) + (suf || ""); var sm = el.querySelector("small"), smh = sm ? sm.outerHTML : "";
   if(!FRANIM || v == null || v === "" || isNaN(+v) || el.__v === txt || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ el.innerHTML = txt + smh; el.__v = txt; return; } el.__v = txt; var n = +v, t0 = null;
   (function f(t){ if(!t0) t0 = t; var p = Math.min(1, (t - t0) / 900), c = n * (1 - Math.pow(1 - p, 3)); el.innerHTML = (dec ? c.toFixed(dec) : String(Math.round(c)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")) + (suf || "") + smh; if(p < 1) requestAnimationFrame(f); else el.innerHTML = txt + smh; })(performance.now()); }
-function frUpdate(){ var F = FRONTEL; if(!F) return; var g = function(id){ return F.querySelector("#" + id); }, M = FRM, today = ymd(new Date()), now = new Date(), hr = now.getHours();
+function frUpdate(){ var __t0 = performance.now(); try{ return frUpdate0.apply(this, arguments); } finally { (window.__yqT = window.__yqT || []).push(["front", Math.round(performance.now() - __t0)]); } }
+function frUpdate0(){ var F = FRONTEL; if(!F) return; var g = function(id){ return F.querySelector("#" + id); }, M = FRM, today = ymd(new Date()), now = new Date(), hr = now.getHours();
   var nm = frName(), first = nm.split(/[\s.]/)[0]; first = first.charAt(0).toUpperCase() + first.slice(1);
   g("yfDt").textContent = "Live · " + now.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "short", year: "numeric"});
   g("yfHi").textContent = (hr < 12 ? "Good morning, " : hr < 17 ? "Good afternoon, " : "Good evening, ") + first;
@@ -503,7 +504,8 @@ function pinLock(){ if($("yqPin")) return; lsSet("yqi_locked", "1"); pinPad("YQI
 function pinStart(){ if(lsGet("yqi_pin")) return pinLock();
   pinPad("Create a PIN", "Choose a 4-digit PIN for this device", {cancel: 1}).then(function(a){ if(!a) return; pinPad("Enter the PIN again", "To confirm", {cancel: 1, check: function(b){ return Promise.resolve(a === b); }}).then(function(b){ if(!b) return; pinHash(b).then(function(h){ lsSet("yqi_pin", h); pinLock(); }); }); }); }
 
-function renderHome(){
+function renderHome(){ var __t0 = performance.now(); try{ return renderHome0.apply(this, arguments); } finally { (window.__yqT = window.__yqT || []).push(["home", Math.round(performance.now() - __t0)]); } }
+function renderHome0(){
   var h = $("yqHome"); if(!h) return; h.classList.toggle("dk", yqDarkNow());
   if(HEDIT) return;
   try{ yqRng.sync("home", function(){ if(HPER === "all") return {f: "", t: ""}; if(HPER === "rng") return {f: HFROM || "", t: HTO || ""}; var r = homeRange(); return {f: r.from === "0000" || r.from === HSTART && HPER === "all" ? "" : r.from, t: r.to === "9999" ? "" : r.to}; },
