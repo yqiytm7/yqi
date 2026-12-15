@@ -807,7 +807,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-013732", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-013946", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -832,6 +832,7 @@ setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000)
 function yqZoomLvl(){ var v = ""; try{ v = localStorage.getItem("yqi_zoom") || ""; }catch(e){} return v === "normal" || v === "small" ? v : "compact"; }
 function yqZoomName(){ return {compact: "Compact", small: "Small", normal: "Normal"}[yqZoomLvl()]; }
 function yqZoomF(){ if(Math.min(screen.width || 9999, window.outerWidth || 9999) < 900) return 1; return {compact: .85, small: .75, normal: 1}[yqZoomLvl()]; }
-function yqZoomApply(){ var z = yqZoomF(), set = function(d){ try{ if(d && d.documentElement && d.documentElement.style.zoom !== String(z)) d.documentElement.style.zoom = z === 1 ? "" : String(z); }catch(e){} };
+function yqZoomApply(){ var z = yqZoomF(), set = function(d){ try{ if(d && d.documentElement && d.documentElement.style.zoom !== String(z)) d.documentElement.style.zoom = z === 1 ? "" : String(z); d.documentElement.style.setProperty("--yqz", String(z)); d.documentElement.classList.toggle("yqzm", z !== 1);
+    if(!d.getElementById("yqZmCss")){ var st = d.createElement("style"); st.id = "yqZmCss"; st.textContent = "html.yqzm #app.insp{height:calc(100dvh / var(--yqz,1))!important}"; d.head.appendChild(st); } }catch(e){} };
   set(document); } // pages inside frames scale with the main page, so they are not zoomed again
 window.yqZoomApply = yqZoomApply; try{ yqZoomApply(); window.addEventListener("resize", yqZoomApply); }catch(e){}

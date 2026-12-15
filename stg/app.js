@@ -1161,7 +1161,7 @@ function idashImport(file){ if(!OWNER) return Promise.reject(new Error("Only the
       return Promise.all(w).then(function(){ return idashCol().doc("meta").set({n: n, at: Date.now(), by: EMAIL, "int": st.DATA.int.length, ext: st.DATA.ext.length, intFrom: ds("int")[0], intTo: ds("int")[1], extFrom: ds("ext")[0], extTo: ds("ext")[1], fileInt: ((st.META || {})["int"] || {}).file || "", fileExt: ((st.META || {}).ext || {}).file || "", src: file.name}); })
         .then(function(){ return st.DATA.int.length.toLocaleString() + " internal + " + st.DATA.ext.length.toLocaleString() + " external inspections loaded (internal till " + ds("int")[1] + ", external till " + ds("ext")[1] + ")"; }); }); }); }
 // a new internal / external file: the dashboard itself reads it (same checks and questions), then saves to YQI
-function idashIngest(file, src){ var o = yqSheet("Management dashboard · upload", '<iframe id="yqIdF" src="' + idashUrl() + '" style="width:100%;height:calc(100vh - 90px);border:0;border-radius:12px;background:#fff"></iframe>', 1), f = o.querySelector("#yqIdF");
+function idashIngest(file, src){ var o = yqSheet("Management dashboard · upload", '<iframe id="yqIdF" src="' + idashUrl() + '" style="width:100%;height:calc((100vh - 90px) / var(--yqz,1));border:0;border-radius:12px;background:#fff"></iframe>', 1), f = o.querySelector("#yqIdF");
   return new Promise(function(res, rej){ var n = 0; (function w(){ var cw = null; try{ cw = f.contentWindow; }catch(e){} if(cw && cw.__ready && cw.yqIngest){ cw.yqIngest(file, src).then(function(){ res("Read by the dashboard · see its report on screen"); }); return; } if(++n > 120) return rej(new Error("The dashboard did not open")); setTimeout(w, 250); })(); }); }
 // ----- Upload center: the 5 files that feed the whole app, with how fresh each one is -----
 function yqUpCenter(){
@@ -7110,7 +7110,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-013732", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-013946", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -7135,6 +7135,7 @@ setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000)
 function yqZoomLvl(){ var v = ""; try{ v = localStorage.getItem("yqi_zoom") || ""; }catch(e){} return v === "normal" || v === "small" ? v : "compact"; }
 function yqZoomName(){ return {compact: "Compact", small: "Small", normal: "Normal"}[yqZoomLvl()]; }
 function yqZoomF(){ if(Math.min(screen.width || 9999, window.outerWidth || 9999) < 900) return 1; return {compact: .85, small: .75, normal: 1}[yqZoomLvl()]; }
-function yqZoomApply(){ var z = yqZoomF(), set = function(d){ try{ if(d && d.documentElement && d.documentElement.style.zoom !== String(z)) d.documentElement.style.zoom = z === 1 ? "" : String(z); }catch(e){} };
+function yqZoomApply(){ var z = yqZoomF(), set = function(d){ try{ if(d && d.documentElement && d.documentElement.style.zoom !== String(z)) d.documentElement.style.zoom = z === 1 ? "" : String(z); d.documentElement.style.setProperty("--yqz", String(z)); d.documentElement.classList.toggle("yqzm", z !== 1);
+    if(!d.getElementById("yqZmCss")){ var st = d.createElement("style"); st.id = "yqZmCss"; st.textContent = "html.yqzm #app.insp{height:calc(100dvh / var(--yqz,1))!important}"; d.head.appendChild(st); } }catch(e){} };
   set(document); } // pages inside frames scale with the main page, so they are not zoomed again
 window.yqZoomApply = yqZoomApply; try{ yqZoomApply(); window.addEventListener("resize", yqZoomApply); }catch(e){}
