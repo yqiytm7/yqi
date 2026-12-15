@@ -1177,7 +1177,7 @@ function yqUpCenter(){
         Promise.resolve().then(function(){ return F[0](f); }).then(function(r){ return F[1]().then(function(){ return r; }); }).then(function(r){ window.__yqBusy = 0; draw(); var mm = L.querySelector('.uc[data-k="' + c.k + '"] .msg'); if(mm) mm.innerHTML = '<b style="color:#2f7a14">✓ ' + esc(r || "Saved") + '</b>'; }).catch(function(e){ window.__yqBusy = 0; m.innerHTML = '<b style="color:#b42318">' + esc(e && e.message || String(e)) + '</b>'; }); }; }); });
   };
   var q = function(p){ try{ return Promise.resolve(p()).catch(function(){}); }catch(e){ return Promise.resolve(); } };
-  Promise.all([q(function(){ return olLoad(); }), q(function(){ return wstLoad(); }), q(function(){ return friLoad(false); }), q(function(){ return ldLoad(); })]).then(draw);
+  Promise.all([q(function(){ return olLoad(); }), q(function(){ return wstLoad(); }), q(function(){ return friLoad(false); }), q(function(){ return ldLoad(); })]).then(function(){ var n = 0; (function t(){ if(!document.body.contains(L)) return; if(window.__yqBusy){ if(++n < 10) setTimeout(t, 1500); return; } draw(); if((!isRows("is_ext") || !isRows("is_int")) && ++n < 10) setTimeout(t, 1500); })(); });
 }
 window.yqUpCenter = yqUpCenter;
 function frBuild(){ var F = FRONTEL, card = function(id, c, c2, ic, t, d, ur, viz){ return '<button class="yf-card" id="' + id + '" type="button" style="--c:' + c + ';--c2:' + c2 + ';--c3:' + ({"#4fbf1f": "#3a7a12", "#2d8fe0": "#1d6fb5", "#e2492f": "#c23b25", "#d99a0b": "#9a6400"}[c] || c) + ';--cb:' + c + '38;--cl:' + c + '6b"><div class="yf-ch"><div class="yf-ico">' + frI(ic) + '</div><span class="yf-go">↗</span></div><h3>' + t + '</h3><div class="yf-d">' + d + '</div><div class="yf-low"><div class="yf-bigN" data-b="' + id + '">—</div>' + viz + '</div><div class="yf-tags" data-t="' + id + '"></div></button>'; };
@@ -7199,7 +7199,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-000416", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-000550", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
