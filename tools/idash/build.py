@@ -34,7 +34,7 @@ function yqInt(r,i){const loc=String(r.floor||''),P=CORE.parseLoc(loc,r.factory|
 function yqExt(r,i){const bl=String(r.bldg||'').split('·'),P=CORE.parseExtLoc(r.unit||'',(bl[0]||'').trim(),(bl[1]||'').trim()),cr=+r.critical||0,mj=+r.major||0,mn=+r.minor||0;
  return{id:'e'+i,src:'ext',d:String(r.date).slice(0,10),fac:P.fac||'',blk:P.blk||'',fl:P.fl||'Not recorded',multi:!!P.multi,loc:[r.unit,r.bldg].filter(Boolean).join(' / '),catRaw:'',B:r.customer||'Not recorded',A:r.article||'Not recorded',S:String(r.article||'Not recorded').slice(0,80),I:r.inspector||'Not recorded',T:'External Inspection',R:yqRes(r.result),n:+r.sample||0,cr,mj,mn,t:cr+mj+mn,oqlFile:null,D:yqDefs(r)}}
 async function yqLoad(){const emb=embedded();if(!yqFS())return emb;try{const[I,E]=await Promise.all([yqRows('is_int'),yqRows('is_ext')]);
- const s={stamp:'yqi',DATA:{int:I.map(yqInt),ext:E.map(yqExt)},RULES:emb.RULES,LAYER:null,META:{int:{},ext:{}},UI:{preset:'month',grp:'Auto'}};return s}
+ const s={stamp:'yqi',DATA:{int:I.map(yqInt),ext:E.map(yqExt)},RULES:emb.RULES,LAYER:null,META:{int:{},ext:{}},UI:Object.assign({preset:'all',grp:'Month'},emb.UI||{})};return s}
  catch(e){console.error(e);document.body.insertAdjacentHTML('afterbegin','<div class="boot-error">Could not read YQI inspections: '+esc(e.message||String(e))+'</div>');return emb}}
 async function yqSave(){return true}
 </script>
