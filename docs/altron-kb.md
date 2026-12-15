@@ -18,7 +18,7 @@
 - QC chain reports = filled in the app by QC and production.
 - Wastage = monthly wastage Excel uploaded on the Wastage screen (Upload data, Data check, Upload history, PPT).
 - CAPA tracker and Repacking = entered in the app.
-- Storage: Firebase (live), copied daily to D1, Supabase and MongoDB as backups.
+- Storage: Firebase (all app data). Files (spec PDF, Excel, workspace photos) in Cloudflare D1. No other database or backup copy (Supabase and MongoDB were removed in Dec 2026).
 
 ## The QC chain (core rule of the app)
 Chain lock is OFF for now (Dec 2026, data catch-up): every stage can be filled even without a passed previous report. The form still offers to link the previous report (report number or YTM); a failed one shows a warning but can be used, and "Start without a previous report" is allowed. Management will switch the lock on again later.
