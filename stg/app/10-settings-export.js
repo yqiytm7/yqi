@@ -266,6 +266,7 @@ function bindHome(){
   if($("yqPickD")) $("yqPickD").onclick = function(){ var c = $("yqCdt"); c.classList.toggle("open"); this.classList.toggle("on", c.classList.contains("open")); };
   if($("yqQrL")) $("yqQrL").onclick = function(){ if(window.yqQrScan) window.yqQrScan(); };
   if($("yqLg")) $("yqLg").onclick = function(){ var m = $("yqSm"); if(m && m.__close) m.__close(); else if(m) m.classList.remove("on"); langPick(); };
+  if($("yqZm")) $("yqZm").onclick = function(){ var n = {compact: "small", small: "normal", normal: "compact"}[yqZoomLvl()]; lsSet("yqi_zoom", n); yqZoomApply(); var sp = this.querySelector("span"); if(sp) sp.textContent = "Screen size: " + yqZoomName(); };
   if($("yqDk")) $("yqDk").onclick = function(){ var n = {auto: "light", light: "dark", dark: "auto"}[yqTheme()]; lsSet("yqa_theme", n === "auto" ? "" : n); h.classList.add("dkt"); yqThemeApply(); this.lastChild.textContent = "Theme: " + yqThemeName(); setTimeout(function(){ h.classList.remove("dkt"); }, 600); };
   if($("yqSo2")) $("yqSo2").onclick = function(){ lsSet(LSK, ""); ssSet("yqi_cur", ""); lsSet("yqi_lc", ""); var go = function(){ location.reload(); }; if(AUTH) AUTH.signOut().then(go, go); else go(); };
   if($("yqUpB")) $("yqUpB").onclick = function(){ if(!(OWNER || ISED)){ HMSG = '<span class="hbad">View only: ask the owner for edit access to upload.</span>'; renderHome(); return; } $("yqUpF").click(); };
