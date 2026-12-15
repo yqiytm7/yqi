@@ -104,3 +104,33 @@ batch.commit()
 for ref, keys in inbox_hits:
     ref.update({k: firestore.DELETE_FIELD for k in keys})
 print(f"DELETED {n} documents, cleaned {len(inbox_hits)} inbox docs")
+
+# ---- the same data in the daily backups (Supabase + MongoDB) ----
+import requests
+su, sk = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_KEY", "")
+if su and sk:
+    h = {"apikey": sk, "Prefer": "return=representation"}
+    if sk.startswith("eyJ"):
+        h["Authorization"] = "Bearer " + sk
+    tot = 0
+    for q in ["path=like.chats%2Fgrp_wash%2A", "path=eq.ol%2F_wash", "coll=eq.qi&data-%3E%3Edemo=in.(1,true)"]:
+        r = requests.delete(f"{su}/rest/v1/yqi_docs?{q}", headers=h, timeout=120)
+        tot += len(r.json()) if r.ok else 0
+        if not r.ok:
+            print("supabase error", r.status_code)
+    print(f"Supabase backup rows deleted: {tot}")
+mu = os.environ.get("MONGO_URI", "").strip()
+if mu:
+    from pymongo import MongoClient
+    from urllib.parse import quote, unquote
+    pre, rest = mu.split("://", 1)
+    if "@" in rest:
+        cred, host = rest.rsplit("@", 1)
+        u, _, pw = cred.partition(":")
+        pw = pw.strip().strip("<>")
+        mu = pre + "://" + quote(unquote(u), safe="") + ":" + quote(unquote(pw), safe="") + "@" + host
+    c = MongoClient(mu, serverSelectionTimeoutMS=20000)["yqi"]["docs"]
+    n = c.delete_many({"_id": {"$regex": "^chats/grp_wash"}}).deleted_count
+    n += c.delete_many({"_id": "ol/_wash"}).deleted_count
+    n += c.delete_many({"coll": "qi", "data.demo": {"$in": [1, True]}}).deleted_count
+    print(f"MongoDB backup docs deleted: {n}")

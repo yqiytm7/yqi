@@ -13,8 +13,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q firebase-admin
+      - run: pip install -q firebase-admin pymongo requests
       - run: python tools/purge.py
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
           MODE: ${{ github.event.inputs.mode }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          MONGO_URI: ${{ secrets.MONGO_URI }}
