@@ -700,8 +700,7 @@ function makeDb(){
   // big history is kept as a few "pack" documents (one read each); here they are opened back into single records
   // new packs (__ids) keep each record's own id and store it as saved (decoded on read); a later single
   // document with the same id is an edit and is laid over the packed copy
-  function qsx(q){ var __t0 = performance.now(); try{ return qsx0(q); } finally { (window.__yqT = window.__yqT || []).push(["qsx", Math.round(performance.now() - __t0), q.docs.length]); } }
-  function qsx0(q){ var real = [], pk = [], dead = {}, have = {};
+  function qsx(q){ var real = [], pk = [], dead = {}, have = {};
     q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack, d.__ids]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = real.length - 1; } });
     var inpk = {}; pk.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
     pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[2] ? p[2][i] : p[0] + "_" + i, v = p[2] ? dec(x) : x; if(p[2]) PACKED[id] = 1; if(dead[id]) return;
@@ -1270,8 +1269,7 @@ function frSearch(){ var r = $("yfRes"), s = FRQ.trim().toLowerCase(); if(!r) re
 function frNum(el, v, suf, dec){ if(!el) return; var txt = v == null || v === "" ? "—" : (dec ? (+v).toFixed(dec) : String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",")) + (suf || ""); var sm = el.querySelector("small"), smh = sm ? sm.outerHTML : "";
   if(!FRANIM || v == null || v === "" || isNaN(+v) || el.__v === txt || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)){ el.innerHTML = txt + smh; el.__v = txt; return; } el.__v = txt; var n = +v, t0 = null;
   (function f(t){ if(!t0) t0 = t; var p = Math.min(1, (t - t0) / 900), c = n * (1 - Math.pow(1 - p, 3)); el.innerHTML = (dec ? c.toFixed(dec) : String(Math.round(c)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")) + (suf || "") + smh; if(p < 1) requestAnimationFrame(f); else el.innerHTML = txt + smh; })(performance.now()); }
-function frUpdate(){ var __t0 = performance.now(); try{ return frUpdate0.apply(this, arguments); } finally { (window.__yqT = window.__yqT || []).push(["front", Math.round(performance.now() - __t0)]); } }
-function frUpdate0(){ var F = FRONTEL; if(!F) return; var g = function(id){ return F.querySelector("#" + id); }, M = FRM, today = ymd(new Date()), now = new Date(), hr = now.getHours();
+function frUpdate(){ var F = FRONTEL; if(!F) return; var g = function(id){ return F.querySelector("#" + id); }, M = FRM, today = ymd(new Date()), now = new Date(), hr = now.getHours();
   var nm = frName(), first = nm.split(/[\s.]/)[0]; first = first.charAt(0).toUpperCase() + first.slice(1);
   g("yfDt").textContent = "Live · " + now.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "short", year: "numeric"});
   g("yfHi").textContent = (hr < 12 ? "Good morning, " : hr < 17 ? "Good afternoon, " : "Good evening, ") + first;
@@ -1339,7 +1337,9 @@ function pinLock(){ if($("yqPin")) return; lsSet("yqi_locked", "1"); pinPad("YQI
 function pinStart(){ if(lsGet("yqi_pin")) return pinLock();
   pinPad("Create a PIN", "Choose a 4-digit PIN for this device", {cancel: 1}).then(function(a){ if(!a) return; pinPad("Enter the PIN again", "To confirm", {cancel: 1, check: function(b){ return Promise.resolve(a === b); }}).then(function(b){ if(!b) return; pinHash(b).then(function(h){ lsSet("yqi_pin", h); pinLock(); }); }); }); }
 
-function renderHome(){ var __t0 = performance.now(); try{ return renderHome0.apply(this, arguments); } finally { (window.__yqT = window.__yqT || []).push(["home", Math.round(performance.now() - __t0)]); } }
+// home is drawn at most about once a second while data is still arriving (each draw reads every inspection)
+var RHC = {next: 0, t: null};
+function renderHome(){ var now = Date.now(); if(now < RHC.next){ clearTimeout(RHC.t); RHC.t = setTimeout(renderHome, RHC.next - now); return; } clearTimeout(RHC.t); var t0 = performance.now(); try{ return renderHome0.apply(this, arguments); } finally { var d = performance.now() - t0; RHC.next = Date.now() + Math.min(1500, Math.max(250, d * 4)); } }
 function renderHome0(){
   var h = $("yqHome"); if(!h) return; h.classList.toggle("dk", yqDarkNow());
   if(HEDIT) return;
@@ -7137,7 +7137,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-023422", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-023617", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

@@ -476,8 +476,7 @@ function makeDb(){
   // big history is kept as a few "pack" documents (one read each); here they are opened back into single records
   // new packs (__ids) keep each record's own id and store it as saved (decoded on read); a later single
   // document with the same id is an edit and is laid over the packed copy
-  function qsx(q){ var __t0 = performance.now(); try{ return qsx0(q); } finally { (window.__yqT = window.__yqT || []).push(["qsx", Math.round(performance.now() - __t0), q.docs.length]); } }
-  function qsx0(q){ var real = [], pk = [], dead = {}, have = {};
+  function qsx(q){ var real = [], pk = [], dead = {}, have = {};
     q.docs.forEach(function(s){ var d = s.data() || {}; if(Array.isArray(d.__pack)) pk.push([s.id, d.__pack, d.__ids]); else if(d.__del) dead[s.id] = 1; else { real.push(ds(s)); have[s.id] = real.length - 1; } });
     var inpk = {}; pk.sort(function(a, b){ return a[0] < b[0] ? -1 : 1; });
     pk.forEach(function(p){ p[1].forEach(function(x, i){ var id = p[2] ? p[2][i] : p[0] + "_" + i, v = p[2] ? dec(x) : x; if(p[2]) PACKED[id] = 1; if(dead[id]) return;
@@ -808,7 +807,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-023422", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-023617", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
