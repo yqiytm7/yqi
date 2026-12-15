@@ -26,7 +26,7 @@ echo Adding Altron Bridge to Windows start-up ...
 set "SC=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Altron Bridge.bat"
 > "%SC%" echo @echo off
 >> "%SC%" echo cd /d "%~dp0"
->> "%SC%" echo start "Altron PC Bridge" /min py -3 altron_bridge.py
+>> "%SC%" echo start "Altron PC Bridge" /min cmd /c "Altron Bridge - Start.bat"
 echo Done. Starting the bridge now.
-start "Altron PC Bridge" py -3 altron_bridge.py
+start "Altron PC Bridge" cmd /c "Altron Bridge - Start.bat"
 pause
