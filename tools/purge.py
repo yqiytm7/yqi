@@ -114,7 +114,11 @@ if su and sk:
         h["Authorization"] = "Bearer " + sk
     tot = 0
     for q in ["path=like.chats%2Fgrp_wash%2A", "path=eq.ol%2F_wash", "coll=eq.qi&data-%3E%3Edemo=in.(1,true)"]:
-        r = requests.delete(f"{su}/rest/v1/yqi_docs?{q}", headers=h, timeout=120)
+        try:
+            r = requests.delete(f"{su}/rest/v1/yqi_docs?{q}", headers=h, timeout=120)
+        except Exception as e:
+            print("Supabase backup not reachable:", type(e).__name__)
+            break
         tot += len(r.json()) if r.ok else 0
         if not r.ok:
             print("supabase error", r.status_code)
@@ -129,8 +133,11 @@ if mu:
         u, _, pw = cred.partition(":")
         pw = pw.strip().strip("<>")
         mu = pre + "://" + quote(unquote(u), safe="") + ":" + quote(unquote(pw), safe="") + "@" + host
-    c = MongoClient(mu, serverSelectionTimeoutMS=20000)["yqi"]["docs"]
-    n = c.delete_many({"_id": {"$regex": "^chats/grp_wash"}}).deleted_count
-    n += c.delete_many({"_id": "ol/_wash"}).deleted_count
-    n += c.delete_many({"coll": "qi", "data.demo": {"$in": [1, True]}}).deleted_count
-    print(f"MongoDB backup docs deleted: {n}")
+    try:
+        c = MongoClient(mu, serverSelectionTimeoutMS=20000)["yqi"]["docs"]
+        n = c.delete_many({"_id": {"$regex": "^chats/grp_wash"}}).deleted_count
+        n += c.delete_many({"_id": "ol/_wash"}).deleted_count
+        n += c.delete_many({"coll": "qi", "data.demo": {"$in": [1, True]}}).deleted_count
+        print(f"MongoDB backup docs deleted: {n}")
+    except Exception as e:
+        print("MongoDB backup not reachable:", type(e).__name__)
