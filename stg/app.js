@@ -1147,6 +1147,11 @@ function frMount(h, M){ frCss(); if(M) FRM = M; else if(!FRM){ try{ var c0 = JSO
 function frShow(on, noBack){ FRONT = !!on; ssSet("yqi_front", on ? "" : "0"); if(FRONTEL) FRONTEL.style.display = on ? "" : "none"; try{ document.body.classList.toggle("yqfr", FRONT && HOMEON); }catch(e){}
   if(!on && !noBack) try{ YQBACK.killTag("fr"); YQBACK.push(function(){ if(HOMEON && !FRONT){ frShow(true); return true; } return false; }, "fr"); }catch(e){}
   if(on){ try{ YQBACK.killTag("fr"); }catch(e){} frLoad(); frUpdate(); if(FRONTEL){ FRONTEL.scrollTop = 0; FRONTEL.__sc = 0; } } else { var h = $("yqHome"); if(h) h.scrollTop = 0; } }
+var OQ_BU = [[/target|threshold|room essentials/,'Target'],[/wal ?mart/,'Walmart'],[/sain.{0,3}b.{0,3}r/,'Sainsbury'],[/ikea/,'IKEA'],[/carrefour/,'Carrefour'],[/schou|jysk/,'Jysk/Schou'],[/jla/,'JLA Home'],[/gli|dreamtex/,'GLI'],[/revman/,'Revman'],[/ralph/,'Ralph Lauren'],[/1888|manchester mills|concier/,'1888 Mills'],[/\batc\b/,'ATC'],[/bedshe|bedsure/,'Bedsure'],[/standard textile|^stc$/,'Standard Textile'],[/jay franco/,'Jay Franco'],[/live comf/,'Live Comfortably'],[/penney/,'JC Penney'],[/conforama/,'Conforama'],[/auchan/,'Auchan'],[/leclerc/,'E.Leclerc'],[/holtex/,'Holtex'],[/rusta/,'Rusta'],[/\bstof\b/,'Stof'],[/tokmanni/,'Tokmanni'],[/tradelinks/,'Tradelinks'],[/turner/,'Turner Bianca'],[/ware ?house/,'The Warehouse'],[/yunus usa/,'Yunus USA'],[/deltex|aldi/,'Deltex/Aldi'],[/kohl/,"Kohl's"],[/lidl/,'Lidl'],[/decathlon/,'Decathlon'],[/quince/,'Quince'],[/argos/,'Argos'],[/home retail/,'Home Retail Group']];
+function oqCust(v){ var t = String(v || "").split(/\s;\s|;/)[0].toLowerCase().trim(); for(var i = 0; i < OQ_BU.length; i++) if(OQ_BU[i][0].test(t)) return OQ_BU[i][1]; return t ? t.replace(/\b\w/g, function(x){ return x.toUpperCase(); }) : ""; }
+// one older Inspectorio inspection (is_fri, kept for Inspection vs loading) -> an internal row for the rest of the app
+function oqFri(r){ var df = (Array.isArray(r.df) ? r.df : []).map(function(x){ var a = String(x).split("\t"); return {n: (a[0] || "").trim(), q: +a[3] || 1}; }).filter(function(x){ return x.n; });
+  return {date: r.sd, floor: String(r.f || ""), factory: String(r.f || ""), customer: oqCust(r.c), product: String(r.k || ""), article: String(r.k || ""), inspector: String(r.a || ""), inspection: String(r.t || ""), result: String(r.r || ""), sample: +r.smp || 0, critical: +r.tc || 0, major: +r.tm || 0, minor: +r.tn || 0, dlist: df, defects: df.map(function(x){ return x.n + " " + x.q; }).join(", "), po: String(r.p || "").slice(0, 200), oqid: String(r.i || r.n || ""), count: 1, seq: 0, src: "inspectorio", at: r.sd + "T12:00:00Z"}; }
 // ----- Internal + External from the OQL dashboard Excel (sheets "Internal inspections" / "External inspections") -----
 // Replaces YQI's rows on the dates the file covers (from its first to its last date); older rows stay. Old documents are copied to ws/_all/is_bk first.
 function yqImportOql(file){ if(!(OWNER || ISED)) return Promise.reject(new Error("Ask the owner for edit access to upload."));
@@ -1162,23 +1167,25 @@ function yqImportOql(file){ if(!(OWNER || ISED)) return Promise.reject(new Error
       var src = String((A[1] || [])[H.indexOf("Source")] || nm); var k = /extern/i.test(src) || /extern/i.test(nm) ? "is_ext" : "is_int";
       got[k] = A.slice(1).map(function(r){ var o = {}; H.forEach(function(h, i){ o[h] = r[i]; }); return o; }).map(k === "is_ext" ? toExt : toInt).filter(function(r){ return r.date && r.result; }); });
     if(!got.is_int && !got.is_ext) throw new Error("This file has no \"Internal inspections\" / \"External inspections\" sheet with Inspection ID and Date columns.");
-    var cols = Object.keys(got), plan = {};
+    var cols = Object.keys(got), plan = {}, fri = [];
+    var friP = got.is_int ? ROOT.collection("is_fri").get().then(function(q){ var lo = got.is_int.map(function(r){ return r.date; }).sort()[0]; q.docs.forEach(function(d){ var x = d.data() || {}; Object.keys(x.m || {}).forEach(function(k){ var r = x.m[k]; if(r && /^\d{4}-\d\d-\d\d$/.test(String(r.sd)) && r.sd < lo && /^(PARTIAL FRI|FRI)$/i.test(String(r.t || "").trim()) && /pass|fail/i.test(String(r.r || ""))) fri.push(oqFri(r)); }); }); }).catch(function(){}) : Promise.resolve();
+    return friP.then(function(){
     return Promise.all(cols.map(function(c){ var ds = got[c].map(function(r){ return r.date; }).sort(), lo = ds[0], hi = ds[ds.length - 1];
       return ROOT.collection(c).get().then(function(q){ var P = {docs: q.docs, lo: lo, hi: hi, rm: 0, keep: 0, add: got[c].length};
-        q.docs.forEach(function(d){ var x = d.data() || {}; (Array.isArray(x.__pack) ? x.__pack : x.__del ? [] : [x]).forEach(function(r){ var dd = String((r && r.date) || "").slice(0, 10); if(dd && dd >= lo && dd <= hi) P.rm++; else P.keep++; }); }); plan[c] = P; }); }))
-    .then(function(){ var t = cols.map(function(c){ var P = plan[c]; return (c === "is_int" ? "Internal" : "External") + ": " + P.lo + " → " + P.hi + " · remove " + P.rm.toLocaleString() + " rows now in the app on these dates, add " + P.add.toLocaleString() + " from the file · " + P.keep.toLocaleString() + " rows outside these dates stay"; }).join("\n");
+        q.docs.forEach(function(d){ var x = d.data() || {}; (Array.isArray(x.__pack) ? x.__pack : x.__del ? [] : [x]).forEach(function(r){ var dd = String((r && r.date) || "").slice(0, 10); if((dd && dd >= lo && dd <= hi) || (c === "is_int" && r && r.src === "inspectorio")) P.rm++; else P.keep++; }); }); if(c === "is_int") P.old = fri.length; plan[c] = P; }); }))
+    .then(function(){ var t = cols.map(function(c){ var P = plan[c]; return (c === "is_int" ? "Internal" : "External") + ": " + P.lo + " → " + P.hi + " · remove " + P.rm.toLocaleString() + " rows now in the app on these dates, add " + P.add.toLocaleString() + " from the file" + (c === "is_int" ? " + " + (P.old || 0).toLocaleString() + " older internal inspections (before " + P.lo + ") from the 1-year Inspectorio data already in YQI" : "") + " · " + P.keep.toLocaleString() + " other rows stay"; }).join("\n");
       return yqAsk(t + "\n\nA copy of the old data is kept (ws/_all/is_bk).", {title: "Replace with the Excel data?", ok: "Replace", danger: 1}); })
     .then(function(y){ if(!y) throw new Error("Cancelled · nothing changed");
-      return cols.reduce(function(pr, c){ return pr.then(function(){ var P = plan[c], inR = function(r){ var dd = String((r && r.date) || "").slice(0, 10); return dd && dd >= P.lo && dd <= P.hi; }, W = [];
+      return cols.reduce(function(pr, c){ return pr.then(function(){ var P = plan[c], inR = function(r){ var dd = String((r && r.date) || "").slice(0, 10); return (dd && dd >= P.lo && dd <= P.hi) || (c === "is_int" && r && r.src === "inspectorio"); }, W = [];
         P.docs.forEach(function(d){ var x = d.data() || {}; if(x.__del) return; var pk = Array.isArray(x.__pack), rows = pk ? x.__pack : [x], idx = []; rows.forEach(function(r, i){ if(inR(r)) idx.push(i); }); if(!idx.length) return;
           W.push(ROOT.collection("is_bk").doc(c + "_" + d.id + "_" + stamp).set({c: c, id: d.id, data: x, at: stamp, by: EMAIL, why: "replaced by " + file.name}).then(function(){
             if(!pk || idx.length === rows.length) return d.ref.delete();
             var keepI = rows.map(function(r, i){ return i; }).filter(function(i){ return idx.indexOf(i) < 0; }), nd = {__pack: keepI.map(function(i){ return rows[i]; })}; if(Array.isArray(x.__ids)) nd.__ids = keepI.map(function(i){ return x.__ids[i]; }); Object.keys(x).forEach(function(k2){ if(k2 !== "__pack" && k2 !== "__ids") nd[k2] = x[k2]; });
             return d.ref.set(nd); })); });
-        return Promise.all(W).then(function(){ var groups = [], cur = [], size = 0; got[c].forEach(function(r){ var n = JSON.stringify(r).length + 10; if(cur.length && size + n > 600000){ groups.push(cur); cur = []; size = 0; } cur.push(r); size += n; }); if(cur.length) groups.push(cur);
+        return Promise.all(W).then(function(){ var groups = [], cur = [], size = 0; got[c].concat(c === "is_int" ? fri : []).forEach(function(r){ var n = JSON.stringify(r).length + 10; if(cur.length && size + n > 600000){ groups.push(cur); cur = []; size = 0; } cur.push(r); size += n; }); if(cur.length) groups.push(cur);
           return Promise.all(groups.map(function(g, k3){ return ROOT.collection(c).doc("pkX" + stamp + "x" + k3).set({__pack: g, at: stamp, by: EMAIL, from: file.name}); })); }); }); }, Promise.resolve())
         .then(function(){ try{ yqDataPing("is", "Internal + External (OQL dashboard Excel)", file.name); }catch(e){}
-          return cols.map(function(c){ var P = plan[c]; return (c === "is_int" ? "Internal " : "External ") + P.add.toLocaleString() + " rows (" + P.lo + " → " + P.hi + ")"; }).join(" · ") + " saved. Refresh the app to see them."; }); }); }); }
+          return cols.map(function(c){ var P = plan[c]; return (c === "is_int" ? "Internal " : "External ") + P.add.toLocaleString() + " rows (" + P.lo + " → " + P.hi + ")" + (c === "is_int" && P.old ? " + " + P.old.toLocaleString() + " older internal" : ""); }).join(" · ") + " saved. Refresh the app to see them."; }); }); }); }); }
 // ----- Upload center: the 5 files that feed the whole app, with how fresh each one is -----
 function yqUpCenter(){
   var canIs = OWNER || ISED, canOl = olCanUp(), canW = wstCanUp();
@@ -7126,7 +7133,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-020956", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-021227", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
