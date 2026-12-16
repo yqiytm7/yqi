@@ -1033,6 +1033,14 @@
     return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
   }
   var TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"], TTS_FAIL = 0;
+  // Boss's voice: the spoken answer is turned into the trained voice on YQI's private voice server (/api/voice). Falls back to the normal voice.
+  var BOSS = { ready: null, fail: 0 };
+  function bossReady() { if (BOSS.ready !== null) return Promise.resolve(BOSS.ready); return fetch("/api/voice").then(function (r) { return r.json(); }).then(function (j) { BOSS.ready = !!j.ready; return BOSS.ready; }).catch(function () { BOSS.ready = false; return false; }); }
+  function pcmBlob(b64, rate) { var bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), u8 = new Uint8Array(buf, 44), i; var w = function (o, s) { for (var k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n, true); for (i = 0; i < n; i++) u8[i] = bin.charCodeAt(i); return new Blob([buf], { type: "audio/wav" }); }
+  function bossConvert(d) { if (SETTINGS.boss === false || BOSS.fail > 2) return Promise.resolve(d); return bossReady().then(function (ok) { if (!ok) return d; var rate = +((/rate=(\d+)/i.exec(d.mime || "") || [])[1] || 24000);
+      return firebase.auth().currentUser.getIdToken().then(function (tk) { var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 30000); return fetch("/api/voice", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "audio/wav" }, body: pcmBlob(d.audio, rate), signal: ctl.signal }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }); })
+        .then(function (b) { if (!b || b.size < 1000) throw new Error("empty"); BOSS.fail = 0; return { blob: b }; }); }).catch(function (e) { BOSS.fail++; console.warn("boss voice", e); return d; }); }
   function speak(text) {
     text = cleanSpeech(text); if (!text) return;
     stopSpeak(); SPEAKING = true; renderOrb(); renderVoice();
@@ -1051,7 +1059,7 @@
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(req), i = 0;
+    var reqs = parts.map(function (t) { return req(t).then(bossConvert); }), i = 0;
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
@@ -1059,7 +1067,7 @@
       reqs[k].then(function (d) {
         if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
         var rate = +((/rate=(\d+)/i.exec(d.mime || "") || [])[1] || 24000);
-        var a = new Audio(wavFromPcm(d.audio, rate)); a.__jv = my; AUDIO = a; TTS_FAIL = 0; window.__jvVoice = "natural";
+        var a = new Audio(d.blob ? URL.createObjectURL(d.blob) : wavFromPcm(d.audio, rate)); a.__jv = my; AUDIO = a; TTS_FAIL = 0; window.__jvVoice = d.blob ? "boss" : "natural";
         try { if (!window.__jvAC) window.__jvAC = new (window.AudioContext || window.webkitAudioContext)(); var src = __jvAC.createMediaElementSource(a), an = __jvAC.createAnalyser(); an.fftSize = 256; src.connect(an); an.connect(__jvAC.destination); ANALYSER = an; if (__jvAC.state === "suspended") __jvAC.resume(); } catch (e) { ANALYSER = null; }
         a.onended = playNext; a.onerror = function () { AUDIO = null; browser(); };
         return a.play().catch(function () { AUDIO = null; browser(); });
@@ -1157,6 +1165,7 @@
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Roz subah ki briefing (Alerts mein)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode — kaam bina poochhe kar do (delete phir bhi poochhega)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss ki awaaz (YQI voice server)</label>' +
       '<div class="lbl">' + AN + ' ki awaaz</div><select id="jvGv">' + [["Charon", "Charon — mard, saaf"], ["Orus", "Orus — mard, gehri"], ["Puck", "Puck — mard, josh wali"], ["Fenrir", "Fenrir — mard, tez"], ["Kore", "Kore — aurat, saaf"], ["Aoede", "Aoede — aurat, naram"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="lbl">PC Bridge (Outlook)</div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="jvPcSt" style="font-size:12.5px">Check karein…</span><button id="jvPcChk" style="padding:6px 10px;border-radius:10px">Check</button><a href="stg/bridge/AltronBridge.zip" download style="font-size:12.5px">⬇ Bridge download (Windows)</a></div><div style="font-size:11.5px;opacity:.75;margin-top:4px">Zip kholein → “Altron Bridge - Setup” chalayein (ek dafa). Phir ' + AN + ' se kahein: “aaj ki emails dikhao”. Email sirf aap ki “haan” par jaati hai.</div>' +
       '<div class="lbl">Mic ki zabaan</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
@@ -1172,6 +1181,7 @@
     body.querySelector("#jvWatch").onchange = function (e) { SETTINGS.watch = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvBrief").onchange = function (e) { SETTINGS.brief = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvNat").onchange = function (e) { SETTINGS.natural = !!e.target.checked; saveSettings(); };
+    if (body.querySelector("#jvBoss")) body.querySelector("#jvBoss").onchange = function (e) { SETTINGS.boss = !!e.target.checked; BOSS.fail = 0; saveSettings(); };
     body.querySelector("#jvAuto").onchange = function (e) { SETTINGS.auto = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvGv").onchange = function (e) { SETTINGS.gvoice = e.target.value; saveSettings(); speak("Assalam-o-Alaikum, main " + AN + " hoon. Ye meri nayi awaaz hai."); };
     body.querySelector("#jvMl").onchange = function (e) { SETTINGS.micLang = e.target.value; saveSettings(); };
