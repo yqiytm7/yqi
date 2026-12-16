@@ -2,7 +2,13 @@
 # Makes a PRIVATE Space "<you>/altron-voice" with the server and the trained model. Nothing is made public.
 import os, shutil, urllib.request
 from huggingface_hub import HfApi
-api = HfApi(); me = api.whoami()["name"]; rid = me + "/altron-voice"
+tok = None
+try:
+    from google.colab import userdata
+    tok = userdata.get('HF_TOKEN')
+except Exception as e:
+    print('Colab secret HF_TOKEN not found, using notebook login:', e)
+api = HfApi(token=tok); me = api.whoami()["name"]; rid = me + "/altron-voice"
 d = "/content/space"; os.makedirs(d + "/model", exist_ok=True)
 base = "https://raw.githubusercontent.com/yqiytm7/yqi/main/tools/voice/space/"
 for f in ("Dockerfile", "server.py", "README.md"): urllib.request.urlretrieve(base + f, os.path.join(d, f))
