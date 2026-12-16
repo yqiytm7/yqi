@@ -800,14 +800,14 @@ function boot(){
       if(!u){ lsSet("yqi_lc", ""); try{ localStorage.removeItem("yqi_frc"); }catch(e){} return loginScreen(); }
       if(!u.emailVerified) return verifyScreen(u);
       if(lsGet("yqi_admin") === "1"){ lsSet("yqi_admin", ""); EMAIL = String(u.email).toLowerCase(); return listMyWs().then(function(){ OWNER ? adminScreen() : afterLogin(u); }); }
-      afterLogin(u); setTimeout(function(){ yqPwTempCheck(u); }, 2500);
+      afterLogin(u); setTimeout(function(){ yqPwTempCheck(u); }, 2500); setTimeout(function(){ try{ if(window.yqApiPull) window.yqApiPull(true); }catch(e){} }, 9000);
     });
   }).catch(function(e){ showGate('<h1>No internet?</h1><div class="sub">' + esc(e.message) + '</div><button onclick="location.reload()">Try again</button>'); });
 }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-153546", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-224229", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
