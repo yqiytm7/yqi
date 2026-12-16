@@ -1,0 +1,19 @@
+name: YQI temporary passwords (owner requests)
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+permissions: { contents: read }
+concurrency: { group: yqi-setpw, cancel-in-progress: false }
+jobs:
+  setpw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q firebase-admin
+      - run: python tools/setpw.py
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}

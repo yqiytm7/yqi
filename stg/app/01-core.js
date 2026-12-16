@@ -800,14 +800,14 @@ function boot(){
       if(!u){ lsSet("yqi_lc", ""); try{ localStorage.removeItem("yqi_frc"); }catch(e){} return loginScreen(); }
       if(!u.emailVerified) return verifyScreen(u);
       if(lsGet("yqi_admin") === "1"){ lsSet("yqi_admin", ""); EMAIL = String(u.email).toLowerCase(); return listMyWs().then(function(){ OWNER ? adminScreen() : afterLogin(u); }); }
-      afterLogin(u);
+      afterLogin(u); setTimeout(function(){ yqPwTempCheck(u); }, 2500);
     });
   }).catch(function(e){ showGate('<h1>No internet?</h1><div class="sub">' + esc(e.message) + '</div><button onclick="location.reload()">Try again</button>'); });
 }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261216-030304", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261216-094326", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -841,3 +841,18 @@ window.yqZoomApply = yqZoomApply; try{ yqZoomApply(); window.addEventListener("r
 (function(){ try{ if(document.getElementById("yqFitPc")) return; var st = document.createElement("style"); st.id = "yqFitPc";
   st.textContent = "@media (min-width:1000px){html body #yqSh .ycpBody,html body #yqSh .ycpBody:has(> #yqRpB .ilW.pcOn),html body #yqSh .ycpBody:has(> #yqRpB){max-width:none!important;padding:16px 22px 40px!important}html body #yqHome .hw{max-width:none!important;padding:14px 22px 60px!important}html body #yqCD .cw{max-width:none!important;padding:0 22px 50px!important}html body #yqWst .wm,html body #yqWst.tgx .wm,html body #yqWst.tgy .wm{max-width:none!important;padding:18px 22px 40px!important;margin:0!important}html body .qpW,html body .tbW,html body .ilW,html body .rqW,html body .qlW,html body #yqSh .qlW,html body .ctW,html body #yqBuy .w,html body .ilW.pcOn{max-width:none!important}html body #yqWst .wcmp .wct{max-width:none!important}html body .ivX,html body #yqSh #yqRpB > .ivX,html body #yqSh #yqRpB > .trW,html body #yqSh #yqRpB > div:not(.rrBar):not(.dsr):not(.paW){max-width:none!important}html body #yqYC .p{width:100%!important}}input[type=date]::-webkit-calendar-picker-indicator{opacity:1!important;display:block!important;cursor:pointer}@media (min-width:1000px){#app.insp>.devby{display:none!important}}";
   (document.head || document.documentElement).appendChild(st); }catch(e){} })();
+// ----- Temporary password set by the owner: on the first login the user keeps it or chooses a new one -----
+function yqPwTempCheck(u){ try{ if(!u || !window.firebase) return; var ref = firebase.firestore().collection("people").doc(u.uid);
+  ref.get().then(function(d){ if(!d.exists || !d.data().pwTemp) return;
+    yqAsk("Your password was set by the owner. Keep this password, or choose your own now?", {title: "Your password", ok: "Choose my own", cancel: "Keep this one"}).then(function(ch){
+      if(!ch) return ref.set({pwTemp: false}, {merge: true});
+      var ask = function(){ return yqAsk("New password (at least 6 characters)", {title: "Choose your password", input: "", ok: "Save"}).then(function(np){ if(np == null || np === false) return ref.set({pwTemp: false}, {merge: true}); np = String(np); if(np.length < 6){ return yqAsk("Too short — use at least 6 characters.", {title: "Password", alert: 1}).then(ask); }
+        return u.updatePassword(np).then(function(){ return ref.set({pwTemp: false}, {merge: true}); }).then(function(){ yqAsk("Saved. Use this password from now on.", {title: "Password changed", alert: 1}); }).catch(function(e){ yqAsk("Could not change it: " + (e && e.message || e) + " — sign out and in again with the temporary password, then try.", {title: "Not changed", alert: 1}); }); }); };
+      return ask(); }); }).catch(function(){}); }catch(e){} }
+// ----- Owner: give a user a temporary password (set by the YQI admin job within about 5 minutes) -----
+window.yqTempPw = function(){ if(!OWNER) return; var me = firebase.auth().currentUser; if(!me) return;
+  yqAsk("Email of the person (exactly as they log in)", {title: "Temporary password", input: "", ok: "Next"}).then(function(em){ em = String(em || "").trim().toLowerCase(); if(!em || em === "false") return; if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return yqAsk("That is not an email address.", {title: "Temporary password", alert: 1});
+    return yqAsk("Temporary password for " + em + " (at least 6 characters). Tell it to them yourself; on their next login the app asks them to keep it or choose their own.", {title: "Temporary password", input: "", ok: "Set password"}).then(function(pw){ pw = String(pw || ""); if(!pw || pw === "false") return; if(pw.length < 6) return yqAsk("Too short — use at least 6 characters.", {title: "Temporary password", alert: 1});
+      return firebase.firestore().collection("people").doc(me.uid).collection("pwReq").add({email: em, pw: pw, st: "new", at: Date.now()}).then(function(ref){
+        yqAsk("Done. The password is set for " + em + " within about 5 minutes. You will get a message here when it is ready.", {title: "Temporary password", alert: 1});
+        var un = ref.onSnapshot(function(d){ var x = d.data() || {}; if(x.st === "done"){ un(); yqAsk("Ready: " + em + " can now log in with the temporary password.", {title: "Temporary password", alert: 1}); } else if(x.st === "err"){ un(); yqAsk("Could not set it for " + em + ": " + (x.err || "error"), {title: "Temporary password", alert: 1}); } }); }); }); }).catch(function(e){ yqAsk(String(e && e.message || e), {title: "Temporary password", alert: 1}); }); };
