@@ -1,18 +1,16 @@
-# Run after colab_train.py and after signing in to Hugging Face in this notebook (notebook_login).
-# Makes a PRIVATE Space "<you>/altron-voice" with the server and the trained model. Nothing is made public.
-import os, shutil, urllib.request
+# Run after colab_train.py. Keeps the trained voice and one short reference clip in a PRIVATE model repo on Hugging Face
+# (free). Nothing is made public. The YQI voice server reads the reference clip from there.
+import os, glob
 from huggingface_hub import HfApi
 tok = None
 try:
     from google.colab import userdata
     tok = userdata.get('HF_TOKEN')
 except Exception as e:
-    print('Colab secret HF_TOKEN not found, using notebook login:', e)
-api = HfApi(token=tok); me = api.whoami()["name"]; rid = me + "/altron-voice"
-d = "/content/space"; os.makedirs(d + "/model", exist_ok=True)
-base = "https://raw.githubusercontent.com/yqiytm7/yqi/main/tools/voice/space/"
-for f in ("Dockerfile", "server.py", "README.md"): urllib.request.urlretrieve(base + f, os.path.join(d, f))
-for f in os.listdir("/content/out"): shutil.copy(os.path.join("/content/out", f), os.path.join(d, "model", f))
-api.create_repo(rid, repo_type="space", space_sdk="docker", private=True, exist_ok=True)
-api.upload_folder(folder_path=d, repo_id=rid, repo_type="space", commit_message="Altron voice server + model")
-print("SPACE:", "https://huggingface.co/spaces/" + rid, "| API:", "https://" + rid.replace("/", "-").replace("_", "-").lower() + ".hf.space")
+    print('Colab secret HF_TOKEN not found:', e)
+api = HfApi(token=tok); me = api.whoami()["name"]; rid = me + "/altron-voice-model"
+api.create_repo(rid, repo_type="model", private=True, exist_ok=True)
+for f in os.listdir("/content/out"): api.upload_file(path_or_fileobj=os.path.join("/content/out", f), path_in_repo="rvc/" + f, repo_id=rid)
+ref = (glob.glob("/content/dataset/v_20261110-WA0090.wav") + glob.glob("/content/dataset/*.wav"))[0]
+api.upload_file(path_or_fileobj=ref, path_in_repo="ref.wav", repo_id=rid)
+print("PRIVATE REPO:", "https://huggingface.co/" + rid, "| files:", [x for x in api.list_repo_files(rid)])
