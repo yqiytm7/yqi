@@ -9,10 +9,11 @@ import numpy as np, torch, librosa, soundfile as sf, onnxruntime as ort
 TOK = userdata.get("HF_TOKEN"); REPO = "hamza122005/altron-voice-model"; OUT = "/content/onnx"; os.makedirs(OUT, exist_ok=True)
 pth = hf_hub_download(REPO, "rvc/altron_voice.pth", token=TOK)
 ref = hf_hub_download(REPO, "ref.wav", token=TOK)
-if not os.path.exists("/content/rvcw"):
-    subprocess.run("git clone -q --depth 1 https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI /content/rvcw", shell=True)
-sys.path.insert(0, "/content/rvcw"); os.chdir("/content/rvcw")
-from infer.lib.infer_pack.models_onnx import SynthesizerTrnMsNSFsidM
+if not os.path.exists("/content/applio/rvc"):
+    subprocess.run("rm -rf /content/applio; git clone -q --depth 1 https://github.com/IAHispano/Applio /content/applio", shell=True)
+sys.path.insert(0, "/content/applio"); os.chdir("/content/applio")
+import inspect
+from rvc.lib.algorithm.synthesizers import Synthesizer
 
 def oexport(model, args, path, **kw):
     try: torch.onnx.export(model, args, path, dynamo=False, **kw)
@@ -23,10 +24,26 @@ cpt = torch.load(pth, map_location="cpu", weights_only=False)
 print("model:", cpt.get("version"), cpt.get("sr"), "f0", cpt.get("f0"), "vocoder", cpt.get("vocoder"), "cfg", len(cpt["config"]))
 cfg = list(cpt["config"]); cfg[-3] = cpt["weight"]["emb_g.weight"].shape[0]
 SR = cfg[-1] if isinstance(cfg[-1], int) else {"32k": 32000, "40k": 40000, "48k": 48000}[cfg[-1]]
-net = SynthesizerTrnMsNSFsidM(*cfg, is_half=False, version=cpt.get("version", "v2"))
-miss = net.load_state_dict(cpt["weight"], strict=False)
+sig = inspect.signature(Synthesizer.__init__).parameters; kw = {}
+if "use_f0" in sig: kw["use_f0"] = True
+if "text_enc_hidden_dim" in sig: kw["text_enc_hidden_dim"] = 768
+if "vocoder" in sig: kw["vocoder"] = cpt.get("vocoder", "HiFi-GAN")
+print("synth args:", list(sig)[:30])
+base = Synthesizer(*cfg, **kw)
+miss = base.load_state_dict(cpt["weight"], strict=False)
 bad = [k for k in miss.missing_keys if not k.startswith("enc_q")]
 print("missing:", bad[:8], len(bad), "unexpected:", miss.unexpected_keys[:8], len(miss.unexpected_keys))
+try: base.dec.remove_weight_norm()
+except Exception as e: print("keep weight norm:", e)
+class Net(torch.nn.Module):
+    def __init__(s, n): super().__init__(); s.n = n
+    def forward(s, phone, phone_lengths, pitch, pitchf, ds, rnd):
+        g = s.n.emb_g(ds).unsqueeze(-1)
+        m_p, logs_p, x_mask = s.n.enc_p(phone, pitch, phone_lengths)
+        z_p = (m_p + torch.exp(logs_p) * rnd) * x_mask
+        z = s.n.flow(z_p, x_mask, g=g, reverse=True)
+        return s.n.dec(z * x_mask, pitchf, g=g)
+base.eval(); net = Net(base)
 net.eval()
 n = 200
 oexport(net, (torch.rand(1, n, 768), torch.tensor([n]).long(), torch.randint(5, 255, (1, n)), torch.rand(1, n) * 200 + 80, torch.LongTensor([0]), torch.rand(1, 192, n)),
