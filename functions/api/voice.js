@@ -33,10 +33,10 @@ async function refPath(env, fresh) {
   if (!u.ok) throw new Error("upload " + u.status);
   REF = (await u.json())[0]; REF_AT = Date.now(); return REF;
 }
-async function synth(env, text, lang, fresh) {
+async function synth(env, text, lang, fresh, ns) {
   const H = { authorization: "Bearer " + env.HF_TOKEN }, ref = await refPath(env, fresh);
   const c = await fetch(SPACE + "/gradio_api/call/_clone_fn", { method: "POST", headers: { ...H, "content-type": "application/json" },
-    body: JSON.stringify({ data: [text, lang, { path: ref, meta: { _type: "gradio.FileData" } }, "", "", 32, 2, true, 1, null, true, true] }) });
+    body: JSON.stringify({ data: [text, lang, { path: ref, meta: { _type: "gradio.FileData" } }, "", "", ns || 32, 2, true, 1, null, true, true] }) });
   if (!c.ok) throw new Error("call " + c.status);
   const ev = (await c.json()).event_id, s = await (await fetch(SPACE + "/gradio_api/call/_clone_fn/" + ev, { headers: H })).text();
   const lines = s.trim().split("\n"), last = lines[lines.length - 1].replace(/^data:\s*/, ""), kind = (s.match(/event:\s*(\w+)/g) || []).pop() || "";
@@ -54,22 +54,23 @@ export async function onRequest({ request, env, waitUntil }) {
   if (!email) return J(401, { error: "sign in first" });
   if (!env.HF_TOKEN) return J(503, { error: "voice not set up" });
   const b = await request.json().catch(() => ({}));
-  // Browser voice files (boss voice made on the device, no daily limit): streamed from the private repo to signed-in users only.
-  const MF = { hubert: "onnx/hubert_q8.onnx", rvc: "onnx/rvc.onnx", meta: "onnx/meta.json", s0: "samples/src.mp3", s1: "samples/boss_fp32.mp3", s2: "samples/boss_q8.mp3" };
+  // The boss reference clip, for signed-in users whose device asks the voice service itself (its own free daily time).
+  const MF = { ref: "ref.wav" };
   if (b.model) {
     const f = MF[b.model]; if (!f) return J(400, { error: "model" });
     const r = await fetch("https://huggingface.co/" + (env.VOICE_REPO || "hamza122005/altron-voice-model") + "/resolve/main/" + f, { headers: { authorization: "Bearer " + env.HF_TOKEN } });
     if (!r.ok) return J(502, { error: "model " + r.status });
-    return new Response(r.body, { headers: { "content-type": b.model === "meta" ? "application/json" : /^s\d$/.test(b.model) ? "audio/mpeg" : "application/octet-stream", "cache-control": "no-store" } });
+    return new Response(r.body, { headers: { "content-type": "audio/wav", "cache-control": "no-store" } });
   }
   const text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 600), lang = /^[A-Za-z ]{2,30}$/.test(b.lang || "") ? b.lang : "Urdu";
   if (!text) return J(400, { error: "text" });
-  const key = new Request("https://yqi-voice.cache/" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lang + "|" + text))));
+  const ns = [8, 12, 16, 20, 24, 32].includes(+b.ns) ? +b.ns : 32;
+  const key = new Request("https://yqi-voice.cache/" + hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lang + "|" + text + (ns === 32 ? "" : "|" + ns)))));
   const cache = caches.default, hit = await cache.match(key);
   if (hit) return new Response(hit.body, { headers: { "content-type": "audio/wav", "x-cache": "hit" } });
   let audio;
-  try { audio = await synth(env, text, lang, false); }
-  catch (e) { try { audio = await synth(env, text, lang, true); } catch (e2) { return J(502, { error: String(e2.message || e2) }); } }
+  try { audio = await synth(env, text, lang, false, ns); }
+  catch (e) { try { audio = await synth(env, text, lang, true, ns); } catch (e2) { return J(502, { error: String(e2.message || e2) }); } }
   const res = new Response(audio, { headers: { "content-type": "audio/wav", "cache-control": "public, max-age=2592000" } });
   try { waitUntil(cache.put(key, res.clone())); } catch (e) {}
   return new Response(audio, { headers: { "content-type": "audio/wav", "x-cache": "miss" } });
