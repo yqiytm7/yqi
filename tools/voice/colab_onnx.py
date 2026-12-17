@@ -1,7 +1,7 @@
 # Colab (CPU is enough): turn the trained RVC voice into browser (ONNX) files and test them.
 # Reads HF_TOKEN from Colab secrets. Voice files stay in the private Hugging Face repo, never in GitHub.
 import os, sys, subprocess, time, json
-subprocess.run("pip -q install onnx onnxruntime gTTS librosa soundfile huggingface_hub", shell=True)
+subprocess.run("pip -q install onnx onnxslim onnxruntime gTTS librosa soundfile huggingface_hub", shell=True)
 from google.colab import userdata
 from huggingface_hub import hf_hub_download, HfApi
 import numpy as np, torch, librosa, soundfile as sf, onnxruntime as ort
@@ -12,43 +12,16 @@ ref = hf_hub_download(REPO, "ref.wav", token=TOK)
 if not os.path.exists("/content/applio/rvc"):
     subprocess.run("rm -rf /content/applio; git clone -q --depth 1 https://github.com/IAHispano/Applio /content/applio", shell=True)
 sys.path.insert(0, "/content/applio"); os.chdir("/content/applio")
-import inspect
-from rvc.lib.algorithm.synthesizers import Synthesizer
-
+from rvc.lib.tools.onnx_export import onnx_exporter
 def oexport(model, args, path, **kw):
     try: torch.onnx.export(model, args, path, dynamo=False, **kw)
     except TypeError: torch.onnx.export(model, args, path, **kw)
 
-# 1) RVC voice model
+# 1) RVC voice model (Applio's own ONNX exporter)
 cpt = torch.load(pth, map_location="cpu", weights_only=False)
-print("model:", cpt.get("version"), cpt.get("sr"), "f0", cpt.get("f0"), "vocoder", cpt.get("vocoder"), "cfg", len(cpt["config"]))
-cfg = list(cpt["config"]); cfg[-3] = cpt["weight"]["emb_g.weight"].shape[0]
-SR = cfg[-1] if isinstance(cfg[-1], int) else {"32k": 32000, "40k": 40000, "48k": 48000}[cfg[-1]]
-sig = inspect.signature(Synthesizer.__init__).parameters; kw = {}
-if "use_f0" in sig: kw["use_f0"] = True
-if "text_enc_hidden_dim" in sig: kw["text_enc_hidden_dim"] = 768
-if "vocoder" in sig: kw["vocoder"] = cpt.get("vocoder", "HiFi-GAN")
-print("synth args:", list(sig)[:30])
-base = Synthesizer(*cfg, **kw)
-miss = base.load_state_dict(cpt["weight"], strict=False)
-bad = [k for k in miss.missing_keys if not k.startswith("enc_q")]
-print("missing:", bad[:8], len(bad), "unexpected:", miss.unexpected_keys[:8], len(miss.unexpected_keys))
-try: base.dec.remove_weight_norm()
-except Exception as e: print("keep weight norm:", e)
-class Net(torch.nn.Module):
-    def __init__(s, n): super().__init__(); s.n = n
-    def forward(s, phone, phone_lengths, pitch, pitchf, ds, rnd):
-        g = s.n.emb_g(ds).unsqueeze(-1)
-        m_p, logs_p, x_mask = s.n.enc_p(phone, pitch, phone_lengths)
-        z_p = (m_p + torch.exp(logs_p) * rnd) * x_mask
-        z = s.n.flow(z_p, x_mask, g=g, reverse=True)
-        return s.n.dec(z * x_mask, pitchf, g=g)
-base.eval(); net = Net(base)
-net.eval()
-n = 200
-oexport(net, (torch.rand(1, n, 768), torch.tensor([n]).long(), torch.randint(5, 255, (1, n)), torch.rand(1, n) * 200 + 80, torch.LongTensor([0]), torch.rand(1, 192, n)),
-        OUT + "/rvc.onnx", input_names=["phone", "phone_lengths", "pitch", "pitchf", "ds", "rnd"], output_names=["audio"],
-        dynamic_axes={"phone": [1], "pitch": [1], "pitchf": [1], "rnd": [2]}, do_constant_folding=False, opset_version=17)
+print("model:", cpt.get("version"), cpt.get("sr"), "f0", cpt.get("f0"), "vocoder", cpt.get("vocoder"))
+SR = cpt["config"][-1] if isinstance(cpt["config"][-1], int) else {"32k": 32000, "40k": 40000, "48k": 48000}[cpt["config"][-1]]
+print(onnx_exporter(pth, OUT + "/rvc.onnx"))
 
 # 2) Content encoder (ContentVec, layer 12)
 from transformers import HubertModel
@@ -82,7 +55,7 @@ def convert(hs, a, f0):
     mel = 1127 * np.log(1 + f / 700); lo, hi = 1127 * np.log(1 + 50 / 700), 1127 * np.log(1 + 1100 / 700)
     mel[mel > 0] = (mel[mel > 0] - lo) * 254 / (hi - lo) + 1; mel = np.clip(mel, 1, 255)
     out = sr_.run(None, {"phone": feats.astype(np.float32), "phone_lengths": np.array([p], np.int64), "pitch": np.rint(mel).astype(np.int64)[None],
-                         "pitchf": f.astype(np.float32)[None], "ds": np.array([0], np.int64), "rnd": (np.random.randn(1, 192, p) * 0.66666).astype(np.float32)})[0]
+                         "nsff0": f.astype(np.float32)[None], "sid": np.array([0], np.int64), "rate": np.array([1.0], np.float32)})[0]
     print("time", round(time.time() - t, 2), "s for", round(len(a) / 16000, 1), "s audio"); return out.squeeze()
 o1 = convert(sh, src, f0); o2 = convert(sq, src, f0)
 sf.write("/content/boss_fp32.wav", o1, SR); sf.write("/content/boss_q8.wav", o2, SR)
