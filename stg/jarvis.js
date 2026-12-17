@@ -1034,7 +1034,7 @@
   }
   var TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"], TTS_FAIL = 0;
   // Boss's voice: the spoken answer is turned into the trained voice on YQI's private voice server (/api/voice). Falls back to the normal voice.
-  var BOSS = { ready: null, fail: 0, skip: 0 }, BOSS_NS = 16;
+  var BOSS = { ready: null, fail: 0, skip: 0 }, BOSS_NS = 32;
   // When the voice server's free daily time is used up, this device asks the same voice service itself (each device has its own free daily time).
   var OV = "https://k2-fsa-omnivoice.hf.space", DEV = { ref: null, at: 0, fail: 0, skip: 0 };
   function ovFetch(u, o, ms) { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 40000); o = o || {}; o.signal = c.signal; return fetch(u, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; }); }
