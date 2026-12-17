@@ -1,7 +1,7 @@
 # Colab (CPU is enough): turn the trained RVC voice into browser (ONNX) files and test them.
 # Reads HF_TOKEN from Colab secrets. Voice files stay in the private Hugging Face repo, never in GitHub.
 import os, sys, subprocess, time, json
-subprocess.run("pip -q install onnx onnxslim onnxruntime gTTS", shell=True)
+subprocess.run("pip -q install onnx onnxslim onnxruntime gTTS; pip -q install -U huggingface_hub transformers", shell=True)
 from google.colab import userdata
 from huggingface_hub import hf_hub_download, HfApi
 import numpy as np, torch, librosa, soundfile as sf, onnxruntime as ort
