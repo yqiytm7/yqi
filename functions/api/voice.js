@@ -55,12 +55,12 @@ export async function onRequest({ request, env, waitUntil }) {
   if (!env.HF_TOKEN) return J(503, { error: "voice not set up" });
   const b = await request.json().catch(() => ({}));
   // Browser voice files (boss voice made on the device, no daily limit): streamed from the private repo to signed-in users only.
-  const MF = { hubert: "onnx/hubert_q8.onnx", rvc: "onnx/rvc.onnx", meta: "onnx/meta.json" };
+  const MF = { hubert: "onnx/hubert_q8.onnx", rvc: "onnx/rvc.onnx", meta: "onnx/meta.json", s0: "samples/src.mp3", s1: "samples/boss_fp32.mp3", s2: "samples/boss_q8.mp3" };
   if (b.model) {
     const f = MF[b.model]; if (!f) return J(400, { error: "model" });
     const r = await fetch("https://huggingface.co/" + (env.VOICE_REPO || "hamza122005/altron-voice-model") + "/resolve/main/" + f, { headers: { authorization: "Bearer " + env.HF_TOKEN } });
     if (!r.ok) return J(502, { error: "model " + r.status });
-    return new Response(r.body, { headers: { "content-type": b.model === "meta" ? "application/json" : "application/octet-stream", "cache-control": "no-store" } });
+    return new Response(r.body, { headers: { "content-type": b.model === "meta" ? "application/json" : /^s\d$/.test(b.model) ? "audio/mpeg" : "application/octet-stream", "cache-control": "no-store" } });
   }
   const text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 600), lang = /^[A-Za-z ]{2,30}$/.test(b.lang || "") ? b.lang : "Urdu";
   if (!text) return J(400, { error: "text" });
