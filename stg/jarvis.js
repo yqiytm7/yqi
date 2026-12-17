@@ -1066,7 +1066,7 @@
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return req(t).then(bossLocal); }); }), i = 0;
+    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return req(t); }); }), i = 0;
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
