@@ -1,7 +1,7 @@
 # Colab (CPU is enough): turn the trained RVC voice into browser (ONNX) files and test them.
 # Reads HF_TOKEN from Colab secrets. Voice files stay in the private Hugging Face repo, never in GitHub.
 import os, sys, subprocess, time, json
-subprocess.run("pip -q install onnx onnxslim onnxruntime gTTS librosa soundfile huggingface_hub", shell=True)
+subprocess.run("pip -q install onnx onnxslim onnxruntime gTTS", shell=True)
 from google.colab import userdata
 from huggingface_hub import hf_hub_download, HfApi
 import numpy as np, torch, librosa, soundfile as sf, onnxruntime as ort
@@ -21,7 +21,7 @@ def oexport(model, args, path, **kw):
 cpt = torch.load(pth, map_location="cpu", weights_only=False)
 print("model:", cpt.get("version"), cpt.get("sr"), "f0", cpt.get("f0"), "vocoder", cpt.get("vocoder"))
 SR = cpt["config"][-1] if isinstance(cpt["config"][-1], int) else {"32k": 32000, "40k": 40000, "48k": 48000}[cpt["config"][-1]]
-print(onnx_exporter(pth, OUT + "/rvc.onnx"))
+if not os.path.exists(OUT + "/rvc.onnx"): print(onnx_exporter(pth, OUT + "/rvc.onnx"))
 
 # 2) Content encoder (ContentVec, layer 12)
 from transformers import HubertModel
@@ -29,7 +29,7 @@ hb = HubertModel.from_pretrained("lengyue233/content-vec-best").eval()
 class HB(torch.nn.Module):
     def __init__(s, m): super().__init__(); s.m = m
     def forward(s, x): return s.m(x).last_hidden_state
-oexport(HB(hb), (torch.randn(1, 16000),), OUT + "/hubert.onnx", input_names=["source"], output_names=["feats"],
+if not os.path.exists(OUT + "/hubert.onnx"): oexport(HB(hb), (torch.randn(1, 16000),), OUT + "/hubert.onnx", input_names=["source"], output_names=["feats"],
         dynamic_axes={"source": {1: "T"}, "feats": {1: "F"}}, opset_version=17)
 from onnxruntime.quantization import quantize_dynamic, QuantType
 quantize_dynamic(OUT + "/hubert.onnx", OUT + "/hubert_q8.onnx", weight_type=QuantType.QUInt8)

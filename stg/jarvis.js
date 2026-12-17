@@ -1034,13 +1034,20 @@
   }
   var TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"], TTS_FAIL = 0;
   // Boss's voice: the spoken answer is turned into the trained voice on YQI's private voice server (/api/voice). Falls back to the normal voice.
-  var BOSS = { ready: null, fail: 0 };
+  var BOSS = { ready: null, fail: 0, skip: 0, lfail: 0 }, JV_BASE = ((document.currentScript && document.currentScript.src) || "").replace(/[^\/?#]*([?#].*)?$/, "");
+  // Boss voice on this device (no daily limit): used when the voice server is busy or out of its free daily time.
+  function bossLocal(d) {
+    if (SETTINGS.boss === false || BOSS.lfail > 2 || !d || !d.audio) return Promise.resolve(d);
+    var rate = +((/rate=(\d+)/i.exec(d.mime || "") || [])[1] || 24000);
+    var ld = window.yqBossVc ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement("script"); s.src = JV_BASE + "bossvc.js?v=1"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    return ld.then(function () { return window.yqBossVc(d.audio, rate); }).then(function (bl) { BOSS.lfail = 0; return { blob: bl, local: 1 }; }, function (e) { BOSS.lfail++; console.warn("boss voice (device)", e); return d; });
+  }
   function bossReady() { if (BOSS.ready !== null) return Promise.resolve(BOSS.ready); return fetch("/api/voice").then(function (r) { return r.json(); }).then(function (j) { BOSS.ready = !!j.ready; return BOSS.ready; }).catch(function () { BOSS.ready = false; return false; }); }
   function pcmBlob(b64, rate) { var bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), u8 = new Uint8Array(buf, 44), i; var w = function (o, s) { for (var k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
     w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n, true); for (i = 0; i < n; i++) u8[i] = bin.charCodeAt(i); return new Blob([buf], { type: "audio/wav" }); }
-  function bossTts(t) { return bossReady().then(function (ok) { if (!ok || SETTINGS.boss === false || BOSS.fail > 3) throw new Error("off");
+  function bossTts(t) { return bossReady().then(function (ok) { if (!ok || SETTINGS.boss === false || BOSS.fail > 3 || Date.now() < BOSS.skip) throw new Error("off");
       return firebase.auth().currentUser.getIdToken().then(function (tk) { var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 35000); return fetch("/api/voice", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ text: t }), signal: ctl.signal }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }); })
-        .then(function (bl) { if (!bl || bl.size < 1000) throw new Error("empty"); BOSS.fail = 0; return { blob: bl }; }); }).catch(function (e) { if (e && e.message !== "off") { BOSS.fail++; console.warn("boss voice", e); } throw e; }); }
+        .then(function (bl) { if (!bl || bl.size < 1000) throw new Error("empty"); BOSS.fail = 0; return { blob: bl }; }); }).catch(function (e) { if (e && e.message !== "off") { BOSS.fail++; BOSS.skip = Date.now() + 20 * 60e3; console.warn("boss voice", e); } throw e; }); }
   function speak(text) {
     text = cleanSpeech(text); if (!text) return;
     stopSpeak(); SPEAKING = true; renderOrb(); renderVoice();
@@ -1059,7 +1066,7 @@
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return req(t); }); }), i = 0;
+    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return req(t).then(bossLocal); }); }), i = 0;
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
