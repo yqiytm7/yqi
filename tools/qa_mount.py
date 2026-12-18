@@ -125,7 +125,7 @@ out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the
        " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
        "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"
        " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+CSS+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
-       " var _yqTh=function(){var t=document.documentElement.getAttribute('data-theme');if(t)_yqR.setAttribute('data-theme',t);else _yqR.removeAttribute('data-theme')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});\n"
+       " var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});\n"
        + PRE + body + "\n};\n})();\n")
 dst = os.path.join(ROOT, "stg", "qa1.js")
 open(dst, "w", encoding="utf-8").write(out)

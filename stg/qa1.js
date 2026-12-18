@@ -7,7 +7,7 @@ var FONTS="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700
 window.yqQAStart=function(_yqH0,_yqO){
  if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}
  _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+CSS+'</style><div class="yqa">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');
- var _yqTh=function(){var t=document.documentElement.getAttribute('data-theme');if(t)_yqR.setAttribute('data-theme',t);else _yqR.removeAttribute('data-theme')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 
 const _yqZ={classList:_yqR.classList,style:{},dataset:{},title:''};
 let _yqH='';const _yqHC=[];
