@@ -270,10 +270,7 @@ function bindHome(){
   if($("yqZm")) $("yqZm").onclick = function(){ var n = {compact: "small", small: "normal", normal: "compact"}[yqZoomLvl()]; lsSet("yqi_zoom", n); yqZoomApply(); var sp = this.querySelector("span"); if(sp) sp.textContent = "Screen size: " + yqZoomName(); };
   if($("yqDk")) $("yqDk").onclick = function(){ var n = {auto: "light", light: "dark", dark: "auto"}[yqTheme()]; lsSet("yqa_theme", n === "auto" ? "" : n); h.classList.add("dkt"); yqThemeApply(); this.lastChild.textContent = "Theme: " + yqThemeName(); setTimeout(function(){ h.classList.remove("dkt"); }, 600); };
   if($("yqSo2")) $("yqSo2").onclick = function(){ lsSet(LSK, ""); ssSet("yqi_cur", ""); lsSet("yqi_lc", ""); var go = function(){ location.reload(); }; if(AUTH) AUTH.signOut().then(go, go); else go(); };
-  if($("yqUpB")) $("yqUpB").onclick = function(){ if(!(OWNER || ISED)){ HMSG = '<span class="hbad">View only: ask the owner for edit access to upload.</span>'; renderHome(); return; } $("yqUpF").click(); };
   if($("yqWpE")) $("yqWpE").onclick = function(){ custWipe("ext"); }; if($("yqWpI")) $("yqWpI").onclick = function(){ custWipe("int"); };
-  if($("yqUpF")) $("yqUpF").onchange = function(){ var f = this.files[0]; this.value = ""; if(f) uploadInsp(f); };
-  if($("yqTpl")) $("yqTpl").onclick = function(){ var c = "Customer,Shipping plan,Date,Program,Article,Colour,Size,Lot,Qty,Result,Reason,Remarks\n" + (HCUST || "Bedsure") + ",202611PKEU009," + ymd(new Date()) + ",Washed Zip,Duvet Cover Set-Washed Cotton-Zip,Simply Taupe,200x200CM,A65094,48,Passed - 1st Go,,\n"; saveBlob("YQI-inspections-template.csv", new Blob([c], {type: "text/csv"})); };
 }
 // ----- one customer's data: remove all external or all internal records (a backup file is saved first) -----
 async function custWipe(kind){ var X = HCUST; if(!X) return; if(!(OWNER || ISED)) return yqAsk("Only people with edit access can remove data.", {title: "View only", alert: 1});
