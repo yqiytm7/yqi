@@ -65,16 +65,23 @@ w = must(w, "const ROLES0 = { admin:", 'const ROLES0 = { yqview: { name: "View o
 w = must(w, 'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]);',
          'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); }', 1)
 w = must(w, '  if (at("GET", "/boot")) {', '  if (at("GET", "/yq/ins")) return J(await yqIns(db, S));\n  if (at("GET", "/boot")) {', 1)
+w = must(w, "const r = await fetch(OLD, {", "const r = null && await fetch(OLD, {", 1)   # no link to the separate QA app
 w += open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa_sso.js"), encoding="utf-8").read()
 w += """
 // ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB
+// QA's data lives in YQI's own database (binding DB = yqi-data). Once, the data of the separate QA app
+// (yqi-inspections-db, binding QADB) was copied in by /qa/api/yq/copy; after that the two are not connected.
+let YQ_SPLIT = false;
 export async function onRequest(ctx) {
   const { request, env } = ctx;
-  if (!env.QADB) return new Response(JSON.stringify({ error: "QA database is not connected to YQI yet" }), { status: 503, headers: { "content-type": "application/json" } });
-  const u = new URL(request.url); u.pathname = u.pathname.replace(/^\\/qa\\/api\\//, "/api/");
+  const u = new URL(request.url);
+  if (u.pathname === "/qa/api/yq/copy") return yqCopy(request, env);
+  if (!YQ_SPLIT && env.DB) { try { YQ_SPLIT = !!(await env.DB.prepare("SELECT 1 k FROM y1_kv WHERE k='yq_split'").first()); } catch (e) {} }
+  const db = YQ_SPLIT ? env.DB : env.QADB;
+  if (!db) return new Response(JSON.stringify({ error: "QA database is not connected" }), { status: 503, headers: { "content-type": "application/json" } });
+  u.pathname = u.pathname.replace(/^\\/qa\\/api\\//, "/api/");
   const req = new Request(u.toString(), request);
-  const e2 = Object.assign({}, env, { DB: env.QADB });
-  return QAW.fetch(req, e2, ctx);
+  return QAW.fetch(req, Object.assign({}, env, { DB: db }), ctx);
 }
 """
 os.makedirs(FN, exist_ok=True)
