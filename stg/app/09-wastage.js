@@ -672,7 +672,7 @@ function qiSecBar(o){ var B = o.querySelector("#yqRpB"); if(!B) return;
 var QI_SECS = [["qa", "🛡️", "QA inspection", "Book, run and report: FRI, PFRI, barcode, label check, CAPA and analytics", "#2f8a14"],
   ["qc", "🧵", "QC inspection", "Floor checks: cutting, changeover, inline, end-line and packing", "#1f6fb2"],
   ["mt", "🚇", "Quality Metro", "Every YTM's health and record, PP meeting to container", "#7a4cc2"]];
-function qiHub(o){ sheetTop(); var B = o.querySelector("#yqRpB"); if(!B) return; qiSecBar(o); var bar = B.querySelector(":scope > .qiSec"); if(bar) bar.remove();
+function qiHub(o){ var B = o.querySelector("#yqRpB"); if(!B) return; qiSecBar(o); var bar = B.querySelector(":scope > .qiSec"); if(bar) bar.remove();
   B.innerHTML = '<div class="qhW"><div class="qhH"><h2>Inspections</h2><p>What do you want to open?</p></div><div class="qhG">' + QI_SECS.map(function(v){ return '<button class="qhC" data-hub="' + v[0] + '" style="--c:' + v[4] + '"><span class="ic">' + v[1] + '</span><b>' + v[2] + '</b><span>' + esc(v[3]) + '</span><em>Open ›</em></button>'; }).join("") + '</div></div>';
   B.querySelectorAll("[data-hub]").forEach(function(b){ b.onclick = function(){ o.__sec = b.dataset.hub; qiList(o); }; }); }
 // QC inspection: the QC part of "New inspection" (moved here from Quality Metro) and the QC sign-off; its reports list comes next
@@ -689,7 +689,8 @@ var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
   if(!o.__sec) return qiHub(o); var r;
   if(o.__sec === "qa") r = qaScreen(o); else if(o.__sec === "qc") r = qcScreen(o); else { r = qiListQa0(o); qiSecBar(o); }
-  sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); return r; };
+  // back from a section goes to the three choices (added after any clean-up of the back steps has finished)
+  var sec = o.__sec; setTimeout(function(){ if(o.__sec === sec && document.getElementById("yqSh") === o) sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); }, 450); return r; };
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null;
