@@ -9,6 +9,7 @@ self.addEventListener("activate", e => { e.waitUntil(caches.open(JSC).then(c => 
 self.addEventListener("fetch", e => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET") return;
+  if (u.origin === location.origin && u.pathname.indexOf("/qa/") === 0) return; // the QA app (/qa/) has its own service worker
   // libraries (Firebase, charts, fonts) are versioned: keep a copy so YQI also starts without internet
   if (u.origin !== location.origin) {
     if (/(^|\.)gstatic\.com$|cdnjs\.cloudflare\.com$|cdn\.jsdelivr\.net$|fonts\.googleapis\.com$|unpkg\.com$/.test(u.hostname) && !/firestore|googleapis\.com\/v1|identitytoolkit|securetoken/.test(u.href)) {

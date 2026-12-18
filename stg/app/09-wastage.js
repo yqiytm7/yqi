@@ -660,6 +660,20 @@ function rqCss(){ [["yqQpCss", QPCSS], ["yqRqCss", RQCSS]].forEach(function(c){ 
 var qiPickPre0 = qiPick; qiPick = function(o){ var r = qiPickPre0(o); if(!canPre()) o.querySelectorAll('.qpTabs [data-tb="pre"]').forEach(function(b){ b.remove(); }); return r; };
 
 
+// ---------- Inspections: two tabs — Quality Metro · QA (the YQI Inspections app, served by YQI at /qa/) ----------
+var QA_URL = "/qa/";
+function qiSecBar(o){ var B = o.querySelector("#yqRpB"); if(!B) return;
+  if(!$("yqSecCss")){ var st = document.createElement("style"); st.id = "yqSecCss"; st.textContent = ".qiSec{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px;padding:5px;border-radius:16px;background:var(--sf,#f2f6ee);border:1px solid var(--bd,#dde5d6);width:fit-content;max-width:100%}.qiSec button{display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:inherit;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.qiSec button i{font-style:normal;font-size:16px}.qiSec button:hover{background:rgba(47,138,20,.08)}.qiSec button.on{background:#2f8a14;color:#fff;box-shadow:0 4px 14px rgba(47,138,20,.3)}.qaWrap{display:flex;flex-direction:column;gap:10px}.qaHd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.qaHd b{font:800 20px 'Inter Tight',Manrope,sans-serif}.qaHd span{color:var(--mu,#56654e);font-size:13px}.qaHd .sp{flex:1}.qaHd button,.qaHd a{height:38px;padding:0 14px;border-radius:11px;border:1px solid var(--bd,#dde5d6);background:var(--pn,#fff);color:inherit;font:700 13px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}.qaHd .pr{background:#2f8a14;border-color:#2f8a14;color:#fff}.qaFr{width:100%;height:calc(100vh - 170px);min-height:560px;border:1px solid var(--bd,#dde5d6);border-radius:18px;background:#fff;box-shadow:0 10px 30px -18px rgba(20,40,10,.35)}@media(max-width:700px){.qiSec button{padding:0 12px;font-size:13px}.qaFr{height:calc(100vh - 190px)}}"; document.head.appendChild(st); }
+  var old = B.querySelector(":scope > .qiSec"); if(old) old.remove();
+  var bar = document.createElement("div"); bar.className = "qiSec";
+  bar.innerHTML = [["", "🚇", "Quality Metro"], ["qa", "🛡️", "QA"]].map(function(v){ return '<button class="' + ((o.__qa ? "qa" : "") === v[0] ? 'on' : '') + '" data-sec="' + v[0] + '"><i>' + v[1] + '</i>' + v[2] + '</button>'; }).join("");
+  B.insertBefore(bar, B.firstChild);
+  bar.querySelectorAll("[data-sec]").forEach(function(b){ b.onclick = function(){ o.__qa = b.dataset.sec === "qa" ? 1 : 0; qiList(o); }; }); }
+var qiListQa0 = qiList; qiList = function(o){ if(o.__qa) return qaScreen(o); var r = qiListQa0(o); qiSecBar(o); return r; };
+function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
+  B.innerHTML = '<div class="qaWrap"><iframe class="qaFr" src="' + QA_URL + '" title="QA inspection" allow="camera; geolocation; clipboard-write; fullscreen"></iframe><div class="qaHd"><span class="sp"></span><a href="' + QA_URL + '" target="_blank" rel="noopener">Open full screen ↗</a></div></div>';
+  qiSecBar(o); }
+
 // ---------- Inspectorio internal FRI: upload the export, show in the tracker, YTM-wise inspected vs shipped ----------
 var FRICOL = function(){ return FS.collection("ws").doc("_all").collection("is_fri"); }, FRIL = null, FRIP = null;
 var FRIALL = false;
