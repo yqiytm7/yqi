@@ -5,9 +5,9 @@
 
 Takes the QA app exactly as built in the yqi-inspections repo (site/) and writes:
   qa/                          the QA screens, served at /qa/ (paths moved from / to /qa/)
-  functions/qa/api/[[path]].js the QA server (site/_worker.js) answering /qa/api/*, using the D1 binding QADB
+  functions/qa/api/[[path]].js the QA server (site/_worker.js) answering /qa/api/*, using YQI's own D1 binding DB (yqi-data)
   _headers                     the QA security headers for /qa/* (CSP hashes recomputed)
-The QA database is the same one the standalone app uses (yqi-inspections-db), bound to yqi-app as QADB.
+QA data is in YQI's own database; the separate QA app and its database are not connected.
 """
 import os, re, sys, json, shutil, hashlib, base64
 
@@ -52,6 +52,7 @@ json.dump(m, open(os.path.join(OUT, "manifest.webmanifest"), "w", encoding="utf-
 d = open(os.path.join(SRC, "developers.html"), encoding="utf-8").read()
 d = re.sub(r"""(['"`(])/(api|icon-|mark-)""", r"\1/qa/\2", d)
 d = d.replace("location.origin+'/api", "location.origin+'/qa/api").replace("${location.origin}/api", "${location.origin}/qa/api")
+d = d.replace("yqi-inspections.pages.dev", "yqi-app.pages.dev/qa")   # the API is YQI's now
 open(os.path.join(OUT, "developers.html"), "w", encoding="utf-8").write(d)
 for f in COPY: shutil.copy(os.path.join(SRC, f), os.path.join(OUT, f))
 
@@ -68,20 +69,14 @@ w = must(w, '  if (at("GET", "/boot")) {', '  if (at("GET", "/yq/ins")) return J
 w = must(w, "const r = await fetch(OLD, {", "const r = null && await fetch(OLD, {", 1)   # no link to the separate QA app
 w += open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa_sso.js"), encoding="utf-8").read()
 w += """
-// ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB
-// QA's data lives in YQI's own database (binding DB = yqi-data). Once, the data of the separate QA app
-// (yqi-inspections-db, binding QADB) was copied in by /qa/api/yq/copy; after that the two are not connected.
-let YQ_SPLIT = false;
+// ---- YQI: this server runs inside YQI at /qa/api/*
+// QA's data lives in YQI's own database (binding DB = yqi-data). It was copied in once (19 Dec 2026) from the
+// separate QA app; there is no link to that app or its database any more.
 export async function onRequest(ctx) {
   const { request, env } = ctx;
-  const u = new URL(request.url);
-  if (u.pathname === "/qa/api/yq/copy") return yqCopy(request, env);
-  if (!YQ_SPLIT && env.DB) { try { YQ_SPLIT = !!(await env.DB.prepare("SELECT 1 k FROM y1_kv WHERE k='yq_split'").first()); } catch (e) {} }
-  const db = YQ_SPLIT ? env.DB : env.QADB;
-  if (!db) return new Response(JSON.stringify({ error: "QA database is not connected" }), { status: 503, headers: { "content-type": "application/json" } });
-  u.pathname = u.pathname.replace(/^\\/qa\\/api\\//, "/api/");
-  const req = new Request(u.toString(), request);
-  return QAW.fetch(req, Object.assign({}, env, { DB: db }), ctx);
+  if (!env.DB) return new Response(JSON.stringify({ error: "Database not connected" }), { status: 503, headers: { "content-type": "application/json" } });
+  const u = new URL(request.url); u.pathname = u.pathname.replace(/^\\/qa\\/api\\//, "/api/");
+  return QAW.fetch(new Request(u.toString(), request), env, ctx);
 }
 """
 os.makedirs(FN, exist_ok=True)

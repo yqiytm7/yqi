@@ -619,48 +619,13 @@ async function yqIns(db, S) {
   }
   return { list: out, now: Date.now() };
 }
-// One-time copy of the separate QA app's data (QADB) into YQI's database (DB). Owner only (YQI sign-in).
-//   POST /qa/api/yq/copy  { step: "schema" } · { step: "rows", table, offset } · { step: "count" } · { step: "split" }
-const YQ_TABLES = ["y1_users", "y1_sessions", "y1_kv", "y1_recs", "y1_push", "y1_keys", "y1_apilog", "y1_hooklog", "y1_photos", "yq_repack", "yq_repack_file"];
-async function yqCopy(req, env) {
-  const out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-  try {
-    if (req.method !== "POST") return out({ error: "POST only" }, 405);
-    const fb = await yqFb((req.headers.get("authorization") || "").replace(/^Bearer /, "")).catch(() => null);
-    if (!fb || fb.email !== YQ_OWNER) return out({ error: "Only the YQI owner can do this" }, 403);
-    const A = env.QADB, B = env.DB; if (!A || !B) return out({ error: "Both databases must be connected" }, 503);
-    const b = await req.json().catch(() => ({}));
-    if (b.step === "schema") {
-      const r = (await A.prepare("SELECT type, name, sql FROM sqlite_master WHERE (name LIKE 'y1\\_%' ESCAPE '\\' OR name LIKE 'yq\\_%' ESCAPE '\\') AND sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END").all()).results;
-      const st = r.map(x => B.prepare(x.sql.replace(/^CREATE (TABLE|INDEX|UNIQUE INDEX) (?!IF NOT EXISTS)/i, "CREATE $1 IF NOT EXISTS ")));
-      if (st.length) await B.batch(st); return out({ ok: true, made: r.map(x => x.name) });
-    }
-    if (b.step === "count") { const o = {}; for (const t of YQ_TABLES) { const n = async d => { try { return (await d.prepare("SELECT COUNT(*) n FROM " + t).first()).n; } catch (e) { return null; } }; o[t] = [await n(A), await n(B)]; } return out(o); }
-    if (b.step === "rows") {
-      const t = String(b.table || ""); if (!YQ_TABLES.includes(t)) return out({ error: "table?" }, 400);
-      const big = t === "y1_photos" || t === "yq_repack_file", lim = big ? 8 : 200, off = Math.max(0, +b.offset || 0);
-      const pk = (await A.prepare("SELECT name FROM pragma_table_info(?) WHERE pk>0 ORDER BY pk").bind(t).all()).results.map(x => x.name);
-      const rows = (await A.prepare("SELECT * FROM " + t + (pk.length ? " ORDER BY " + pk.join(",") : "") + " LIMIT ? OFFSET ?").bind(lim, off).all()).results;
-      if (rows.length) { const cols = Object.keys(rows[0]); await B.batch(rows.map(r => B.prepare("INSERT OR REPLACE INTO " + t + "(" + cols.join(",") + ") VALUES(" + cols.map(() => "?").join(",") + ")").bind(...cols.map(c => r[c] === undefined ? null : Array.isArray(r[c]) ? new Uint8Array(r[c]) : r[c])))); }
-      return out({ ok: true, n: rows.length, next: rows.length === lim ? off + lim : null });
-    }
-    if (b.step === "split") { await B.prepare("INSERT OR REPLACE INTO y1_kv(k,v) VALUES('yq_split',?)").bind(JSON.stringify({ at: Date.now(), by: fb.email })).run(); YQ_SPLIT = true; return out({ ok: true }); }
-    return out({ error: "step?" }, 400);
-  } catch (e) { return out({ error: String(e && e.message || e) }, 500); }
-}
 
-// ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB
-// QA's data lives in YQI's own database (binding DB = yqi-data). Once, the data of the separate QA app
-// (yqi-inspections-db, binding QADB) was copied in by /qa/api/yq/copy; after that the two are not connected.
-let YQ_SPLIT = false;
+// ---- YQI: this server runs inside YQI at /qa/api/*
+// QA's data lives in YQI's own database (binding DB = yqi-data). It was copied in once (19 Dec 2026) from the
+// separate QA app; there is no link to that app or its database any more.
 export async function onRequest(ctx) {
   const { request, env } = ctx;
-  const u = new URL(request.url);
-  if (u.pathname === "/qa/api/yq/copy") return yqCopy(request, env);
-  if (!YQ_SPLIT && env.DB) { try { YQ_SPLIT = !!(await env.DB.prepare("SELECT 1 k FROM y1_kv WHERE k='yq_split'").first()); } catch (e) {} }
-  const db = YQ_SPLIT ? env.DB : env.QADB;
-  if (!db) return new Response(JSON.stringify({ error: "QA database is not connected" }), { status: 503, headers: { "content-type": "application/json" } });
-  u.pathname = u.pathname.replace(/^\/qa\/api\//, "/api/");
-  const req = new Request(u.toString(), request);
-  return QAW.fetch(req, Object.assign({}, env, { DB: db }), ctx);
+  if (!env.DB) return new Response(JSON.stringify({ error: "Database not connected" }), { status: 503, headers: { "content-type": "application/json" } });
+  const u = new URL(request.url); u.pathname = u.pathname.replace(/^\/qa\/api\//, "/api/");
+  return QAW.fetch(new Request(u.toString(), request), env, ctx);
 }
