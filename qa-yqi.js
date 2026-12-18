@@ -189,9 +189,9 @@ try{ QI_TYPES.push(["tpr", "Internal TPR", "qa"], ["ptm", "Product transition me
   Object.assign(QP_T, {ppm2: ["pre", "PP meeting", "Marketing, PE, IE, production · e-sign", "ppl"], se: ["pre", "Sample evaluation", "Documents and evaluation · e-sign", "eye"], out1: ["pre", "1st bulk output · trial run", "Trial run checks and dimensions", "star"],
     ptm: ["pre", "Product transition", "Transition stages · e-sign", "swap"], chg: ["qc", "Assembly changeover", "Old / new article, line setup, first piece", "redo"],
     pfri: ["qa", "Partial FRI", "Check-in to measurements, AQL", "list"], fri: ["qa", "FRI · final random", "Check-in to measurements, AQL", "shld"], reins: ["qa", "Re-final (RFRI)", "After a failed final", "redo"],
-    tpr: ["qa", "Internal TPR", "Product readiness before the buyer", "srch"], fcap: ["qa", "Failures CAP", "Complaint, root cause, actions", "flag"], bc: ["qa", "Barcode check", "Scan UPC / EAN / carton labels", "tag"],
+    tpr: ["qa", "Internal TPR", "Product readiness before the buyer", "srch"], fcap: ["qa", "Failures CAP", "Complaint, root cause, actions", "flag"], bc: ["mat", "Accessories · barcode inspection", "Scan UPC / EAN / carton labels, as in the QA app", "tag"],
     ldv: ["sh", "Load verification", "Container, seal, cartons, photos", "ctn"]});
-  QP_G.forEach(function(g){ if(g[0] === "qa") g[3] = "QA forms: FRI, TPR, barcode and failures CAP"; if(g[0] === "pre") g[3] = "PP meeting, samples, trial run, transition"; });
+  QP_G.forEach(function(g){ if(g[0] === "qa") g[3] = "QA forms: PFRI, FRI, RFRI, TPR and failures CAP"; if(g[0] === "mat") g[3] = "Fabric, trims and accessories barcode inspection"; if(g[0] === "pre") g[3] = "PP meeting, samples, trial run, transition"; });
 }catch(e){}
 var pick0 = qiPick; qiPick = function(o){ var r = pick0(o); try{ var rb = o.querySelector('[data-qt="reins"]'); if(rb){ rb.onclick = function(){ start(o, "RFRI", {}); }; var sb = rb.querySelector(".qpSB"); if(sb) sb.textContent = "After a failed final"; } recent(o); }catch(e){} return r; };
 var form0 = qiForm; qiForm = function(o, x){ if(x && QA_YQI[x.type] && !x._id && !x.no && !x.reOfId){ return start(o, QA_YQI[x.type], x); } return form0.apply(this, arguments); };
