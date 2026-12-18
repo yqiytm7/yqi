@@ -64,6 +64,7 @@ w = must(w, '  if (at("GET", "/status")) return J({ setup: false, photos: "d1", 
 w = must(w, "const ROLES0 = { admin:", 'const ROLES0 = { yqview: { name: "View only (YQI)", field: false, scope: "all", perms: P("view", { users: "none", config: "none", product: "none", accessories: "none", barcode: "none", repacking: "none", assign: "none" }) }, admin:', 1)
 w = must(w, 'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]);',
          'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); }', 1)
+w = must(w, '  if (at("GET", "/boot")) {', '  if (at("GET", "/yq/ins")) return J(await yqIns(db, S));\n  if (at("GET", "/boot")) {', 1)
 w += open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa_sso.js"), encoding="utf-8").read()
 w += """
 // ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB

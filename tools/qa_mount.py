@@ -41,6 +41,7 @@ js = must(js, "setInterval(()=>{if(on()&&!CS.pause&&Date.now()-last>IDLE)show()}
 js = must(js, "setTimeout(()=>{try{if(sessionStorage.yqiLock&&on())show()}catch(e){}},1500);", "")
 js = must(js, "window.scrollTo(0,0)", "_yqTOP()", 2)
 js = must(js, "function pushBar(){", "function pushBar(){return '';")   # phone notifications come from YQI
+js = must(js, "autoStatusRun();if(c.capaCreate==='none')return;", "autoStatusRun();return;")   # a failed inspection's CAPA is made in YQI's CAPA tracker
 js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)

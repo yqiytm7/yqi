@@ -703,19 +703,19 @@ function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localSto
   return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
-  var qaGo = o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : ""); o.__qaLast = o.__sec;
+  var qaGo = o.__qaGoNext || (o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : "")); o.__qaGoNext = ""; o.__qaLast = o.__sec;
   var qaAxs = function(){ try{ QA_HOST.shadowRoot.querySelector(".yqa").classList.toggle("axsOn", o.__sec === "axs"); }catch(e){} };
   if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); qaAxs(); if(qaGo && QA_OPT && QA_OPT.go) QA_OPT.go(qaGo); return; }
   B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o);
   Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs"],
+    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
-    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(o.__sec === "axs" && QA_OPT.go) QA_OPT.go("#axs");
+    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(qaGo && QA_OPT.go) QA_OPT.go(qaGo);
   }).catch(function(e){ var B2 = o.querySelector("#yqRpB"); if(B2){ B2.innerHTML = '<div class="qaWait err"></div>'; B2.firstChild.textContent = e.message; qiSecBar(o); } });
 }
 
@@ -1782,3 +1782,44 @@ var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, argu
     side.forEach(function(c){ R.appendChild(c); }); G.appendChild(L); G.appendChild(R); X.appendChild(G);
     var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var ttl = top.children[1] || null; top.insertBefore(rq, ttl ? ttl.nextSibling : null); }
     W.classList.add("pcOn"); }catch(e){ try{ console.warn("pc layout", e); }catch(e2){} } return r; };
+
+// ---------- QA inspections are YQI's own: home numbers, search, alerts, CAPA on a fail, repacking after a product inspection ----------
+var QAD = null, QAD_AT = 0, QAD_P = null;
+function qaIsProd(x){ return x.type !== "BC" && x.type !== "AC" && x.line !== "Accessories"; }
+function qaFetch(force){ if(window.__qaNo) return Promise.resolve(QAD || []); if(!force && QAD && Date.now() - QAD_AT < 120000) return Promise.resolve(QAD); if(QAD_P) return QAD_P;
+  var get = function(fresh){ return qaSso(fresh).then(function(v){ return fetch("/qa/api/yq/ins", {headers: {authorization: "Bearer " + v.t}}); }).then(function(r){ if(r.status === 401 && !fresh) return get(true); if(!r.ok) throw new Error("QA " + r.status); return r.json(); }); };
+  QAD_P = get(false).then(function(j){ QAD = (j && j.list) || []; QAD_AT = Date.now(); QAD_P = null; return QAD; })
+    .catch(function(e){ QAD_P = null; if(/access|403/i.test(String(e && e.message))) window.__qaNo = 1; return QAD || []; });
+  return QAD_P; }
+function qaRows(L){ return (L || []).map(function(x){ var done = x.status === "Completed" || x.status === "Aborted";
+  return {_id: "qa:" + x.id, qa: 1, qaId: x.id, no: x.no, type: "qa:" + x.type, st: done ? "done" : "open", res: x.status === "Completed" ? x.result : "", cust: x.client, ytm: x.ytm, po: x.po, design: x.style, date: x.date, plan: x.date, doneAt: x.done, at: x.upd || x.done }; }); }
+var qiNameQa0 = qiName; qiName = function(t){ t = String(t || ""); return t.indexOf("qa:") === 0 ? "QA " + t.slice(3) : qiNameQa0(t); };
+// a QA inspection opened from home / search / alerts: Inspections → QA inspection → its report
+function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; qiLoad().then(function(){ qiList(o); }).catch(function(){ qiList(o); }); }
+var qiViewQa0 = qiView; qiView = function(tab, id){ if(typeof id === "string" && id.indexOf("qa:") === 0) return qaOpen("#report-" + id.slice(3)); return qiViewQa0.apply(this, arguments); };
+// repacking: the QA inspection fills the report's first part; the report remembers which inspection it is for
+function qaRepack(x){ rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
+  rpLoad().then(function(){ var ex = (RPL || []).filter(function(r){ return r.qaIns === x.id; })[0];
+    rpForm(o, ex || {type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
+  .catch(function(e){ o.querySelector("#yqRpB").textContent = errTxt(e); }); }
+var rpSaveQa0 = rpSave; rpSave = function(x, d){ if(x && x.qaIns && d && !d.qaIns){ d.qaIns = x.qaIns; d.qaNo = x.qaNo || ""; } return rpSaveQa0.apply(this, arguments); };
+function qaRpDue(){ var rp = FRD.rp || [], me = String(frName() || "").toLowerCase(), wk = Date.now() - 30 * 864e5;
+  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsProd(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
+// CAPA: every failed QA inspection gets one in YQI's CAPA tracker (made once, by someone who can write CAPA)
+var QA_CPDONE = {};
+function qaCapaAuto(){ if(!FS || !lockOk() || !QAD) return; var wk = Date.now() - 60 * 864e5;
+  QAD.filter(function(x){ return x.status === "Completed" && x.result === "Fail" && (x.done || 0) > wk && !QA_CPDONE[x.id]; }).slice(0, 10).forEach(function(x){ QA_CPDONE[x.id] = 1;
+    var ref = cpCol().doc("qa_" + String(x.id).replace(/[^\w-]/g, "_"));
+    ref.get().then(function(d){ if(d.exists) return; var v = cpNew("5why", {source: "Inspection fail", customer: x.client, ytm: x.ytm, ref: x.no, po: x.po, issue: "QA " + x.type + " inspection failed · " + x.no + (x.style ? "\n" + x.style : ""), qaIns: x.id, date: ymd(new Date(x.done || Date.now()))});
+      var c = cpClean(v); c.by = EMAIL; c.at = Date.now(); c.upd = c.at; c.updBy = EMAIL; c.no = cpNo(ref.id, c.date); c.auto = "qa"; return ref.set(c).then(function(){ FRD.capa = null; try{ frLoad(true); }catch(e){} }); })
+    .catch(function(){ delete QA_CPDONE[x.id]; }); }); }
+var frLoadQa0 = frLoad; frLoad = function(force){ var r = frLoadQa0.apply(this, arguments); qaFetch(!!force).then(function(){ try{ frUpdate(); }catch(e){} try{ qaCapaAuto(); }catch(e){} }); return r; };
+var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FRD.qi.filter(function(x){ return !x.qa; }).concat(qaRows(QAD));
+  var r = frUpdateQa0.apply(this, arguments);
+  try{ var F = FRONTEL; if(!F || !FRD.rp || !QAD) return r; var due = qaRpDue(), ev = F.querySelector("#yfEv");
+    if(due.length){ var rb = F.querySelector("#yfRp .yf-bigN"), open = (FRD.rp || []).filter(function(x){ return rpState(x) !== "done"; }).length + due.length;
+      if(rb){ frNum(rb, open); if(!rb.querySelector("small")) rb.insertAdjacentHTML("beforeend", "<small>open</small>"); }
+      if(ev){ var none = ev.querySelector(".yf-ev"); if(none && /All clear/.test(none.textContent)) none.remove();
+        due.slice(0, 2).reverse().forEach(function(x){ var b = document.createElement("button"); b.className = "yf-ev"; b.innerHTML = '<span class="yf-e" style="background:rgba(217,154,11,.16);color:var(--ea)">' + frI("box") + '</span><span><b></b><small></small></span>'; b.querySelector("b").textContent = "Make the repacking report · " + x.no; b.querySelector("small").textContent = [x.client, x.ytm ? "YTM " + x.ytm : "", "QA " + x.type + " " + (x.result || "")].filter(Boolean).join(" · "); b.onclick = function(){ qaRepack(x); }; ev.insertBefore(b, ev.firstChild); });
+        var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
+  return r; };

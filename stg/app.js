@@ -4296,19 +4296,19 @@ function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localSto
   return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
-  var qaGo = o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : ""); o.__qaLast = o.__sec;
+  var qaGo = o.__qaGoNext || (o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : "")); o.__qaGoNext = ""; o.__qaLast = o.__sec;
   var qaAxs = function(){ try{ QA_HOST.shadowRoot.querySelector(".yqa").classList.toggle("axsOn", o.__sec === "axs"); }catch(e){} };
   if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); qaAxs(); if(qaGo && QA_OPT && QA_OPT.go) QA_OPT.go(qaGo); return; }
   B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o);
   Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs"],
+    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
-    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(o.__sec === "axs" && QA_OPT.go) QA_OPT.go("#axs");
+    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(qaGo && QA_OPT.go) QA_OPT.go(qaGo);
   }).catch(function(e){ var B2 = o.querySelector("#yqRpB"); if(B2){ B2.innerHTML = '<div class="qaWait err"></div>'; B2.firstChild.textContent = e.message; qiSecBar(o); } });
 }
 
@@ -5375,6 +5375,47 @@ var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, argu
     side.forEach(function(c){ R.appendChild(c); }); G.appendChild(L); G.appendChild(R); X.appendChild(G);
     var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var ttl = top.children[1] || null; top.insertBefore(rq, ttl ? ttl.nextSibling : null); }
     W.classList.add("pcOn"); }catch(e){ try{ console.warn("pc layout", e); }catch(e2){} } return r; };
+
+// ---------- QA inspections are YQI's own: home numbers, search, alerts, CAPA on a fail, repacking after a product inspection ----------
+var QAD = null, QAD_AT = 0, QAD_P = null;
+function qaIsProd(x){ return x.type !== "BC" && x.type !== "AC" && x.line !== "Accessories"; }
+function qaFetch(force){ if(window.__qaNo) return Promise.resolve(QAD || []); if(!force && QAD && Date.now() - QAD_AT < 120000) return Promise.resolve(QAD); if(QAD_P) return QAD_P;
+  var get = function(fresh){ return qaSso(fresh).then(function(v){ return fetch("/qa/api/yq/ins", {headers: {authorization: "Bearer " + v.t}}); }).then(function(r){ if(r.status === 401 && !fresh) return get(true); if(!r.ok) throw new Error("QA " + r.status); return r.json(); }); };
+  QAD_P = get(false).then(function(j){ QAD = (j && j.list) || []; QAD_AT = Date.now(); QAD_P = null; return QAD; })
+    .catch(function(e){ QAD_P = null; if(/access|403/i.test(String(e && e.message))) window.__qaNo = 1; return QAD || []; });
+  return QAD_P; }
+function qaRows(L){ return (L || []).map(function(x){ var done = x.status === "Completed" || x.status === "Aborted";
+  return {_id: "qa:" + x.id, qa: 1, qaId: x.id, no: x.no, type: "qa:" + x.type, st: done ? "done" : "open", res: x.status === "Completed" ? x.result : "", cust: x.client, ytm: x.ytm, po: x.po, design: x.style, date: x.date, plan: x.date, doneAt: x.done, at: x.upd || x.done }; }); }
+var qiNameQa0 = qiName; qiName = function(t){ t = String(t || ""); return t.indexOf("qa:") === 0 ? "QA " + t.slice(3) : qiNameQa0(t); };
+// a QA inspection opened from home / search / alerts: Inspections → QA inspection → its report
+function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; qiLoad().then(function(){ qiList(o); }).catch(function(){ qiList(o); }); }
+var qiViewQa0 = qiView; qiView = function(tab, id){ if(typeof id === "string" && id.indexOf("qa:") === 0) return qaOpen("#report-" + id.slice(3)); return qiViewQa0.apply(this, arguments); };
+// repacking: the QA inspection fills the report's first part; the report remembers which inspection it is for
+function qaRepack(x){ rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
+  rpLoad().then(function(){ var ex = (RPL || []).filter(function(r){ return r.qaIns === x.id; })[0];
+    rpForm(o, ex || {type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
+  .catch(function(e){ o.querySelector("#yqRpB").textContent = errTxt(e); }); }
+var rpSaveQa0 = rpSave; rpSave = function(x, d){ if(x && x.qaIns && d && !d.qaIns){ d.qaIns = x.qaIns; d.qaNo = x.qaNo || ""; } return rpSaveQa0.apply(this, arguments); };
+function qaRpDue(){ var rp = FRD.rp || [], me = String(frName() || "").toLowerCase(), wk = Date.now() - 30 * 864e5;
+  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsProd(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
+// CAPA: every failed QA inspection gets one in YQI's CAPA tracker (made once, by someone who can write CAPA)
+var QA_CPDONE = {};
+function qaCapaAuto(){ if(!FS || !lockOk() || !QAD) return; var wk = Date.now() - 60 * 864e5;
+  QAD.filter(function(x){ return x.status === "Completed" && x.result === "Fail" && (x.done || 0) > wk && !QA_CPDONE[x.id]; }).slice(0, 10).forEach(function(x){ QA_CPDONE[x.id] = 1;
+    var ref = cpCol().doc("qa_" + String(x.id).replace(/[^\w-]/g, "_"));
+    ref.get().then(function(d){ if(d.exists) return; var v = cpNew("5why", {source: "Inspection fail", customer: x.client, ytm: x.ytm, ref: x.no, po: x.po, issue: "QA " + x.type + " inspection failed · " + x.no + (x.style ? "\n" + x.style : ""), qaIns: x.id, date: ymd(new Date(x.done || Date.now()))});
+      var c = cpClean(v); c.by = EMAIL; c.at = Date.now(); c.upd = c.at; c.updBy = EMAIL; c.no = cpNo(ref.id, c.date); c.auto = "qa"; return ref.set(c).then(function(){ FRD.capa = null; try{ frLoad(true); }catch(e){} }); })
+    .catch(function(){ delete QA_CPDONE[x.id]; }); }); }
+var frLoadQa0 = frLoad; frLoad = function(force){ var r = frLoadQa0.apply(this, arguments); qaFetch(!!force).then(function(){ try{ frUpdate(); }catch(e){} try{ qaCapaAuto(); }catch(e){} }); return r; };
+var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FRD.qi.filter(function(x){ return !x.qa; }).concat(qaRows(QAD));
+  var r = frUpdateQa0.apply(this, arguments);
+  try{ var F = FRONTEL; if(!F || !FRD.rp || !QAD) return r; var due = qaRpDue(), ev = F.querySelector("#yfEv");
+    if(due.length){ var rb = F.querySelector("#yfRp .yf-bigN"), open = (FRD.rp || []).filter(function(x){ return rpState(x) !== "done"; }).length + due.length;
+      if(rb){ frNum(rb, open); if(!rb.querySelector("small")) rb.insertAdjacentHTML("beforeend", "<small>open</small>"); }
+      if(ev){ var none = ev.querySelector(".yf-ev"); if(none && /All clear/.test(none.textContent)) none.remove();
+        due.slice(0, 2).reverse().forEach(function(x){ var b = document.createElement("button"); b.className = "yf-ev"; b.innerHTML = '<span class="yf-e" style="background:rgba(217,154,11,.16);color:var(--ea)">' + frI("box") + '</span><span><b></b><small></small></span>'; b.querySelector("b").textContent = "Make the repacking report · " + x.no; b.querySelector("small").textContent = [x.client, x.ytm ? "YTM " + x.ytm : "", "QA " + x.type + " " + (x.result || "")].filter(Boolean).join(" · "); b.onclick = function(){ qaRepack(x); }; ev.insertBefore(b, ev.firstChild); });
+        var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
+  return r; };
 // ---------- Repacking report (YQI theme): preview before sending, view, PDF ----------
 function rpNo(x){ var d = x.done ? new Date(x.done) : new Date(); return "RP-" + String(d.getFullYear()).slice(2) + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + String(x._id || "NEW").slice(-4).toUpperCase(); }
 var RRCSS = '.rr{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(20,40,10,.14);font-family:Manrope,Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:#16230f}.rr *{box-sizing:border-box}.rrH{background:linear-gradient(135deg,#0f2a0d,#1f5a17 70%,#2f7a1c);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:10px}.rrH b{display:block;font:900 22px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1px}.rrH small{font-size:10.5px;opacity:.8}.rrT{text-align:right}.rrT div{font:800 15px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:2px}.rrT span{font-size:12px;opacity:.85}.rrBand{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;background:#f3f8ee;border-bottom:1px solid #e3ebdb;gap:10px}.rrCu{display:flex;gap:10px;align-items:center}.rrCu img,.rrCu i{width:36px;height:36px;border-radius:9px;background:#fff;border:1px solid #dfe7d6;object-fit:contain;display:grid;place-items:center;font:900 17px Inter,"Segoe UI",system-ui,sans-serif;color:#1d6fb0;font-style:normal}.rrCu b{display:block;font-size:16px}.rrCu small{font-size:11px;color:#6b7a60}.rrSt{font:800 12px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1px;padding:6px 12px;border-radius:999px;background:#3d9a1f;color:#fff;white-space:nowrap}.rrSt.due{background:#d99a0b}.rrG{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#e8eee2;margin:14px 22px 0;border-radius:12px;overflow:hidden;border:1px solid #e8eee2}.rrG div{background:#fff;padding:9px 11px}.rrG small,.rrF small{display:block;font-size:10px;color:#7b8a74;font-weight:700;letter-spacing:.5px;text-transform:uppercase}.rrG b{font-size:13.5px;overflow-wrap:anywhere}.rrK{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 22px 0}.rrK div{background:#f3f8ee;border:1px solid #e3ebdb;border-radius:12px;padding:9px 10px;position:relative}.rrK b{display:block;font:800 20px Inter,"Segoe UI",system-ui,sans-serif;color:#2f6b1c}.rrK small{font-size:11px;color:#55654f;font-weight:700}.rrK em{position:absolute;right:8px;top:8px;font-style:normal;font-size:10.5px;font-weight:800;color:#3d9a1f;background:#e3f4d6;border-radius:6px;padding:1px 5px}.rrS{margin:16px 22px 6px;font:800 11.5px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1.4px;color:#4f8a22;text-transform:uppercase}.rrR{margin:0 22px;background:#fbfcf9;border-left:4px solid #3d9a1f;border-radius:8px;padding:9px 13px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}.rrE{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 22px}.rrE a{position:relative;display:block;height:140px;border-radius:10px;overflow:hidden;border:1px solid #e3ebdb;background:#f6f8f3;color:#2f6b1c;text-decoration:none}.rrE img{width:100%;height:100%;object-fit:cover;display:block}.rrE .fl{display:grid;place-items:center;height:100%;font-weight:800;font-size:13px;padding:10px;text-align:center}.rrE span{position:absolute;left:0;right:0;bottom:0;background:rgba(15,36,13,.72);color:#fff;font-size:11px;font-weight:700;padding:4px 7px}.rrF{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:16px 22px 18px;padding-top:12px;border-top:1px dashed #d5ddcc}.rrF b{font-size:13px}.rrF .gen{margin-left:auto;font-size:11px;color:#7b8a74}@media(max-width:560px){.rrG{grid-template-columns:1fr 1fr}.rrK{grid-template-columns:1fr 1fr}.rrE{grid-template-columns:1fr 1fr}.rrH b{font-size:19px}}@media print{body{background:#fff}.rr{box-shadow:none;border-radius:0}}';
@@ -5973,7 +6014,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261219-010231", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261219-012701", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

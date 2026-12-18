@@ -478,6 +478,7 @@ async function handle(req, env, u, ctx) {
   if (x && m === "GET") { const r = await db.prepare("SELECT type,data FROM y1_photos WHERE id=?").bind(x[1]).first(); if (!r) throw new E("Photo not found", 404); return new Response(new Uint8Array(r.data), { headers: { "content-type": r.type, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" } }); }
   if (x && m === "PUT") { const b = await req.arrayBuffer(), t = (req.headers.get("content-type") || "").split(";")[0]; const cfOk = /^cf[\w-]+$/.test(x[1]) && S.can("capa") && ["application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword", "text/csv"].includes(t); if (!["image/jpeg", "image/png", "image/webp"].includes(t) && !(t === "application/pdf" && S.can("items", "edit")) && !cfOk) throw new E("Only photos, PDF, Excel or Word files", 415); if (cfOk) { const h4 = new Uint8Array(b.slice(0, 4)), sg = t === "application/pdf" ? [37, 80, 68, 70] : /openxml/.test(t) ? [80, 75, 3, 4] : /ms-excel|msword/.test(t) ? [208, 207, 17, 224] : null; if (sg && sg.some((v, i) => h4[i] !== v)) throw new E("The file type does not match its name", 415); } if (!b.byteLength || b.byteLength > 9e5) throw new E("Photo is too big", 413); await db.prepare("INSERT OR IGNORE INTO y1_photos(id,uid,type,at,data) VALUES(?,?,?,?,?)").bind(x[1], S.u.id, t, Date.now(), b).run(); return J({ ok: true }); }
   if (p === "/repack" || p.startsWith("/repack/")) return repack(req, env, p.slice(7), S);
+  if (at("GET", "/yq/ins")) return J(await yqIns(db, S));
   if (at("GET", "/boot")) { const own = S.mob || S.u.role === "customer" || (S.role.scope !== "all" && S.u.role !== "admin"); return J({ me: S.me, users: S.can("users") ? await usersList(db) : S.u.role === "customer" ? [S.me] : own ? [S.me] : (await usersList(db)).filter(z => !z.pending).map(z => ({ id: z.id, username: "", name: z.name, role: z.role, active: z.active, pending: false, empid: z.empid, unit: z.unit })), ...(await recs(db, S, -1)) }); }
   if (p === "/offer" || p.startsWith("/offer/") || p.startsWith("/po/")) { if (S.u.role !== "production") throw new E("Only production can offer", 403); if (at("POST", "/offer")) return J(await offer(db, S, await req.json())); if (m === "DELETE") return J(await unoffer(db, S, decodeURIComponent(p.slice(7)))); if (m === "GET") { const r = await db.prepare("SELECT data FROM y1_recs WHERE kind='po' AND id=?").bind(decodeURIComponent(p.slice(4))).first(), d = r && JSON.parse(r.data); return J(d && !d.deleted ? { po: d.po, client: d.client, style: d.style, items: d.items, cancel: d.cancel, ready: packReady(d, packHrs(await cfgMain(db))) } : {}); } }
   if (at("POST", "/bio/add")) return J(await bioAdd(db, S, await req.json(), u));
@@ -602,6 +603,21 @@ async function yqSso(db, req, ip) {
     await db.prepare("UPDATE y1_users SET name=?, lname=? WHERE id=?").bind(nm, lname(nm), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); }
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob };
+}
+// YQI reads QA inspections for its own screens (home, search, CAPA, repacking): a small list, same rights as /boot
+async function yqIns(db, S) {
+  const own = S.mob || S.u.role === "customer" || (S.role.scope !== "all" && S.u.role !== "admin");
+  const q = own ? db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own=?").bind(S.me.name) : db.prepare("SELECT data FROM y1_recs WHERE kind='ins'");
+  const out = [];
+  for (const r of (await q.all()).results) {
+    let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
+    if (!d || d.deleted || d.status === "Draft" || d.dummy || /DUMMY/i.test(String(d.id || "") + String(d.po || ""))) continue;
+    const it = Array.isArray(d.items) ? d.items : [], bc = d.bc || {};
+    out.push({ id: d.id, no: d.no || d.id, type: d.type, form: d.form || "", status: d.status, result: d.result || "", client: d.client || "", po: d.po || "", style: d.style || "",
+      ytm: String(bc.ytm || d.ytm || "").trim(), fac: d.fac || "", insp: d.inspector || "", date: d.date || "", done: +d.done || 0, upd: +d.upd || 0, line: d.line || "",
+      qty: it.reduce((s, x) => s + (+x.qty || 0), 0) });
+  }
+  return { list: out, now: Date.now() };
 }
 
 // ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB

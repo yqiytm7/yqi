@@ -47,3 +47,18 @@ async function yqSso(db, req, ip) {
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob };
 }
+// YQI reads QA inspections for its own screens (home, search, CAPA, repacking): a small list, same rights as /boot
+async function yqIns(db, S) {
+  const own = S.mob || S.u.role === "customer" || (S.role.scope !== "all" && S.u.role !== "admin");
+  const q = own ? db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own=?").bind(S.me.name) : db.prepare("SELECT data FROM y1_recs WHERE kind='ins'");
+  const out = [];
+  for (const r of (await q.all()).results) {
+    let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
+    if (!d || d.deleted || d.status === "Draft" || d.dummy || /DUMMY/i.test(String(d.id || "") + String(d.po || ""))) continue;
+    const it = Array.isArray(d.items) ? d.items : [], bc = d.bc || {};
+    out.push({ id: d.id, no: d.no || d.id, type: d.type, form: d.form || "", status: d.status, result: d.result || "", client: d.client || "", po: d.po || "", style: d.style || "",
+      ytm: String(bc.ytm || d.ytm || "").trim(), fac: d.fac || "", insp: d.inspector || "", date: d.date || "", done: +d.done || 0, upd: +d.upd || 0, line: d.line || "",
+      qty: it.reduce((s, x) => s + (+x.qty || 0), 0) });
+  }
+  return { list: out, now: Date.now() };
+}
