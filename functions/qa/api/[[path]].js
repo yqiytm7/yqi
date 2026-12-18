@@ -45,11 +45,11 @@ async function slow(db, k, max, ms) { // counts tries; throws when there are too
   const now = Date.now(), r = await db.prepare("INSERT INTO y1_tries(k,n,until) VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=CASE WHEN until<?3 THEN 1 ELSE n+1 END, until=CASE WHEN until<?3 THEN ?2 ELSE until END RETURNING n").bind(k, now + ms, now).first();
   if (r.n > max) throw new E("Too many tries. Wait a few minutes and try again.", 429);
 }
-async function session(db, u, mob) { const t = (mob ? "m" : "p") + rnd(32), now = Date.now(); await db.batch([db.prepare("DELETE FROM y1_sessions WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_sessions(h,uid,exp) VALUES(?,?,?)").bind(await sha(t), u.id, now + 60 * DAY)]); return { token: t, me: pub(u) }; }
+async function session(db, u, mob, yq) { const t = (yq ? "y" : mob ? "m" : "p") + rnd(32), now = Date.now(); await db.batch([db.prepare("DELETE FROM y1_sessions WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_sessions(h,uid,exp) VALUES(?,?,?)").bind(await sha(t), u.id, now + 60 * DAY)]); return { token: t, me: pub(u) }; }
 async function auth(db, t) {
   if (!t || t.length > 200) return null; const h = await sha(t), u = await db.prepare("SELECT u.* FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first(); if (!u) return null;
   const mob = t[0] === "m", roles = await getRoles(db), role = mob ? NOROLE : roles[u.role] || { perms: {}, scope: "own" }; // a phone can only do its own inspections, whatever the role
-  return { h, u, mob, me: pub(u), roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
+  return { h, u, mob, y: t[0] === "y", me: pub(u), roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
 }
 const addUser = (db, u) => db.prepare("INSERT INTO y1_users(id,username,name,lname,role,active,pending,pw,info,created) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(u.id, u.username, u.name, lname(u.name), u.role, u.active, u.pending, u.pw, u.info, Date.now()).run();
 async function newUser(db, b, o) {
@@ -125,7 +125,7 @@ async function recs(db, S, since) {
 async function saveRec(db, S, kind, id, d) {
   if (!KINDS.includes(kind) || !id || id.length > 200 || !d || typeof d !== "object" || Array.isArray(d)) throw new E("Not valid"); if (String(kind === "po" ? d.po : d.id) !== id) throw new E("Not valid");
   const office = kind === "ins" ? S.can("inspections", "edit") || S.can("assign", "edit") : kind === "po" ? S.can("orders", "edit") || S.can("ta", "edit") : kind === "cfg" ? S.can("config", "edit") : kind === "rpt" ? S.can("analytics") : S.can(PK[kind], "edit");
-  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type)))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
+  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type) || (S.y && d.inspector === S.me.name)))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
   let call = "", ev = "";
   if (kind === "ins") {
     const o = await db.prepare("SELECT own,data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(), old = o ? JSON.parse(o.data) : null, NID = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(), tm = old && old.bc && old.bc.team || {}, reo = !!(old && old.status === "Completed" && old.type === "BC" && d.type === "BC" && d.status === "In progress" && d.reopen && NID(d.reopen.qc) && NID(d.reopen.qc) === NID(tm.qc && tm.qc.id) && NID(d.reopen.op) === NID(tm.op && tm.op.id)), st = reo ? "In progress" : old && old.status; delete d.reopen; if (reo) { o.own = S.me.name; d.inspector = S.me.name; d.bc = old.bc; }
@@ -139,10 +139,10 @@ async function saveRec(db, S, kind, id, d) {
       if (["Completed", "Canceled", "Rejected", "Waived"].includes(st) && d.status !== st) throw new E("This inspection is already closed", 409);
     } else {
       if (old && old.offer) { if (st === "Canceled" && d.status !== st) throw new E("Production took this offer back. Refresh the page.", 409); d.offer = { ...old.offer, why: T((d.offer || {}).why, 300) }; } else delete d.offer;
-      if (!office && (!["BC", "AC"].includes(d.type) || d.inspector !== S.me.name || (o && o.own !== S.me.name))) throw new E("Your role cannot change this", 403); // accessories (barcode) inspections can be done on the PC by their own inspector
-      if (["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type)) throw new E("Inspections are done on the phone only", 403);
+      if (!office && (!(["BC", "AC"].includes(d.type) || S.y) || d.inspector !== S.me.name || (o && o.own !== S.me.name))) throw new E("Your role cannot change this", 403); // accessories (barcode) inspections can be done on the PC by their own inspector
+      if (!S.y && ["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type)) throw new E("Inspections are done on the phone only", 403);
       if (st === "Completed" && d.status !== st) throw new E("This report is already submitted. Refresh the page.", 409);
-      if ((st === "In progress" && !["BC", "AC"].includes(d.type)) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
+      if ((st === "In progress" && !["BC", "AC"].includes(d.type) && !S.y) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
       if (d.inspector && ["Assigned", "Released"].includes(d.status) && (!old || old.inspector !== d.inspector || !["Assigned", "Released"].includes(st))) call = d.inspector;
     }
   }
@@ -444,11 +444,31 @@ async function pubGet(db, tok, ph, ip) {
   await scrubIns(d, null, true); delete d.log; delete d.offer; if (d.rel) { d.rel = { ...d.rel }; if (isQr) delete d.rel.tok; } if (d.qr) d.qr = isQr ? { ...d.qr } : null; if (!d.qr) delete d.qr;
   return J({ ins: d, po: p ? JSON.parse(p.data) : null, cfg, kind: isQr ? "report" : "note", valid: isQr ? true : d.status === "Completed" && d.result === "Pass" && !d.deleted && !!d.rel && !d.rel.cancel, now: Date.now() });
 }
+// ---- YQI sign-in check (Firebase ID token, project yqi-yunus): signature, audience, issuer, expiry and a verified email
+const YQP = "yqi-yunus", YQJWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"; let YQK = null, YQKAT = 0;
+function yqB64(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+async function yqSigned(tok) { try {
+  const [h, p, s] = tok.split("."); if (!h || !p || !s || tok.length > 4000) return null;
+  const head = JSON.parse(new TextDecoder().decode(yqB64(h))), pay = JSON.parse(new TextDecoder().decode(yqB64(p)));
+  if (!YQK || Date.now() - YQKAT > 3600e3) { const r = await fetch(YQJWKS); if (!r.ok) return null; YQK = (await r.json()).keys || []; YQKAT = Date.now(); }
+  const jwk = YQK.find(k => k.kid === head.kid); if (!jwk || head.alg !== "RS256") { YQK = null; return null; }
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, yqB64(s), new TextEncoder().encode(h + "." + p)))) return null;
+  const now = Date.now() / 1000; if (!(pay.exp > now) || pay.aud !== YQP || pay.iss !== "https://securetoken.google.com/" + YQP || !pay.email_verified || !pay.email) return null;
+  return { email: String(pay.email).toLowerCase(), name: pay.name || "" }; } catch { return null; } }
 async function handle(req, env, u, ctx) {
   const p = u.pathname.slice(4), m = req.method, db = env.DB, ip = req.headers.get("cf-connecting-ip") || "", at = (a, b) => p === b && m === a; if (!db) throw new E("Database not connected", 503); await ready(db);
   if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });
   if (p.startsWith("/v1/") || p.startsWith("/v2/")) return apiIn(req, db, ip, u);
   if (at("POST", "/login")) return J(await login(db, await req.json(), ip));
+  // ---- YQI: one login. A YQI (Firebase) sign-in opens a QA session; the first YQI login on an empty QA database becomes its admin
+  if (at("POST", "/yqi")) { await slow(db, "yq:" + ip, 120, 6e5); const b = await req.json(), v = await yqSigned(String(b.idToken || "")); if (!v) throw new E("Please log in to YQI again", 401); const em = v.email;
+    let u = await db.prepare("SELECT * FROM y1_users WHERE username=?").bind(em).first();
+    if (!u) { const a = (await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.email'))=? LIMIT 2").bind(em).all()).results; if (a.length === 1) u = a[0]; }
+    if (!u && !(await db.prepare("SELECT 1 k FROM y1_users WHERE role='admin' LIMIT 1").first())) { u = { id: "u" + rnd(8), username: em, name: T(v.name || em.split("@")[0]).replace(/\s+/g, " "), role: "admin", active: 1, pending: 0, pw: ITER + "$x$" + "0".repeat(64), info: JSON.stringify({ email: em }) }; await addUser(db, u); }
+    if (!u) throw new E("Your YQI account has no QA role yet. Ask the admin to add " + em + " in People & roles.", 403);
+    if (u.pending) throw new E("Your account is waiting for admin approval", 403); if (!u.active) throw new E("This account is disabled", 403);
+    return J(await session(db, u, false, true)); }
   if (at("POST", "/bio/new")) return J(await bioNew(db, ip));
   if (at("POST", "/bio/login")) return J(await bioLogin(db, await req.json(), u, ip));
   if (at("POST", "/signup")) { const b = await req.json(); await slow(db, "up:" + ip, 150, 36e5); const iv = b.inv ? await invGet(db, String(b.inv)) : null; if (b.inv && !iv) throw new E("This join link is not valid any more. Ask your admin for a new one.", 410); await newUser(db, b, { role: iv ? iv.role : "inspector", pending: iv ? 0 : 1, min: 6 }); if (iv) { iv.used = (iv.used || 0) + 1; iv.who = [...(iv.who || []), { n: T(b.name, 60), at: Date.now() }].slice(-50); await kvPut(db, "inv:" + b.inv, iv).run(); } return J({ ok: true, ready: !!iv }); }
