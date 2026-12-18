@@ -589,13 +589,17 @@ async function yqSso(db, req, ip) {
   if (!yrole) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
   let u = await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first();
   if (!u) {
-    const n0 = T(fb.name || b.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
+    const n0 = T(b.name || fb.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
     if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
     const info = { empid: "", unit: "", email: em, mobile: "", yqi: em }; if (yrole === "customer") info.brands = BR(cu);
     u = { id: "u" + rnd(8), username: em, name, role: yrole, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, u);
     u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first();
   } else if (u.pending) await db.prepare("UPDATE y1_users SET pending=0, active=1 WHERE id=?").bind(u.id).run(), u.pending = 0, u.active = 1;
   if (!u.active) throw new E("Your QA account is switched off. Ask the QA admin.", 403);
+  // an account YQI made (username = YQI e-mail) takes the person's YQI name while it has no inspections under its old name
+  const nm = T(b.name).replace(/\s+/g, " "), inf = JSON.parse(u.info || "{}");
+  if (nm && u.username === em && inf.yqi === em && lname(nm) !== u.lname && !(await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(nm)).first()) && !(await db.prepare("SELECT 1 k FROM y1_recs WHERE own=? LIMIT 1").bind(u.name).first())) {
+    await db.prepare("UPDATE y1_users SET name=?, lname=? WHERE id=?").bind(nm, lname(nm), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); }
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob };
 }

@@ -4255,13 +4255,34 @@ var qiPickPre0 = qiPick; qiPick = function(o){ var r = qiPickPre0(o); if(!canPre
 
 // ---------- Inspections: two tabs — Quality Metro · QA (the YQI Inspections app, served by YQI at /qa/) ----------
 function qiSecBar(o){ var B = o.querySelector("#yqRpB"); if(!B) return;
-  if(!$("yqSecCss")){ var st = document.createElement("style"); st.id = "yqSecCss"; st.textContent = ".qiSec{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px;padding:5px;border-radius:16px;background:var(--sf,#f2f6ee);border:1px solid var(--bd,#dde5d6);width:fit-content;max-width:100%}.qiSec button{display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:inherit;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.qiSec button i{font-style:normal;font-size:16px}.qiSec button:hover{background:rgba(47,138,20,.08)}.qiSec button.on{background:#2f8a14;color:#fff;box-shadow:0 4px 14px rgba(47,138,20,.3)}.qaWrap{display:flex;flex-direction:column;gap:10px}.qaHd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.qaHd b{font:800 20px 'Inter Tight',Manrope,sans-serif}.qaHd span{color:var(--mu,#56654e);font-size:13px}.qaHd .sp{flex:1}.qaHd button,.qaHd a{height:38px;padding:0 14px;border-radius:11px;border:1px solid var(--bd,#dde5d6);background:var(--pn,#fff);color:inherit;font:700 13px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}.qaHd .pr{background:#2f8a14;border-color:#2f8a14;color:#fff}.qaWait{padding:40px 16px;text-align:center;color:var(--mu,#56654e);font:600 14px Inter,system-ui,sans-serif}.qaWait.err{color:#b42318}@media(max-width:700px){.qiSec button{padding:0 12px;font-size:13px}.qaFr{height:calc(100vh - 190px)}}"; document.head.appendChild(st); }
+  if(!$("yqSecCss")){ var st = document.createElement("style"); st.id = "yqSecCss"; st.textContent = ".qiSec{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 auto 14px;padding:5px;border-radius:16px;background:var(--sf,#f2f6ee);border:1px solid var(--bd,#dde5d6);width:fit-content;max-width:100%}.qiSec button{display:flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;border:0;background:transparent;color:inherit;font:800 14px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}.qiSec button i{font-style:normal;font-size:16px}.qiSec button:hover{background:rgba(47,138,20,.08)}.qiSec button.on{background:#2f8a14;color:#fff;box-shadow:0 4px 14px rgba(47,138,20,.3)}.qaWrap{display:flex;flex-direction:column;gap:10px}.qaHd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.qaHd b{font:800 20px 'Inter Tight',Manrope,sans-serif}.qaHd span{color:var(--mu,#56654e);font-size:13px}.qaHd .sp{flex:1}.qaHd button,.qaHd a{height:38px;padding:0 14px;border-radius:11px;border:1px solid var(--bd,#dde5d6);background:var(--pn,#fff);color:inherit;font:700 13px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}.qaHd .pr{background:#2f8a14;border-color:#2f8a14;color:#fff}.qaWait{padding:40px 16px;text-align:center;color:var(--mu,#56654e);font:600 14px Inter,system-ui,sans-serif}.qaWait.err{color:#b42318}@media(max-width:700px){.qiSec button{padding:0 12px;font-size:13px}.qaFr{height:calc(100vh - 190px)}}.qhW{max-width:1100px;margin:6px auto 0}.qhH h2{margin:0;font:800 24px Manrope,Inter,system-ui,sans-serif}.qhH p{margin:4px 0 18px;color:var(--mu,#56654e);font:600 14px Manrope,system-ui,sans-serif}.qhG{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.qhC{position:relative;display:flex;flex-direction:column;gap:14px;text-align:left;padding:22px;border-radius:22px;border:1px solid var(--bd,#dde5d6);background:var(--pn,#fff);color:inherit;cursor:pointer;min-height:190px;overflow:hidden;box-shadow:0 10px 30px -24px rgba(20,40,10,.5);transition:transform .18s,box-shadow .18s,border-color .18s;font-family:Manrope,system-ui,sans-serif}.qhC:hover{transform:translateY(-3px);border-color:var(--c);box-shadow:0 18px 36px -22px var(--c)}.qhC:after{content:'';position:absolute;right:-50px;top:-50px;width:150px;height:150px;border-radius:50%;background:var(--c);opacity:.08}.qhC .ic{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;font-size:26px;background:color-mix(in srgb,var(--c) 14%,transparent)}.qhC b{font:800 20px Manrope,system-ui,sans-serif}.qhC span{color:var(--mu,#56654e);font-size:13.5px;line-height:1.45;font-weight:600}.qhC em{margin-top:auto;font-style:normal;font:800 13px Manrope,sans-serif;color:var(--c)}#yqRpB .mtTop .mtNew,#yqRpB .mtTop .mtSig,#yqRpB .mtTop .mtSig2{display:none!important}#yqRpB.qcOn .qpTabs,#yqRpB.qcOn .caAct{display:none!important}.qcTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}.qcTop .t{flex:1;min-width:200px}.qcTop b{display:block;font:800 22px Manrope,system-ui,sans-serif}.qcTop small{color:var(--mu,#56654e);font:600 13px Manrope,sans-serif}.qcTop button{height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--bd,#dde5d6);background:var(--pn,#fff);color:inherit;font:700 13px Inter,Manrope,sans-serif;cursor:pointer}.qcRep{margin-top:18px;border:1px dashed var(--bd,#cfd9c7);border-radius:18px;padding:22px;text-align:center;color:var(--mu,#56654e);font:600 14px Manrope,system-ui,sans-serif}.qcRep b{display:block;color:var(--tx,#17251a);font:800 16px Manrope,sans-serif;margin-bottom:4px}@media(max-width:760px){.qhG{grid-template-columns:1fr}.qhC{min-height:0;padding:18px}}"; document.head.appendChild(st); }
   var old = B.querySelector(":scope > .qiSec"); if(old) old.remove();
   var bar = document.createElement("div"); bar.className = "qiSec";
-  bar.innerHTML = [["", "🚇", "Quality Metro"], ["qa", "🛡️", "QA"]].map(function(v){ return '<button class="' + ((o.__qa ? "qa" : "") === v[0] ? 'on' : '') + '" data-sec="' + v[0] + '"><i>' + v[1] + '</i>' + v[2] + '</button>'; }).join("");
+  bar.innerHTML = QI_SECS.map(function(v){ return '<button class="' + (o.__sec === v[0] ? 'on' : '') + '" data-sec="' + v[0] + '"><i>' + v[1] + '</i>' + v[2] + '</button>'; }).join("");
   B.insertBefore(bar, B.firstChild);
-  bar.querySelectorAll("[data-sec]").forEach(function(b){ b.onclick = function(){ o.__qa = b.dataset.sec === "qa" ? 1 : 0; qiList(o); }; }); }
-var qiListQa0 = qiList; qiList = function(o){ if(o.__qa) return qaScreen(o); var r = qiListQa0(o); qiSecBar(o); return r; };
+  bar.querySelectorAll("[data-sec]").forEach(function(b){ b.onclick = function(){ o.__sec = b.dataset.sec; o.__qv = ""; qiList(o); }; }); }
+// Inspection opens on three choices: QA inspection · QC inspection · Quality Metro
+var QI_SECS = [["qa", "🛡️", "QA inspection", "Book, run and report: FRI, PFRI, barcode, label check, CAPA and analytics", "#2f8a14"],
+  ["qc", "🧵", "QC inspection", "Floor checks: cutting, changeover, inline, end-line and packing", "#1f6fb2"],
+  ["mt", "🚇", "Quality Metro", "Every YTM's health and record, PP meeting to container", "#7a4cc2"]];
+function qiHub(o){ sheetTop(); var B = o.querySelector("#yqRpB"); if(!B) return; qiSecBar(o); var bar = B.querySelector(":scope > .qiSec"); if(bar) bar.remove();
+  B.innerHTML = '<div class="qhW"><div class="qhH"><h2>Inspections</h2><p>What do you want to open?</p></div><div class="qhG">' + QI_SECS.map(function(v){ return '<button class="qhC" data-hub="' + v[0] + '" style="--c:' + v[4] + '"><span class="ic">' + v[1] + '</span><b>' + v[2] + '</b><span>' + esc(v[3]) + '</span><em>Open ›</em></button>'; }).join("") + '</div></div>';
+  B.querySelectorAll("[data-hub]").forEach(function(b){ b.onclick = function(){ o.__sec = b.dataset.hub; qiList(o); }; }); }
+// QC inspection: the QC part of "New inspection" (moved here from Quality Metro) and the QC sign-off; its reports list comes next
+function qcScreen(o){ var B = o.querySelector("#yqRpB"); if(!B) return; try{ localStorage.setItem("yqi_qp_tab", "qc"); }catch(e){}
+  qiPick(o); sheetTop(); B = o.querySelector("#yqRpB"); if(!B) return; B.classList.add("qcOn");
+  var h = B.querySelector(".qpH"); if(h) h.remove();
+  var T = document.createElement("div"); T.className = "qcTop"; T.innerHTML = '<div class="t"><b>QC inspection</b><small>Start a floor check. Reports waiting for sign-off are here too.</small></div><button data-qc="sig">📝 Reports to sign</button><button data-qc="my">✍ My signature</button>';
+  B.insertBefore(T, B.firstChild);
+  T.querySelector('[data-qc="sig"]').onclick = function(){ if(typeof qlDash === "function") qlDash(o); };
+  T.querySelector('[data-qc="my"]').onclick = function(){ if(typeof sigManage === "function") sigManage(); };
+  var R = document.createElement("div"); R.className = "qcRep"; R.innerHTML = '<b>QC reports</b>QC inspection reports will show here.'; B.appendChild(R);
+  qiSecBar(o); }
+var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
+  if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
+  if(!o.__sec) return qiHub(o); var r;
+  if(o.__sec === "qa") r = qaScreen(o); else if(o.__sec === "qc") r = qcScreen(o); else { r = qiListQa0(o); qiSecBar(o); }
+  sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); return r; };
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null;
@@ -4272,7 +4293,7 @@ function qaLoad(){ if(window.yqQAStart) return Promise.resolve(); if(QA_JS) retu
   return QA_JS; }
 function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localStorage.getItem(k) || "null"); }catch(e){}
   var mob = qaPhone(); if(!fresh && c && c.e === EMAIL && c.t && !!c.pm === mob) return Promise.resolve(c);
-  return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob})}); })
+  return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
   if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); return; }
@@ -4284,7 +4305,7 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
-    var B2 = o.querySelector("#yqRpB"); if(B2 && o.__qa){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
+    var B2 = o.querySelector("#yqRpB"); if(B2 && o.__sec === "qa"){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
     window.yqQAStart(QA_HOST, QA_OPT);
   }).catch(function(e){ var B2 = o.querySelector("#yqRpB"); if(B2){ B2.innerHTML = '<div class="qaWait err"></div>'; B2.firstChild.textContent = e.message; qiSecBar(o); } });
 }
@@ -5950,7 +5971,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261219-004128", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261219-005350", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

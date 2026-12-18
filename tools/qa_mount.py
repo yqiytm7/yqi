@@ -103,11 +103,17 @@ SHELL = ('<div class="shell"><aside class="rail" aria-label="QA menu"><nav class
 noscr = re.sub(r"<script>[\s\S]*?</script>", "", h)
 css_src = "\n".join(re.findall(r"<style[^>]*>([\s\S]*?)</style>", noscr))
 css, kf = qa_css.scope(css_src)
+# YQI's type: Manrope everywhere (QA used Fraunces / Instrument Sans for headings)
+css = re.sub(r'"?Fraunces"?(,\s*Georgia)?(,\s*serif)?', "Manrope,system-ui,sans-serif", css)
+css = re.sub(r'"Instrument Sans"', "Manrope", css)
+css = css.replace("background-image:radial-gradient(900px 500px at 100% -10%,", "background-image:none;--qa-bg0:radial-gradient(900px 500px at 100% -10%,")
 # the keyframe names are global: rename where the app sets them from script too
 for k in kf:
     body = re.sub(r"(animation(?:Name)?\s*[:=]\s*['\"`][^'\"`]*?)(?<![\w-])%s(?![\w-])" % re.escape(k), r"\1qa-" + k, body)
 EXTRA = r"""
-.yqa{height:auto!important;min-height:calc(100vh - 140px);position:relative;isolation:isolate;border-radius:14px;overflow:clip}
+.yqa{height:auto!important;min-height:calc(100vh - 140px);position:relative;isolation:isolate;background:transparent!important;background-image:none!important}
+.yqa .rail{background:var(--card);border:1px solid var(--line)!important;border-radius:18px;box-shadow:0 10px 30px -22px rgba(20,40,10,.45)}
+.yqa .shell{gap:16px}
 .yqa .shell{min-height:calc(100vh - 140px)}
 .yqa .rail{height:calc(100vh - 140px);top:0}
 .yqa .brand,.yqa .who,.yqa #whob{display:none!important}
