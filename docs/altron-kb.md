@@ -13,10 +13,10 @@
 
 ## Where every number comes from
 - One-liner = weekly Order Book Excel uploaded on the One-liner screen (Quick access → One-liner → Upload one-liner). Gives each YTM: customer, program, floor/unit, PO, qty, cut, packed, exported, planned inspection date, ship date, lines (design / size / set / qty), accessories status. Orders & specs, bookings, inspection forms, cutting line picker and Workload all read it.
-- Workload = sets per week by planned inspection date (or ship date) from the one-liner; shows YTMs, sets, still to pack, customers.
+- Workload = sets per week by planned inspection date (or ship date) from the one-liner; shows YTMs, sets, still to pack, customers. One-liner and Workload are one screen with two tabs (Orders · Workload).
 - Inspection Summary and Quality Intelligence = internal (floor) and external (buyer) inspections from WhatsApp messages tagged #INTERNAL / #EXTERNAL in the inspection groups (server reads every 5 minutes) and from Excel uploads (Import center, Upload file).
 - QC chain reports = filled in the app by QC and production.
-- Wastage = monthly wastage Excel uploaded on the Wastage screen (Upload data, Data check, Upload history, PPT).
+- There is no Wastage screen any more (removed). Cutting wastage still shows inside cutting reports.
 - CAPA tracker and Repacking = entered in the app.
 - Storage: Firebase (all app data). Files (spec PDF, Excel, workspace photos) in Cloudflare D1. No other database or backup copy (Supabase and MongoDB were removed in Dec 2026).
 
@@ -55,12 +55,12 @@ Checklist: line clearance, machine checks (machine no, SPI, needle, thread), mea
 - Guided Final steps: Info → Ready & docs → Sample selection → Product overview → Packaging → Workmanship → Measurements → result.
 
 ## Screens
-- Home: search (YTM, PO, inspection, CAPA no; label scan), alerts, customer and period filter, KPIs (external inspections, pass rate, OQL), cards (Inspections, Inspection Summary, CAPA tracker, Repacking), Needs you, Quick access (Orders & specs, Data & export, Add data, One-liner, Wastage, Workload, Wash QC, People), Settings, Altron button.
-- Inspections → Quality Metro: "The line" of stages PP meeting → sample approval → 1st bulk → cutting → stitching changeover → inline → end-line → packing changeover → packing inspection → internal inspection → repacking → load verification. Colour = health; red tab = lots that skipped the stage. Product health score 0-100 and lot decision: Ready, Partial, Full FRI, Hold and re-inspect, Too few checks. Panels: QC floor, QA lots, Coverage & gates; register with tabs All / My inspections / To assign / Done / Load verification.
+- Home: search (YTM, PO, inspection, CAPA no; label scan), alerts, customer and period filter, KPIs (external inspections, pass rate, OQL), cards (Inspections, Inspection Summary, CAPA tracker, Repacking), Needs you, Quick access (Orders & specs, Data & export, Upload center, One-liner with its Workload tab, Inspection vs loading, People), Settings, Altron button.
+- Inspections → Quality Metro: "The line" of stages PP meeting → sample approval → 1st bulk → cutting → stitching changeover → inline → end-line → packing changeover → packing inspection → internal inspection → repacking → load verification. Colour = health; red tab = lots that skipped the stage. Product health score 0-100 and lot decision: Ready, Partial, Full FRI, Hold and re-inspect, Too few checks. Panels: QC floor, QA lots, Coverage & gates; register with tabs All / My inspections / To assign / Done / Load verification, and a From–To date range. Inspections has only Quality Metro (the QA, QC and SOMS parts were removed).
 - YTM record: required / cut / packed / balance, product health and decision, 'Production chain' strip (every report of the YTM in order from cutting to load verification, tap to open, plus the next stage due), quality coverage per stage, every report per stage.
 - Inspection Summary: overview, factory map, defects Pareto, internal vs external, customers, floor leads, inspection register, actions, reports (daily, month to date, presentation builder), import (WhatsApp paste, Excel).
 - CAPA tracker: 8D, 5 Why, Fishbone (6M), PDCA, A3, FMEA; auto drafts; buyer copy; sign request.
-- Repacking, Chat (QA Alerts posts cutting / QC events automatically), Quality Intelligence dashboard, customer workspace (products, ratings, orders), Data & export, Wastage (monthly review, PPT), Workload (sets planned per week).
+- Repacking, Chat (QA Alerts posts cutting / QC events automatically), Quality Intelligence dashboard, customer workspace (products, ratings, orders), Data & export, One-liner (Orders and Workload tabs), Inspection vs loading (custom From–To loading dates). Bedsure and Target open like every other customer (no separate Bedsure desk or Target Desk).
 - Altron opens as a small card at the bottom-right so the app stays visible while it works; ⤢ makes it full screen, ⤡ makes it small again.
 - QR login: on a computer press 'Log in with phone', scan the QR with the YQI app on a logged-in phone, approve — the computer opens as that user.
 
@@ -78,4 +78,4 @@ Checklist: line clearance, machine checks (machine no, SPI, needle, thread), mea
 - My signature: Inspections → "✍ My signature" → draw once, saved to the account. On a report waiting for you (Signatures), press "Sign with my saved signature": signature, name, role and time go on the report and PDF, the report moves to the next signer and is locked.
 
 - Wash QC (wash lots group) and Demo mode were removed in Dec 2026. Washing will come back later as a QC inspection.
-- Upload center (Home → Quick access): the 5 files that feed every screen — 1 External inspections, 2 Internal inspections (floor Excel/WhatsApp + Inspectorio export), 3 Wastage, 4 One-liner, 5 Loading report. Each card shows the date the data runs to; green = fresh, amber = getting old, red = old.
+- Upload center (Home → Quick access): the 4 files that feed every screen — 1 External inspections, 2 Internal inspections (floor Excel/WhatsApp + Inspectorio export), 3 One-liner, 4 Loading report. Each card shows the date the data runs to; green = fresh, amber = getting old, red = old.

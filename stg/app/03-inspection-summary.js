@@ -641,7 +641,6 @@ function openIS(route){
   (function f(){ var b = document.querySelector('[data-v="insp"]'); if(b){ b.click(); hideGate(); if(route) goRoute(route); return; } if(isOn()){ hideGate(); if(route) goRoute(route); return; } if(++n < 150) setTimeout(f, 100); else hideGate(); })();
 }
 window.yqShowHome = function(){ try{ if(YQBACK.has("is")){ YQBACK.back(); return; } }catch(e){} showHome(true); };
-window.yqGoWastage = function(){ goRoute("import"); var n = 0; (function f(){ var c = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ c = fr.contentDocument.getElementById("yqWcard") || c; }catch(e){} }); if(c && c.offsetParent){ c.scrollIntoView({behavior: "smooth", block: "start"}); return; } if(++n < 40) setTimeout(f, 150); })(); };
 function goRoute(r){ var n = 0; (function f(){ var a = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ var d = fr.contentDocument; if(d && d.getElementById("nav")) a = d.querySelector('a[data-r="' + r + '"]') || a; }catch(e){} }); if(a){ a.click(); return; } if(++n < 80) setTimeout(f, 150); })();
 }
 // ----- upload: one file, rows go into each customer's article list automatically -----
@@ -718,7 +717,7 @@ function showHome(on){
     try{ new MutationObserver(function(rs){ var m = HPX || HOV.x; if(!m || !window.YQE || !Object.keys(m).length) return; for(var i = 0; i < rs.length; i++){ var a = rs[i].addedNodes; for(var j = 0; j < a.length; j++) if(a[j].nodeType === 1){ try{ YQE.apply(h, m); }catch(e){} return; } } }).observe(h, {childList: true, subtree: true}); }catch(e){} }
   HOMEON = !!on; h.style.display = on ? "block" : "none"; try{ document.body.classList.toggle("yqfr", !!on && FRONT); }catch(e){} try{ document.body.classList.toggle("yqh", !!on); }catch(e){}
   var c = $("yqCust"); if(c && on) c.style.display = "none";
-  if(on){ renderHome(); if(!HDATA) loadHomeTry(0); try{ bsPrefetch(); }catch(e){} }
+  if(on){ renderHome(); if(!HDATA) loadHomeTry(0); }
 }
 function goDirect(){
   var fresh = ssGet("yqi_direct") === "bed"; ssSet("yqi_direct", "");
@@ -731,19 +730,18 @@ function goDirect(){
     if(++n < 80) setTimeout(f, 150); })();
   new MutationObserver(function(){ if(armed && document.body.classList.contains("onland")) back(); }).observe(document.body, {attributes: true, attributeFilter: ["class"]});
 }
-function startHome(){ bsPrefetch(); if(ssGet("yqi_tgdesk")){ ssSet("yqi_tgdesk", ""); setTimeout(function(){ try{ tgOpen(); }catch(e){} }, 400); } try{ if(HCUST && !YQBACK.has("hc")) YQBACK.onGesture(function(){ if(HOMEON) setHC("", 1); }, "hc"); }catch(e){} if(!HC) hcLoad().then(function(o){ if(o && HOMEON && (!HDATA || !isRows("is_ext"))) renderHome(); });
+function startHome(){ try{ if(HCUST && !YQBACK.has("hc")) YQBACK.onGesture(function(){ if(HOMEON) setHC("", 1); }, "hc"); }catch(e){} if(!HC) hcLoad().then(function(o){ if(o && HOMEON && (!HDATA || !isRows("is_ext"))) renderHome(); });
   try{ var db = makeDbOnce(); ["is_ext", "is_int", "is_extday", "is_hist", "is_actions", "is_imports"].forEach(function(c){ db.collection(c).onSnapshot(function(){}); }); }catch(e){}
   showHome(true); loadEdits(); loadDash();
   new MutationObserver(function(){ var land = document.body.classList.contains("onland"); if(land && !HOMEON && !window.__yqIsOpening && WS === "_all") showHome(true); }).observe(document.body, {attributes: true, attributeFilter: ["class"]});
 }
 
-// ---------- Inspection Summary add-ons (company version): customer picker in the side panel, wastage by YTM ----------
+// ---------- Inspection Summary add-ons (company version): customer picker in the side panel ----------
 function addonSoon(w){ try{ if(w.__yqAddP) return; w.__yqAddP = 1; }catch(e){ return; } var n = 0; (function f(){ try{ if(w.__yqAdd) return; if(w.document && w.document.getElementById("nav") && w.document.querySelector('[data-p="import"]')){ isAddon(w); return; } }catch(e){ return; } if(++n < 120) setTimeout(f, 250); })(); }
 function isAddon(w){
   try{ if(!w || w.__yqAdd) return; var d = w.document; if(!d || !d.getElementById("nav")) return; w.__yqAdd = 1; }catch(e){ return; }
   var st = d.createElement("style");
-  st.textContent = ".yqcs{margin:4px 2px 14px;padding:10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}.yqcs label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-bottom:6px;font-weight:700}.yqcs select{width:100%;border-radius:9px;border:0;padding:8px 9px;font:700 13px inherit;color:#14263d;background:#fff}.yqcs em{display:block;font-style:normal;font-size:11px;opacity:.7;margin-top:6px}" +
-    ".yqw textarea{width:100%;min-height:110px}.yqw table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}.yqw th,.yqw td{padding:6px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.yqw td select,.yqw td input{font:inherit;padding:4px 6px;border:1px solid var(--line,#d6dbe3);border-radius:7px;max-width:150px}.yqw .bad{color:#b3261e;font-weight:700}.yqw .ok{color:#2f7d1f;font-weight:700}";
+  st.textContent = ".yqcs{margin:4px 2px 14px;padding:10px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}.yqcs label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.75;margin-bottom:6px;font-weight:700}.yqcs select{width:100%;border-radius:9px;border:0;padding:8px 9px;font:700 13px inherit;color:#14263d;background:#fff}.yqcs em{display:block;font-style:normal;font-size:11px;opacity:.7;margin-top:6px}";
   d.head.appendChild(st);
   // 1) customer picker under the logo
   var box = d.createElement("div"); box.className = "yqcs"; box.innerHTML = '<label>Customer</label><select></select><em></em>';
@@ -752,122 +750,9 @@ function isAddon(w){
   sel.onchange = function(){ setCust(sel.value); };
   function fill(){ var names = Object.keys(CUSTS).sort(function(a, b){ return a.toLowerCase() < b.toLowerCase() ? -1 : 1; }); if(ISCUST && names.indexOf(ISCUST) < 0) names.push(ISCUST);
     sel.innerHTML = '<option value="">All customers</option>' + names.map(function(n){ return '<option' + (n === ISCUST ? " selected" : "") + '>' + esc(n) + '</option>'; }).join("");
-    box.querySelector("em").textContent = ISCUST ? "Only " + ISCUST + " · external, internal and wastage" : "Every customer"; }
+    box.querySelector("em").textContent = ISCUST ? "Only " + ISCUST + " · external and internal" : "Every customer"; }
   fill(); CUSTUI.push(fill);
-  // 2) wastage by YTM — paste lines, each YTM goes to its customer and day
-  var imp = d.querySelector('[data-p="import"] .grid');
-  if(imp){
-    var card = d.createElement("div"); card.className = "card yqw"; card.id = "yqWcard"; card.style.marginTop = "14px";
-    card.innerHTML = '<h3>Wastage by YTM <span class="sub">paste YTM numbers with wastage — each one goes to its customer and day by itself</span></h3>' +
-      '<div class="note" style="margin-bottom:8px">One YTM per line, any order, e.g. <b>1533 6.16% 1576 mtr</b> or copy rows from Excel (YTM, Wastage %, Wastage MTR, Remarks). The customer is taken from the external inspection of that YTM.</div>' +
-      '<textarea id="yqwT" placeholder="1533  6.16%  1576  trims short&#10;1395  2.85%  3992"></textarea>' +
-      '<div class="row" style="margin-top:8px;gap:8px;align-items:center"><button class="pri" id="yqwA">Check</button><button id="yqwS" class="hide">Save wastage</button><label class="note" style="margin-left:6px">Day if YTM not found <input type="date" id="yqwD" style="margin-left:4px"></label></div><div class="msg" id="yqwM"></div><div id="yqwP"></div>';
-    imp.parentNode.insertBefore(card, imp.nextSibling);
-    var $w = function(id){ return d.getElementById(id); }, rows = [];
-    try{ $w("yqwD").value = (d.getElementById("day") || {}).value || new Date().toISOString().slice(0, 10); }catch(e){}
-    function ytmMap(){ var m = {}; (isRows("is_ext") || []).forEach(function(r){ var y = String(r.ytm || "").replace(/^0+/, ""); if(!y) return; if(!m[y] || (r.date || "") > (m[y].date || "")) m[y] = r; }); return m; }
-    function num(t){ return parseFloat(String(t).replace(/,/g, "").replace(/[^0-9.\-]/g, "")); }
-    function parse(txt){
-      var M = ytmMap(), out = [], hdr = null;
-      txt.split(/\r?\n/).forEach(function(line){
-        if(!line.trim()) return;
-        var cells = line.indexOf("\t") >= 0 ? line.split("\t") : line.split(/\s{2,}|\s*[;,|]\s*/);
-        var low = line.toLowerCase();
-        if(/ytm/.test(low) && /wast/.test(low) && !/\d{3,}/.test(low.replace(/ytm\s*-?\s*\d/g, ""))){ hdr = cells.map(function(c){ c = c.toLowerCase(); return /ytm/.test(c) ? "y" : /%|pct|percent/.test(c) ? "p" : /mtr|meter|metre/.test(c) ? "m" : /rem|note|comment/.test(c) ? "r" : /cust|buyer/.test(c) ? "c" : ""; }); return; }
-        var o = {ytm: "", pct: null, mtr: null, rem: "", cust: "", line: line};
-        if(hdr){ cells.forEach(function(c, i){ var h = hdr[i]; if(h === "y") o.ytm = String(c).replace(/\D/g, ""); else if(h === "p") o.pct = num(c); else if(h === "m") o.mtr = num(c); else if(h === "r") o.rem = String(c).trim(); else if(h === "c") o.cust = String(c).trim(); }); }
-        else {
-          var toks = line.replace(/ytm\s*[-#:]?\s*/ig, " ").split(/[\s\t,;|]+/).filter(Boolean), rest = [], yi = -1;
-          toks.forEach(function(t, i){ if(yi < 0 && /^\d{3,6}$/.test(t) && M[t.replace(/^0+/, "")]) yi = i; });
-          if(yi < 0) toks.forEach(function(t, i){ if(yi < 0 && /^\d{3,6}$/.test(t)) yi = i; });
-          if(yi >= 0){ o.ytm = toks[yi].replace(/^0+/, ""); toks.splice(yi, 1); }
-          toks.forEach(function(t){
-            var clean = t.replace(/[^0-9.%]/g, "");
-            if(o.pct == null && /%/.test(t) && !isNaN(num(t))){ o.pct = num(t); return; }
-            if(/^\d+(\.\d+)?(m|mtr|mtrs)?$/i.test(t) && clean){ var v = num(t); if(o.pct == null && /\./.test(t) && v < 100 && !/m/i.test(t)){ o.pct = v; return; } if(o.mtr == null){ o.mtr = v; return; } }
-            if(/^(m|mtr|mtrs|meter|meters|wastage|%)$/i.test(t)) return;
-            rest.push(t);
-          });
-          o.rem = rest.join(" ").trim();
-        }
-        if(o.pct != null && o.pct > 0 && o.pct < 1 && !/%/.test(line)) o.pct = o.pct * 100;
-        var hit = M[o.ytm];
-        o.cust = hit ? canonCIS(hit.customer) : (o.cust || "");
-        o.date = hit ? hit.date : $w("yqwD").value; o.unit = hit ? (hit.unit || "") : "";
-        if(hit && o.rem && ckey(o.rem).indexOf(ckey(hit.customer)) === 0) o.rem = o.rem.slice(String(hit.customer).length).trim();
-        out.push(o);
-      });
-      return out;
-    }
-    function canonCIS(n){ return n; }
-    function custOpts(sel){ var c = {}; (isRows("is_ext") || []).forEach(function(r){ if(r.customer) c[r.customer] = 1; }); return '<option value="">— pick —</option>' + Object.keys(c).sort().map(function(n){ return '<option' + (n === sel ? " selected" : "") + '>' + esc(n) + '</option>'; }).join(""); }
-    function show(){
-      if(!rows.length){ $w("yqwP").innerHTML = ""; $w("yqwS").classList.add("hide"); return; }
-      $w("yqwP").innerHTML = '<table><tr><th>YTM</th><th>Customer</th><th>Day</th><th>Wastage %</th><th>Wastage MTR</th><th>Remarks</th><th></th></tr>' + rows.map(function(o, i){
-        return '<tr><td><b>' + esc(o.ytm || "—") + '</b></td><td><select data-i="' + i + '" data-f="cust">' + custOpts(o.cust) + '</select></td><td><input type="date" data-i="' + i + '" data-f="date" value="' + esc(o.date || "") + '"></td><td><input data-i="' + i + '" data-f="pct" value="' + (o.pct != null ? +o.pct.toFixed(2) : "") + '" style="width:70px"></td><td><input data-i="' + i + '" data-f="mtr" value="' + (o.mtr != null ? o.mtr : "") + '" style="width:80px"></td><td><input data-i="' + i + '" data-f="rem" value="' + esc(o.rem) + '"></td><td class="' + (o.cust ? "ok" : "bad") + '">' + (o.cust ? "ready" : "YTM not found — pick customer") + '</td></tr>'; }).join("") + '</table>';
-      $w("yqwP").querySelectorAll("[data-f]").forEach(function(el){ el.onchange = function(){ var o = rows[+el.dataset.i], f = el.dataset.f; o[f] = (f === "pct" || f === "mtr") ? (el.value === "" ? null : num(el.value)) : el.value; show(); }; });
-      $w("yqwS").classList.remove("hide");
-    }
-    $w("yqwA").onclick = function(){ rows = parse($w("yqwT").value); $w("yqwM").textContent = rows.length ? rows.filter(function(o){ return o.cust; }).length + " of " + rows.length + " lines matched to a customer. Check and press Save." : "Nothing found. Paste lines with a YTM number and wastage."; show(); };
-    $w("yqwS").onclick = function(){
-      var ok = rows.filter(function(o){ return o.cust && o.date && (o.pct != null || o.mtr != null); });
-      if(!ok.length){ $w("yqwM").textContent = "Pick a customer and type Wastage % or MTR first."; return; }
-      var byDay = {}; ok.forEach(function(o){ var g = byDay[o.date] = byDay[o.date] || {}; var c = g[o.cust] = g[o.cust] || {list: [], unit: o.unit}; c.list.push(o); if(o.unit && c.unit.indexOf(o.unit) < 0) c.unit = c.unit ? c.unit + "/" + o.unit : o.unit; });
-      $w("yqwM").textContent = "Saving…";
-      Promise.all(Object.keys(byDay).map(function(day){
-        var ex = (isRows("is_extday") || []).filter(function(z){ return (z.date || z._id) === day; })[0];
-        var cust = JSON.parse(JSON.stringify((ex || {}).cust || {}));
-        Object.keys(byDay[day]).forEach(function(n){ var c = byDay[day][n], L = c.list, ps = L.filter(function(o){ return o.pct != null; }), ms = L.filter(function(o){ return o.mtr != null; });
-          var v = Object.assign({}, cust[n] || {});
-          if(ps.length) v.wpct = Math.round(ps.reduce(function(a, o){ return a + o.pct; }, 0) / ps.length * 100) / 10000;
-          if(ms.length) v.wmtr = ms.reduce(function(a, o){ return a + o.mtr; }, 0);
-          var rem = L.map(function(o){ return o.rem; }).filter(Boolean).join("; "); if(rem) v.remarks = rem;
-          if(c.unit && !v.unit) v.unit = c.unit;
-          v.ytms = L.map(function(o){ return {ytm: o.ytm, wpct: o.pct != null ? o.pct / 100 : null, wmtr: o.mtr}; });
-          cust[n] = v; });
-        if(ROLE === "viewer") return Promise.reject(new Error("view only"));
-        return (ISROOT || FS.collection("ws").doc(WS)).collection("is_extday").doc(day).set(enc({date: day, cust: cust}));
-      })).then(function(){ $w("yqwM").innerHTML = '<span class="ok">Saved ✓ ' + ok.length + ' YTM: ' + ok.map(function(o){ return esc(o.ytm + " → " + o.cust); }).join(", ") + '</span>'; rows = []; $w("yqwT").value = ""; show(); }, function(e){ $w("yqwM").textContent = "Not saved: " + (e && e.message || e); });
-    };
-  }
-  try{ var thx = d.createElement("style"); thx.textContent = "#modeBtn,.thpick{display:none!important}#yqWLb{position:fixed!important;left:-9999px!important;bottom:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}"; d.head.appendChild(thx); yqIsTheme(w); if(window.YQLANG && YQLANG !== "en" && window.yqGtLoad) yqGtLoad(d, w); }catch(e){}
+  try{ var thx = d.createElement("style"); thx.textContent = "#modeBtn,.thpick{display:none!important}"; d.head.appendChild(thx); yqIsTheme(w); if(window.YQLANG && YQLANG !== "en" && window.yqGtLoad) yqGtLoad(d, w); }catch(e){}
   if(!ISED){ try{ var ro = d.createElement("style"); ro.textContent = "a[data-r=import],a[data-r=setup],#topImport,#bSave,[data-p=import],[data-p=setup]{display:none!important}"; d.head.appendChild(ro); }catch(e){} }
-  // 3) day list for the wastage report: which customers and YTMs were inspected on a day
-  try{
-    var st2 = d.createElement("style");
-    st2.textContent = "#yqWLb{position:fixed;right:84px;bottom:20px;z-index:9999;border:0;border-radius:999px;padding:10px 15px;background:#2F5A1A;color:#fff;font:800 12.5px Manrope,system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.25);cursor:pointer}" +
-      "#yqWL{position:fixed;right:16px;bottom:16px;z-index:10000;width:min(420px,calc(100% - 32px));max-height:70vh;display:none;flex-direction:column;background:#fff;color:#1f2d17;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.3);font:13px Manrope,system-ui,sans-serif;overflow:hidden}" +
-      "#yqWL .hd{background:#2F5A1A;color:#fff;padding:11px 14px;display:flex;align-items:center;gap:8px}#yqWL .hd b{flex:1;font-size:14px}#yqWL .hd button{background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer}" +
-      "#yqWL .tb{display:flex;gap:6px;align-items:center;padding:10px 14px;border-bottom:1px solid #e6ebe0;flex-wrap:wrap}#yqWL .tb button{border:1px solid #cfd8c4;background:#f6f9f2;border-radius:8px;padding:5px 9px;font:700 12px inherit;cursor:pointer}#yqWL .tb button.on{background:#2F5A1A;color:#fff;border-color:#2F5A1A}#yqWL input{border:1px solid #cfd8c4;border-radius:8px;padding:4px 6px;font:600 12px inherit}" +
-      "#yqWL .bd{overflow:auto;padding:8px 14px}#yqWL .cu{padding:7px 0;border-bottom:1px solid #eef2e8}#yqWL .cu b{display:block}#yqWL .cu span{color:#4c5d43}#yqWL .ft{padding:10px 14px;border-top:1px solid #e6ebe0;display:flex;gap:8px;align-items:center}#yqWL .ft button{background:#2F5A1A;color:#fff;border:0;border-radius:9px;padding:8px 13px;font:800 12.5px inherit;cursor:pointer}#yqWL .ft em{font-style:normal;color:#2f7d1f;font-weight:700}";
-    d.head.appendChild(st2);
-    var wb = d.createElement("button"); wb.id = "yqWLb"; wb.textContent = "📋 Wastage list"; d.body.appendChild(wb);
-    var wl = d.createElement("div"); wl.id = "yqWL"; d.body.appendChild(wl);
-    var wlDay = "", wlNew = null;
-    var dmy2 = function(x){ return x ? x.slice(8, 10) + "-" + x.slice(5, 7) + "-" + x.slice(0, 4) : ""; };
-    var days = function(){ var o = {}; (isRows("is_ext") || []).forEach(function(r){ var x = String(r.date || "").slice(0, 10); if(x) o[x] = 1; }); return Object.keys(o).sort().reverse(); };
-    var group = function(day){ var g = {}; (isRows("is_ext") || []).forEach(function(r){ if(String(r.date || "").slice(0, 10) !== day) return; var c = canonC(r.customer) || "Not recorded", y = String(r.ytm || "").trim(); var e = g[c] = g[c] || []; if(y && e.indexOf(y) < 0) e.push(y); else if(!y) e.push("(no YTM)"); }); return g; };
-    var txt = function(day, g){ var ks = Object.keys(g).sort(); return "Inspections " + dmy2(day) + "\n" + ks.map(function(c, i){ return (i + 1) + ". " + c + " – YTM " + g[c].join(", "); }).join("\n"); };
-    var drawWL = function(){ var D = days(); if(!wlDay) wlDay = D[0] || ""; var g = group(wlDay), ks = Object.keys(g).sort(), n = ks.reduce(function(a, k){ return a + g[k].length; }, 0);
-      wl.innerHTML = '<div class="hd"><b>' + (wlNew ? "Just added · " : "") + 'Customers and YTMs for wastage</b><button id="yqWLx" title="Close">×</button></div>' +
-        '<div class="tb">' + D.slice(0, 3).map(function(x, i){ return '<button data-d="' + x + '"' + (x === wlDay ? ' class="on"' : '') + '>' + (i === 0 ? "Latest " : "") + dmy2(x).slice(0, 5) + '</button>'; }).join("") + '<input type="date" id="yqWLd" value="' + esc(wlDay) + '"></div>' +
-        '<div class="bd">' + (ks.length ? '<div style="color:#62705a;margin-bottom:4px">' + dmy2(wlDay) + ' · ' + ks.length + ' customers · ' + n + ' YTM</div>' + ks.map(function(c){ return '<div class="cu"><b>' + esc(c) + '</b><span>YTM ' + esc(g[c].join(", ")) + '</span></div>'; }).join("") : '<div style="padding:14px 0;color:#62705a">No external inspection on ' + dmy2(wlDay) + '.</div>') + '</div>' +
-        '<div class="ft"><button id="yqWLc">Copy list</button><em id="yqWLm"></em></div>';
-      wl.querySelector("#yqWLx").onclick = function(){ wl.style.display = "none"; wb.style.display = ""; wlNew = null; };
-      wl.querySelectorAll("[data-d]").forEach(function(b){ b.onclick = function(){ wlDay = b.dataset.d; drawWL(); }; });
-      wl.querySelector("#yqWLd").onchange = function(){ wlDay = this.value; drawWL(); };
-      wl.querySelector("#yqWLc").onclick = function(){ var t = txt(wlDay, g), m = wl.querySelector("#yqWLm"); var ok = function(){ m.textContent = "Copied ✓"; }; try{ (w.navigator.clipboard ? w.navigator.clipboard.writeText(t) : Promise.reject()).then(ok, function(){ var ta = d.createElement("textarea"); ta.value = t; d.body.appendChild(ta); ta.select(); d.execCommand("copy"); ta.remove(); ok(); }); }catch(e){} };
-    };
-    var openWL = function(day, isNew){ if(day) wlDay = day; wlNew = isNew || null; drawWL(); wl.style.display = "flex"; wb.style.display = "none"; };
-    wb.onclick = function(){ wlDay = ""; openWL("", false); };
-    // when new external inspections are saved (Excel or WhatsApp text), open the list for that day by itself
-    var seen = null;
-    var watch = function(){ try{ if(!w.document || !w.document.body || !w.document.body.isConnected || !w.frameElement || !w.frameElement.isConnected) return; }catch(e){ return; } var R = isRows("is_ext"); if(!R){ setTimeout(watch, 1500); return; }
-      if(seen === null){ seen = {}; R.forEach(function(r){ seen[r._id] = 1; }); }
-      else { var fresh = R.filter(function(r){ return !seen[r._id]; }); fresh.forEach(function(r){ seen[r._id] = 1; }); if(fresh.length){ var ds = fresh.map(function(r){ return String(r.date || "").slice(0, 10); }).sort(); openWL(ds[ds.length - 1], true); } }
-      setTimeout(watch, 1500); };
-    watch();
-    CUSTUI.push(function(){ if(wl.style.display === "flex") drawWL(); });
-  }catch(e){}
 }
 

@@ -1,8 +1,7 @@
-// YQI API v1 — SAP / Oracle send orders, wastage and loading to YQI by themselves.
+// YQI API v1 — SAP / Oracle send orders and loading to YQI by themselves.
 //   Program calls (header  apiKey: <key>):
 //     GET  /api/v1/ping                 test the key
 //     POST /api/v1/orders               { "orders":  [ ... ] }   one row per YTM line (design / size / set)
-//     POST /api/v1/wastage              { "rows":    [ ... ] }   cutting meters and wastage meters per day
 //     POST /api/v1/loading              { "loads":   [ ... ] }   container loads
 //     GET  /api/v1/requests/{id}        what happened to a request you sent
 //   YQI app calls (header  authorization: Bearer <Firebase sign-in>):
@@ -12,7 +11,7 @@
 // Data a program sends waits in Cloudflare D1 (the "inbox") until the YQI app puts it into the app's data,
 // with the same rules as an Excel upload. Keys are kept only as a SHA-256 hash.
 const PROJECT = "yqi-yunus", OWNER = "yqi.ytm7@gmail.com", MAXB = 900000;
-const LIM = { orders: 3000, wastage: 20000, loading: 3000 };
+const LIM = { orders: 3000, loading: 3000 };
 const JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "apiKey, apikey, content-type, authorization", "access-control-allow-methods": "GET, POST, OPTIONS" };
 const J = (s, b) => new Response(JSON.stringify(b, null, 1), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
@@ -54,7 +53,7 @@ function day(v) {
   return null;
 }
 function check(kind, body) {
-  const list = kind === "orders" ? body.orders : kind === "wastage" ? body.rows : body.loads, key = kind === "orders" ? "orders" : kind === "wastage" ? "rows" : "loads";
+  const list = kind === "orders" ? body.orders : body.loads, key = kind === "orders" ? "orders" : "loads";
   if (!Array.isArray(list)) return { err: E(400, "missing_list", `Send JSON like { "${key}": [ ... ] }.`) };
   if (!list.length) return { err: E(400, "empty", `"${key}" is empty.`) };
   if (list.length > LIM[kind]) return { err: E(413, "too_many_rows", `At most ${LIM[kind]} rows in one request. Send the rest in more requests.`, { max: LIM[kind] }) };
@@ -70,12 +69,6 @@ function check(kind, body) {
         order_date: day(r.order_date), inspection_date: day(r.inspection_date), ship_date: day(r.ship_date), loading_date: day(r.loading_date), year: S(r.year) };
       ["order_date", "inspection_date", "ship_date", "loading_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
       out.push(o);
-    } else if (kind === "wastage") {
-      const d = day(r.date); if (!d) S(r.date) ? bad.push({ row: i, field: "date", problem: "date must be YYYY-MM-DD" }) : miss("date");
-      const ytm = S(r.ytm ?? r.contract_id); if (!ytm) miss("ytm");
-      const m = num("meters", r.meters); if (m == null) miss("meters");
-      const cat = S(r.category); if (!cat) miss("category");
-      out.push({ date: d, customer: S(r.customer), unit: S(r.unit), program: S(r.program), article_group: S(r.article_group), defect: S(r.defect), wastage_type: S(r.wastage_type), category: cat, nature: S(r.nature).toUpperCase(), ytm, inout: S(r.inout), period: S(r.period), segment: S(r.segment), meters: m || 0 });
     } else {
       const d = day(r.date); if (!d) S(r.date) ? bad.push({ row: i, field: "date", problem: "date must be YYYY-MM-DD" }) : miss("date");
       const ytm = S(r.ytm); if (!ytm) miss("ytm");
@@ -138,7 +131,7 @@ export async function onRequest({ request, env, params }) {
     if (!r) return E(404, "not_found", "No request with this id for this key.");
     return J(200, { ok: true, request: { id: r.id, kind: r.kind, rows: r.n, received: new Date(r.at).toISOString(), status: r.st === "new" || r.st === "busy" ? "waiting" : r.st === "done" ? "saved" : "failed", message: r.msg || "", saved_at: r.done_at ? new Date(r.done_at).toISOString() : null } });
   }
-  if (M === "POST" && (path === "orders" || path === "wastage" || path === "loading")) {
+  if (M === "POST" && (path === "orders" || path === "loading")) {
     const txt = await request.text(); if (txt.length > MAXB) return E(413, "too_big", `Request body is over ${MAXB} bytes. Send fewer rows in one request.`);
     let body; try { body = JSON.parse(txt); } catch (e) { return E(400, "bad_json", "The body is not valid JSON."); }
     const c = check(path, body || {}); if (c.err) return c.err;
