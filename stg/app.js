@@ -5556,6 +5556,23 @@ window.yqApiKeys = function(){ if(!OWNER) return; var old = $("yqWst"); if(old) 
       yqApiCall("admin/keys", {method: "POST", body: {name: String(name).trim(), prog: pg}}).then(function(j){ fresh = {name: name, key: j.key}; load(); }).catch(function(e){ toastQ(e.message); }); }); }); };
   }
   draw(); load(); };
+// ===== One-time clean-up (18 Dec 2026, asked by the owner): data of the removed screens (Wastage, Target Desk, Bedsure Amazon catalog, wastage % / MTR in the Inspection Summary) is deleted for good — runs once, on the owner's device =====
+(function(){ var KEY = "cleanup_20261218";
+  async function delCol(ref){ var n = 0; for(;;){ var q = await ref.limit(300).get(); if(q.empty) break; var b = FS.batch(); q.docs.forEach(function(d){ b.delete(d.ref); }); await b.commit(); n += q.size; if(q.size < 300) break; } return n; }
+  async function run(){ var mark = FS.collection("meta").doc(KEY), m = await mark.get(); if(m.exists && m.data().done) return;
+    var out = {};
+    out.wst = await delCol(FS.collection("wst"));
+    out.tgt = await delCol(FS.collection("tgt"));
+    out.amzcat = await delCol(FS.collection("ws").doc("bedsure").collection("amzcat"));
+    var W = await FS.collection("ws").get(), nd = 0;
+    for(var i = 0; i < W.docs.length; i++){ var q = await W.docs[i].ref.collection("is_extday").get();
+      for(var j = 0; j < q.docs.length; j++){ var d = q.docs[j], x = d.data() || {}, cu = x.cust || {}, ch = false, nc = {};
+        Object.keys(cu).forEach(function(k){ var v = Object.assign({}, cu[k] || {}); ["wpct", "wmtr", "ytms"].forEach(function(f){ if(f in v){ delete v[f]; ch = true; } }); nc[k] = v; });
+        if(ch){ x.cust = nc; await d.ref.set(x); nd++; } } }
+    out.extday = nd;
+    await mark.set({done: true, at: Date.now(), by: EMAIL, out: out}); try{ console.log("YQI clean-up done", out); }catch(e){} }
+  var tries = 0; (function go(){ var ok = false; try{ ok = !!(FS && OWNER && EMAIL); }catch(e){} if(ok){ run().catch(function(e){ try{ console.warn("YQI clean-up", e); }catch(x){} }); return; } if(++tries < 60) setTimeout(go, 5000); })();
+})();
 // ---------- Offline: what you save without internet stays on this phone and uploads by itself ----------
 var OBK = "yqi_outbox", OBRUN = 0;
 function obGet(){ try{ return JSON.parse(localStorage.getItem(OBK) || "[]") || []; }catch(e){ return []; } }
@@ -5897,7 +5914,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261218-210201", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261218-210457", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

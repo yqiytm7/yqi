@@ -356,3 +356,20 @@ window.yqApiKeys = function(){ if(!OWNER) return; var old = $("yqWst"); if(old) 
       yqApiCall("admin/keys", {method: "POST", body: {name: String(name).trim(), prog: pg}}).then(function(j){ fresh = {name: name, key: j.key}; load(); }).catch(function(e){ toastQ(e.message); }); }); }); };
   }
   draw(); load(); };
+// ===== One-time clean-up (18 Dec 2026, asked by the owner): data of the removed screens (Wastage, Target Desk, Bedsure Amazon catalog, wastage % / MTR in the Inspection Summary) is deleted for good — runs once, on the owner's device =====
+(function(){ var KEY = "cleanup_20261218";
+  async function delCol(ref){ var n = 0; for(;;){ var q = await ref.limit(300).get(); if(q.empty) break; var b = FS.batch(); q.docs.forEach(function(d){ b.delete(d.ref); }); await b.commit(); n += q.size; if(q.size < 300) break; } return n; }
+  async function run(){ var mark = FS.collection("meta").doc(KEY), m = await mark.get(); if(m.exists && m.data().done) return;
+    var out = {};
+    out.wst = await delCol(FS.collection("wst"));
+    out.tgt = await delCol(FS.collection("tgt"));
+    out.amzcat = await delCol(FS.collection("ws").doc("bedsure").collection("amzcat"));
+    var W = await FS.collection("ws").get(), nd = 0;
+    for(var i = 0; i < W.docs.length; i++){ var q = await W.docs[i].ref.collection("is_extday").get();
+      for(var j = 0; j < q.docs.length; j++){ var d = q.docs[j], x = d.data() || {}, cu = x.cust || {}, ch = false, nc = {};
+        Object.keys(cu).forEach(function(k){ var v = Object.assign({}, cu[k] || {}); ["wpct", "wmtr", "ytms"].forEach(function(f){ if(f in v){ delete v[f]; ch = true; } }); nc[k] = v; });
+        if(ch){ x.cust = nc; await d.ref.set(x); nd++; } } }
+    out.extday = nd;
+    await mark.set({done: true, at: Date.now(), by: EMAIL, out: out}); try{ console.log("YQI clean-up done", out); }catch(e){} }
+  var tries = 0; (function go(){ var ok = false; try{ ok = !!(FS && OWNER && EMAIL); }catch(e){} if(ok){ run().catch(function(e){ try{ console.warn("YQI clean-up", e); }catch(x){} }); return; } if(++tries < 60) setTimeout(go, 5000); })();
+})();
