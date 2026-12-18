@@ -17,3 +17,7 @@
 .one-dot{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;text-decoration:none;border:0;cursor:pointer;font-size:14px}
 .one-none{background:transparent;border:2px dashed var(--line);color:var(--mute)}.one-none:hover{border-color:var(--sky);color:var(--sky)}
 .one-pass{background:var(--passt);color:var(--pass)}.one-fail{background:var(--failt);color:var(--fail)}.one-open{background:var(--ambt);color:var(--amb)}
+
+.one-demo-box{margin:14px 0 0;text-align:center}.one-demo-box small{display:block;color:var(--mute);font-size:12px;margin-top:6px}
+.one-demo-btn{width:100%;padding:13px;border-radius:12px;border:2px solid #3D6B22;background:#CBEA7A;color:#0C1A14;font:700 15px Manrope,system-ui,sans-serif;cursor:pointer}
+body.one-demo .shell::before{content:"Prototype demo · kuch save nahi hota";position:fixed;z-index:50;bottom:10px;right:12px;background:#0C1A14;color:#CBEA7A;font:600 12px Manrope,sans-serif;padding:6px 10px;border-radius:999px}

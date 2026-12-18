@@ -83,6 +83,39 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
  try{var c=ciState();c.type=b.dataset.onetype;c.wf='';if(b.dataset.onepo){c.po=b.dataset.onepo}if(b.dataset.onecust){c.cust=b.dataset.onecust}ciSave()}catch(x){console.warn(x)}
  location.hash='#create'},true);
 
+
+/* ---- demo: see every screen without logging in (prototype only; nothing is saved) ---- */
+function seed(){
+ var C=[['4501','Bedsure','YTM-7 Stitching A','Duvet cover set'],['4502','IKEA','YTM-7 Stitching B','Bath towel'],['4503','Target','YTM-3 Floor 1','Sheet set'],['4504','Walmart','YTM-3 Floor 2','Pillow case'],['4505','Bedsure','YTM-7 Stitching A','Fitted sheet'],['4506','IKEA','YTM-5 Floor 1','Hand towel']];
+ POS=C.map(function(c){return{po:c[0],client:c[1],fac:c[2],addr:'',cat:'Home textile',style:c[3],styleName:c[3],items:[{id:c[0]+'-1',name:c[3],qty:1200}]}});
+ var plan={'4501':[['PPM','Completed','Pass'],['SE','Completed','Pass'],['TR','Completed','Pass'],['AC','Completed','Pass'],['TPR','Completed','Pass'],['PFRI','Completed','Pass'],['FRI','Completed','Pass'],['LVI','In progress']],
+  '4502':[['PPM','Completed','Pass'],['TR','Completed','Fail'],['PTM','Assigned']],
+  '4503':[['PPM','Completed','Pass'],['SE','Completed','Pass'],['TR','Completed','Pass'],['TPR','Completed','Pass'],['PFRI','In progress']],
+  '4504':[['PPM','Assigned']],
+  '4505':[['PPM','Completed','Pass'],['TR','Completed','Pass'],['AC','Completed','Pass'],['TPR','Completed','Pass'],['PFRI','Completed','Pass'],['FRI','Completed','Fail']],
+  '4506':[]};
+ var who=['Ali Raza','Sana Khan'],out=[],d=new Date();
+ POS.forEach(function(po,n){(plan[po.po]||[]).forEach(function(x,k){var dt=new Date(d.getTime()-((8-k)*2+n)*864e5).toISOString().slice(0,10);
+  var i=mkIns(x[0],po,dt,x[1],who[(n+k)%2]);if(x[2]){i.result=x[2];i.done=Date.now()-(8-k)*864e5}i.upd=Date.now()-(8-k)*1e6;i.created=i.upd;i.dummy=true;out.push(i)})});
+ INS=out;
+}
+function startDemo(){
+ try{api=async function(){return {}}}catch(e){}
+ ME={id:'demo',username:'demo@yqi',name:'Demo Admin',role:'admin',active:true,email:'demo@yqi'};
+ try{ROLES=fillR(JSON.parse(JSON.stringify(ROLES0)))}catch(e){}
+ USERS=[ME,{id:'u1',username:'ali@yqi',name:'Ali Raza',role:'inspector',active:true},{id:'u2',username:'sana@yqi',name:'Sana Khan',role:'inspector',active:true}];
+ try{seed()}catch(e){console.warn('one: seed',e)}
+ window.ONE_DEMO=true;document.body.classList.add('one-demo');location.hash='#hub';render();
+}
+function patchLogin(){var w=document.getElementById('lgw');if(!w||w.dataset.one)return;w.dataset.one='1';
+ var t=document.createTreeWalker(w,NodeFilter.SHOW_TEXT),n;while(n=t.nextNode()){if(/YQI INSPECTIONS/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace('YQI INSPECTIONS','YQI · QUALITY INTELLIGENCE');else if(/^\s*Inspections\s*$/.test(n.nodeValue)&&n.parentNode&&/^(EM|SPAN|B)$/.test(n.parentNode.tagName))n.nodeValue=''}
+ var btn=w.querySelector('button[type=submit],#lgbtn')||[].slice.call(w.querySelectorAll('button')).filter(function(b){return /Log in/.test(b.textContent)})[0];
+ var d=document.createElement('div');d.className='one-demo-box';d.innerHTML='<button type="button" class="one-demo-btn" data-onedemo>Demo dekhein · baghair login</button><small>Prototype: demo orders ke saath har screen. Kuch save nahi hota.</small>';
+ if(btn&&btn.parentNode)btn.parentNode.insertBefore(d,btn.nextSibling);else w.appendChild(d)}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-onedemo]')){e.preventDefault();e.stopPropagation();startDemo()}},true);
+try{new MutationObserver(patchLogin).observe(document.getElementById('view')||document.body,{childList:true,subtree:true});patchLogin()}catch(e){}
+if(/[?&]demo\b/.test(location.search)&&(typeof ME==='undefined'||!ME))setTimeout(startDemo,300);
+
 /* one name: YQI */
 try{document.title='YQI';var bn=document.querySelector('.bnm');if(bn)bn.textContent='YQI'}catch(e){}
 try{if(typeof ME!=='undefined'&&ME)render()}catch(e){}
