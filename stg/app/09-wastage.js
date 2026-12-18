@@ -712,7 +712,8 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
     QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
-      repack: function(){ if(typeof repackView === "function") repackView(); }};
+      repack: function(){ if(typeof repackView === "function") repackView(); },
+      onDone: function(x){ try{ qaDoneNote(x); }catch(e){} }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
     window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(qaGo && QA_OPT.go) QA_OPT.go(qaGo);
@@ -1823,3 +1824,35 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
         due.slice(0, 2).reverse().forEach(function(x){ var b = document.createElement("button"); b.className = "yf-ev"; b.innerHTML = '<span class="yf-e" style="background:rgba(217,154,11,.16);color:var(--ea)">' + frI("box") + '</span><span><b></b><small></small></span>'; b.querySelector("b").textContent = "Make the repacking report · " + x.no; b.querySelector("small").textContent = [x.client, x.ytm ? "YTM " + x.ytm : "", "QA " + x.type + " " + (x.result || "")].filter(Boolean).join(" · "); b.onclick = function(){ qaRepack(x); }; ev.insertBefore(b, ev.firstChild); });
         var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
   return r; };
+
+// a QA inspection just finished on this device: tell the people who act on it (phone notification) and refresh the home numbers
+function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0) > 15 * 6e4) return; QAD_AT = 0;
+  var memo = {}; try{ memo = JSON.parse(localStorage.getItem("yqa_ntf") || "{}"); }catch(e){} if(memo[x.id]) return; memo[x.id] = Date.now();
+  Object.keys(memo).forEach(function(k){ if(Date.now() - memo[k] > 30 * 864e5) delete memo[k]; }); try{ localStorage.setItem("yqa_ntf", JSON.stringify(memo)); }catch(e){}
+  if(!window.YQCHAT || !YQCHAT.pushTo) return;
+  var boss = [OWNER_EMAIL].concat(Object.keys(LEVELS.m || {}).filter(function(e){ return LEVELS.m[e] === "auth" || ((LEVELS.du || {})[e] || []).indexOf("lead") >= 0; }));
+  var who = [x.client, x.po, x.style].filter(Boolean).join(" · ");
+  if(x.result === "Fail") YQCHAT.pushTo(boss, "Inspection FAIL · " + (x.no || x.id), "QA " + x.type + " · " + who + " · CAPA in YQI's CAPA tracker");
+  if(qaIsProd(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
+}
+window.yqQAList = function(){ return qaFetch(false).then(function(L){ return (L || []).slice(); }); };
+// Quality Metro + YTM health & record: QA product inspections count as the "Internal inspection" stop of their YTMs (PO → YTM from the one-liner)
+var QA_TT = {FRI: "fri", PFRI: "pfri", RFRI: "reins", TPR: "top", DPI: "dupro", DUPRO: "dupro", PSI: "final", FINAL: "final"};
+function qaPoYtm(){ var M = window.YQOL || {}, ix = {}; Object.keys(M).forEach(function(y){ var x = M[y]; ((x && x.po) || []).forEach(function(p){ p = String(p || "").trim().toUpperCase(); if(p) (ix[p] = ix[p] || []).push(y); }); }); return ix; }
+var trIndexQa0 = trIndex; trIndex = function(){ var IX = trIndexQa0.apply(this, arguments);
+  try{ if(!QAD || !QAD.length) return IX; var pi = qaPoYtm();
+    QAD.forEach(function(q){ if(!qaIsProd(q)) return; var fin = q.status === "Completed" || q.status === "Aborted";
+      var x = {_id: "qa:" + q.id, qa: 1, qaId: q.id, type: QA_TT[String(q.type || "").toUpperCase()] || "final", no: q.no, ytm: q.ytm, st: fin ? "done" : "assigned", res: q.status === "Completed" ? q.result : "", cust: q.client, po: q.po, date: q.date, at: q.upd || q.done, upd: q.upd, doneAt: q.done};
+      var st = trStage(x); if(!st) return; var ys = (pi[String(q.po || "").trim().toUpperCase()] || []).slice(); if(/^\d{3,6}$/.test(String(q.ytm || "")) && ys.indexOf(q.ytm) < 0) ys.push(q.ytm);
+      ys.forEach(function(y0){ var y = trY(y0); if(!y) return; IX.y[y] = IX.y[y] || {}; (IX.y[y][st] = IX.y[y][st] || []).push(x); }); }); }catch(e){}
+  return IX; };
+var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__sec = "qa"; o.__qaGoNext = "#report-" + x.qaId; return qiList(o); } return qiShowQa0.apply(this, arguments); };
+var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ MTC = null; }); return qiListQaF.apply(this, arguments); };
+// Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
+function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
+  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
+  var done = L.filter(function(x){ return x.status === "Completed"; }), p = done.filter(function(x){ return x.result === "Pass"; }).length, fl = done.filter(function(x){ return x.result === "Fail"; }).length, open = L.length - done.length;
+  var types = {}; L.forEach(function(x){ types[x.type] = (types[x.type] || 0) + 1; });
+  return '<div class="yqsec" data-ek="sqa">QA inspections (YQI)</div><div class="kp">' + kpi("QA inspections", QAD ? L.length : "—", "#1f6fb2", HCUST ? "for " + esc(HCUST) : "all customers", Object.keys(types).map(function(k){ return k + " " + types[k]; }).join("\n"), "") +
+    kpi("Completed", QAD ? done.length : "—", "#5BA32A", open + " still open", "", "") + kpi("Passed", QAD ? p : "—", "#5BA32A", pc(p, done.length) + " pass rate", "", "") + kpi("Failed", QAD ? fl : "—", "#c0392b", pc(fl, done.length) + " of completed", "", "") + '</div>'; }
+var qaFetchD0 = qaFetch; qaFetch = function(force){ var had = !!QAD; return qaFetchD0(force).then(function(L){ try{ if(!had && QAD && document.querySelector('[data-ek="sqa"]')) renderHome(); }catch(e){} return L; }); };

@@ -585,6 +585,7 @@ function renderHome0(){
   var nfl = {}; IR.forEach(function(r){ if(r.floor) nfl[r.floor] = 1; });
   x += '<div class="yqsec" data-ek="s2">Internal inspections</div><div class="kp">' + kpi("Internal inspections", it.n, "#2F5A1A", HCUST ? "for " + esc(HCUST) : "all floors", "Floor (internal) inspections in " + rg.lbl, "") + kpi("Internal passed", it.p, "#5BA32A", pc(it.p, it.n) + " pass rate", "", "") + kpi("Internal failed", it.f, "#c0392b", pc(it.f, it.n) + " of internal", "", "") +
     kpi("Floors", Object.keys(nfl).length, "#7DB82E", "with internal data", Object.keys(nfl).slice(0, 12).join("\n"), "") + '</div>';
+  try{ x += qaDashSec(rg, kpi, pc); }catch(e){}
   x += homeTrend(ALLL, INT, rg, today);
   // left card
   var left, list = done;

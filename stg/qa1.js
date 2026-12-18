@@ -21,6 +21,7 @@ const _yqOFF=[];
 function _yqON(t,f,o){const d=t==='visibilitychange'||t==='online'||t==='offline'||t==='selectionchange',on=d?document:_yqSR,g=function(e){if(!_yqR.isConnected)return;return f.call(this,e)};on.addEventListener(t,g,o);_yqOFF.push([on,t,g,o])}
 function _yqTOP(){let p=_yqR.parentElement;while(p&&p!==document.body){const s=getComputedStyle(p).overflowY;if((s==='auto'||s==='scroll')&&p.scrollHeight>p.clientHeight){p.scrollTop=0;return}p=p.parentElement}window.scrollTo(0,0)}
 function _yqPRINT(){document.body.classList.add('yqaprint');_yqR.classList.add('yqprint');setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove('yqaprint');_yqR.classList.remove('yqprint')},300)},30)}
+function _yqDone(k,x){try{if(k==='ins'&&x&&x.status==='Completed'&&_yqO.onDone)_yqO.onDone(JSON.parse(JSON.stringify({id:x.id,no:x.no,type:x.type,result:x.result,client:x.client,po:x.po,style:x.style,line:x.line,inspector:x.inspector,done:x.done,dummy:x.dummy})))}catch(e){}}
 let _yqrel=0;function _yqREL(){const n=Date.now();if(n-_yqrel<20000||!_yqO.relogin)return;_yqrel=n;_yqO.relogin()}
 _yqR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||!_yqR.contains(a)||a.target==='_blank'||a.hasAttribute('download'))return;e.preventDefault();const v=a.getAttribute('href');if(v&&v!=='#')location.hash=v},false);
 
@@ -545,7 +546,7 @@ async function flush(){if(SYNC.busy||!TOKEN||VAS)return;SYNC.busy=true;try{for(c
   if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});if(r.status===401){(SYNC.err='login',_yqREL());break}if(!r.ok&&r.status<500){if(!_bad[id]){_bad[id]=1;toast('A photo was not accepted. It stays on this phone.')}continue}if(!r.ok)throw new Error('server');await outDel(key);const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
   const x=findRec(k,id);if(!x){await outDel(key);continue}
   if(k==='ins'&&x.status==='In progress'&&inspUI()&&Date.now()-(_sent[id]||0)<6e4)continue;
-  const _j=JSON.stringify(x);try{await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j)await outDel(key)}catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){await outDel(key);toast('Not saved: '+e.message);continue}throw e}}
+  const _j=JSON.stringify(x);try{await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j)await outDel(key)}catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){await outDel(key);toast('Not saved: '+e.message);continue}throw e}}
   SYNC.online=true;SYNC.last=Date.now();if(SYNC.err!=='login')SYNC.err='';await cleanDevice()}catch(e){SYNC.online=false}SYNC.busy=false;paintSync()}
 /* finished + uploaded inspections keep photos only in the report (server), never on the phone */
 async function cleanDevice(){for(const i of INS){if(!['Completed','Aborted'].includes(i.status)||OUT.includes('ins:'+i.id))continue;for(const ids of Object.values(i.data.pics||{}))for(const id of ids){if(OUT.includes('photo:'+id))continue;try{if(await idb('photos','get',id)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}}catch{}}}}
@@ -2270,7 +2271,7 @@ function bkParent(){const h=(location.hash||'').slice(1),[r,...x]=h.split('-'),a
  if(r==='config'&&a)return'#config';if(r==='an'&&a)return'#dashboard';if(a&&V[r])return'#'+r;return bkHome()}
 function bkGo(){if(BKS.length){BKGO=true;history.back();setTimeout(()=>{if(BKGO){BKGO=false;location.hash=BKS.pop()||bkHome();bkSave()}},400)}else location.hash=bkParent()}
 function addBack(){if(!ME||PUBTOK)return;const v=$('#view');if(!v||v.querySelector('[data-back]'))return;
- const h=location.hash||'';if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile')return;
+ const h=location.hash||'';if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile'||(h==='#axs'&&_yqR.classList.contains('axsOn')))return;
  const b='<button type="button" class="bkb" data-back aria-label="Back" title="Back">‹</button>',t=v.querySelector('.top');
  if(t&&t.offsetParent){const d=t.firstElementChild;if(d&&d.tagName==='DIV'){d.classList.add('hasbk');d.insertAdjacentHTML('afterbegin',b)}else t.insertAdjacentHTML('afterbegin',b)}else v.insertAdjacentHTML('afterbegin','<div class="bkbar">'+b+'</div>')}
 _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-back]');if(b){e.preventDefault();bkGo()}});
@@ -2736,7 +2737,7 @@ const bcTile=()=>`<a class="bc-tile" href="#axs"><span class="bc-ic">▣</span><
 
 V.axs=()=>{olLoad();bcOnlyMark();const rec=INS.filter(i=>TYPES[i.type]&&TYPES[i.type].acc&&!i.deleted).sort((a,b)=>(b.created||0)-(a.created||0));
  const cards=AXS.map(a=>`<a class="ax-card" href="${a.href}"><span class="bc-ic">${a.ic}</span><span><b>${a.n}</b><small>${a.d}</small></span><span class="ax-n">${rec.filter(i=>i.type===a.k.toUpperCase()).length}</span></a>`).join('');
- const demo=ME&&ME.role==='admin'?`<button type="button" class="btn" data-bcdemo>${rec.some(i=>i.dummy)?'Add demo data again':'Add demo data'}</button>`:'';
+ const demo=false&&ME&&ME.role==='admin'?`<button type="button" class="btn" data-bcdemo>${rec.some(i=>i.dummy)?'Add demo data again':'Add demo data'}</button>`:'';
  const body=`${bcMob()?'':`<div class="top"><div><h1>Accessories inspection</h1><p>Choose the inspection you want to do</p></div><div class="row">${demo}</div></div>`}${bcNet()}${bcInstall()}<div class="ax-grid">${cards}${bcDaily()}</div>${bcmCard()}${bcRecent(rec)}`;
  return bcWrap('Accessories inspection','Choose an inspection',body,'#mobile')};
 
@@ -2960,7 +2961,7 @@ const _bcPS=paintSync;paintSync=function(){_bcPS();const x=_yqID('bcnet');if(x)x
 addEventListener('online',()=>{SYNC.online=true;paintSync();if(!OL.data)olLoad(true)});addEventListener('offline',()=>{SYNC.online=false;paintSync()});
 
 /* install card */
-function bcInstall(){if(isMobDev()||bcApp())return'';
+function bcInstall(){return'';
  return`<div class="card bc-inst"><span class="bc-ic">⤓</span><div><b>Put it on the desktop — works without internet</b><small>Install once while online. The desktop icon opens Accessories inspection, and barcode scanning keeps working when the internet is off.</small></div>${BCI.ev?'<button type="button" class="btn pri" data-bcinst>Install on desktop</button>':BCI.done?'<span class="pill p-pass">Installed</span>':'<small class="bc-man">Chrome: menu <b>⋮</b> → <b>Cast, save and share</b> → <b>Install page as app</b></small>'}</div>`}
 _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-bcinst]');if(!b||!BCI.ev)return;const p=BCI.ev;BCI.ev=null;try{await p.prompt();const r=await p.userChoice;if(r.outcome==='accepted')BCI.done=1}catch(x){}render()});
 
@@ -3668,7 +3669,7 @@ flush=async function(){if(SYNC.busy||!TOKEN)return;SYNC.busy=true;let net=false,
     await outDel(key);ok++;const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
    const x=findRec(k,id);if(!x){await outDel(key);continue}
    if(k==='ins'&&x.status==='In progress'&&inspUI()&&Date.now()-(_sent[id]||0)<6e4&&!SYNC.force)continue;
-   const _j=JSON.stringify(x);await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j){await outDel(key);ok++}
+   const _j=JSON.stringify(x);await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j){await outDel(key);ok++}
   }catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){await outDel(key);toast('Not saved: '+e.message);continue}if(e.status){OUTE[key]='Server error ('+e.status+')';continue}OUTE[key]='No internet';net=true;break}}
  SYNC.online=!net;if(!net){SYNC.last=Date.now();if(SYNC.err!=='login')SYNC.err='';try{await cleanDevice()}catch(e){}}SYNC.busy=false;SYNC.force=false;paintSync();return ok};
 const outOld=()=>{const t=OUT.map(k=>OUTT[k]).filter(Boolean);return t.length?Math.min(...t):0};

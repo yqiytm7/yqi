@@ -1386,6 +1386,7 @@ function renderHome0(){
   var nfl = {}; IR.forEach(function(r){ if(r.floor) nfl[r.floor] = 1; });
   x += '<div class="yqsec" data-ek="s2">Internal inspections</div><div class="kp">' + kpi("Internal inspections", it.n, "#2F5A1A", HCUST ? "for " + esc(HCUST) : "all floors", "Floor (internal) inspections in " + rg.lbl, "") + kpi("Internal passed", it.p, "#5BA32A", pc(it.p, it.n) + " pass rate", "", "") + kpi("Internal failed", it.f, "#c0392b", pc(it.f, it.n) + " of internal", "", "") +
     kpi("Floors", Object.keys(nfl).length, "#7DB82E", "with internal data", Object.keys(nfl).slice(0, 12).join("\n"), "") + '</div>';
+  try{ x += qaDashSec(rg, kpi, pc); }catch(e){}
   x += homeTrend(ALLL, INT, rg, today);
   // left card
   var left, list = done;
@@ -4305,7 +4306,8 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
     QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
-      repack: function(){ if(typeof repackView === "function") repackView(); }};
+      repack: function(){ if(typeof repackView === "function") repackView(); },
+      onDone: function(x){ try{ qaDoneNote(x); }catch(e){} }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
     window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(qaGo && QA_OPT.go) QA_OPT.go(qaGo);
@@ -5416,6 +5418,38 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
         due.slice(0, 2).reverse().forEach(function(x){ var b = document.createElement("button"); b.className = "yf-ev"; b.innerHTML = '<span class="yf-e" style="background:rgba(217,154,11,.16);color:var(--ea)">' + frI("box") + '</span><span><b></b><small></small></span>'; b.querySelector("b").textContent = "Make the repacking report · " + x.no; b.querySelector("small").textContent = [x.client, x.ytm ? "YTM " + x.ytm : "", "QA " + x.type + " " + (x.result || "")].filter(Boolean).join(" · "); b.onclick = function(){ qaRepack(x); }; ev.insertBefore(b, ev.firstChild); });
         var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
   return r; };
+
+// a QA inspection just finished on this device: tell the people who act on it (phone notification) and refresh the home numbers
+function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0) > 15 * 6e4) return; QAD_AT = 0;
+  var memo = {}; try{ memo = JSON.parse(localStorage.getItem("yqa_ntf") || "{}"); }catch(e){} if(memo[x.id]) return; memo[x.id] = Date.now();
+  Object.keys(memo).forEach(function(k){ if(Date.now() - memo[k] > 30 * 864e5) delete memo[k]; }); try{ localStorage.setItem("yqa_ntf", JSON.stringify(memo)); }catch(e){}
+  if(!window.YQCHAT || !YQCHAT.pushTo) return;
+  var boss = [OWNER_EMAIL].concat(Object.keys(LEVELS.m || {}).filter(function(e){ return LEVELS.m[e] === "auth" || ((LEVELS.du || {})[e] || []).indexOf("lead") >= 0; }));
+  var who = [x.client, x.po, x.style].filter(Boolean).join(" · ");
+  if(x.result === "Fail") YQCHAT.pushTo(boss, "Inspection FAIL · " + (x.no || x.id), "QA " + x.type + " · " + who + " · CAPA in YQI's CAPA tracker");
+  if(qaIsProd(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
+}
+window.yqQAList = function(){ return qaFetch(false).then(function(L){ return (L || []).slice(); }); };
+// Quality Metro + YTM health & record: QA product inspections count as the "Internal inspection" stop of their YTMs (PO → YTM from the one-liner)
+var QA_TT = {FRI: "fri", PFRI: "pfri", RFRI: "reins", TPR: "top", DPI: "dupro", DUPRO: "dupro", PSI: "final", FINAL: "final"};
+function qaPoYtm(){ var M = window.YQOL || {}, ix = {}; Object.keys(M).forEach(function(y){ var x = M[y]; ((x && x.po) || []).forEach(function(p){ p = String(p || "").trim().toUpperCase(); if(p) (ix[p] = ix[p] || []).push(y); }); }); return ix; }
+var trIndexQa0 = trIndex; trIndex = function(){ var IX = trIndexQa0.apply(this, arguments);
+  try{ if(!QAD || !QAD.length) return IX; var pi = qaPoYtm();
+    QAD.forEach(function(q){ if(!qaIsProd(q)) return; var fin = q.status === "Completed" || q.status === "Aborted";
+      var x = {_id: "qa:" + q.id, qa: 1, qaId: q.id, type: QA_TT[String(q.type || "").toUpperCase()] || "final", no: q.no, ytm: q.ytm, st: fin ? "done" : "assigned", res: q.status === "Completed" ? q.result : "", cust: q.client, po: q.po, date: q.date, at: q.upd || q.done, upd: q.upd, doneAt: q.done};
+      var st = trStage(x); if(!st) return; var ys = (pi[String(q.po || "").trim().toUpperCase()] || []).slice(); if(/^\d{3,6}$/.test(String(q.ytm || "")) && ys.indexOf(q.ytm) < 0) ys.push(q.ytm);
+      ys.forEach(function(y0){ var y = trY(y0); if(!y) return; IX.y[y] = IX.y[y] || {}; (IX.y[y][st] = IX.y[y][st] || []).push(x); }); }); }catch(e){}
+  return IX; };
+var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__sec = "qa"; o.__qaGoNext = "#report-" + x.qaId; return qiList(o); } return qiShowQa0.apply(this, arguments); };
+var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ MTC = null; }); return qiListQaF.apply(this, arguments); };
+// Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
+function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
+  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
+  var done = L.filter(function(x){ return x.status === "Completed"; }), p = done.filter(function(x){ return x.result === "Pass"; }).length, fl = done.filter(function(x){ return x.result === "Fail"; }).length, open = L.length - done.length;
+  var types = {}; L.forEach(function(x){ types[x.type] = (types[x.type] || 0) + 1; });
+  return '<div class="yqsec" data-ek="sqa">QA inspections (YQI)</div><div class="kp">' + kpi("QA inspections", QAD ? L.length : "—", "#1f6fb2", HCUST ? "for " + esc(HCUST) : "all customers", Object.keys(types).map(function(k){ return k + " " + types[k]; }).join("\n"), "") +
+    kpi("Completed", QAD ? done.length : "—", "#5BA32A", open + " still open", "", "") + kpi("Passed", QAD ? p : "—", "#5BA32A", pc(p, done.length) + " pass rate", "", "") + kpi("Failed", QAD ? fl : "—", "#c0392b", pc(fl, done.length) + " of completed", "", "") + '</div>'; }
+var qaFetchD0 = qaFetch; qaFetch = function(force){ var had = !!QAD; return qaFetchD0(force).then(function(L){ try{ if(!had && QAD && document.querySelector('[data-ek="sqa"]')) renderHome(); }catch(e){} return L; }); };
 // ---------- Repacking report (YQI theme): preview before sending, view, PDF ----------
 function rpNo(x){ var d = x.done ? new Date(x.done) : new Date(); return "RP-" + String(d.getFullYear()).slice(2) + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + String(x._id || "NEW").slice(-4).toUpperCase(); }
 var RRCSS = '.rr{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(20,40,10,.14);font-family:Manrope,Inter,"Segoe UI",system-ui,-apple-system,sans-serif;color:#16230f}.rr *{box-sizing:border-box}.rrH{background:linear-gradient(135deg,#0f2a0d,#1f5a17 70%,#2f7a1c);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:10px}.rrH b{display:block;font:900 22px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1px}.rrH small{font-size:10.5px;opacity:.8}.rrT{text-align:right}.rrT div{font:800 15px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:2px}.rrT span{font-size:12px;opacity:.85}.rrBand{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;background:#f3f8ee;border-bottom:1px solid #e3ebdb;gap:10px}.rrCu{display:flex;gap:10px;align-items:center}.rrCu img,.rrCu i{width:36px;height:36px;border-radius:9px;background:#fff;border:1px solid #dfe7d6;object-fit:contain;display:grid;place-items:center;font:900 17px Inter,"Segoe UI",system-ui,sans-serif;color:#1d6fb0;font-style:normal}.rrCu b{display:block;font-size:16px}.rrCu small{font-size:11px;color:#6b7a60}.rrSt{font:800 12px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1px;padding:6px 12px;border-radius:999px;background:#3d9a1f;color:#fff;white-space:nowrap}.rrSt.due{background:#d99a0b}.rrG{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:#e8eee2;margin:14px 22px 0;border-radius:12px;overflow:hidden;border:1px solid #e8eee2}.rrG div{background:#fff;padding:9px 11px}.rrG small,.rrF small{display:block;font-size:10px;color:#7b8a74;font-weight:700;letter-spacing:.5px;text-transform:uppercase}.rrG b{font-size:13.5px;overflow-wrap:anywhere}.rrK{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 22px 0}.rrK div{background:#f3f8ee;border:1px solid #e3ebdb;border-radius:12px;padding:9px 10px;position:relative}.rrK b{display:block;font:800 20px Inter,"Segoe UI",system-ui,sans-serif;color:#2f6b1c}.rrK small{font-size:11px;color:#55654f;font-weight:700}.rrK em{position:absolute;right:8px;top:8px;font-style:normal;font-size:10.5px;font-weight:800;color:#3d9a1f;background:#e3f4d6;border-radius:6px;padding:1px 5px}.rrS{margin:16px 22px 6px;font:800 11.5px Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:1.4px;color:#4f8a22;text-transform:uppercase}.rrR{margin:0 22px;background:#fbfcf9;border-left:4px solid #3d9a1f;border-radius:8px;padding:9px 13px;font-size:13.5px;line-height:1.55;white-space:pre-wrap}.rrE{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 22px}.rrE a{position:relative;display:block;height:140px;border-radius:10px;overflow:hidden;border:1px solid #e3ebdb;background:#f6f8f3;color:#2f6b1c;text-decoration:none}.rrE img{width:100%;height:100%;object-fit:cover;display:block}.rrE .fl{display:grid;place-items:center;height:100%;font-weight:800;font-size:13px;padding:10px;text-align:center}.rrE span{position:absolute;left:0;right:0;bottom:0;background:rgba(15,36,13,.72);color:#fff;font-size:11px;font-weight:700;padding:4px 7px}.rrF{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:16px 22px 18px;padding-top:12px;border-top:1px dashed #d5ddcc}.rrF b{font-size:13px}.rrF .gen{margin-left:auto;font-size:11px;color:#7b8a74}@media(max-width:560px){.rrG{grid-template-columns:1fr 1fr}.rrK{grid-template-columns:1fr 1fr}.rrE{grid-template-columns:1fr 1fr}.rrH b{font-size:19px}}@media print{body{background:#fff}.rr{box-shadow:none;border-radius:0}}';
@@ -6014,7 +6048,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261219-012701", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261219-015600", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

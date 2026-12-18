@@ -41,7 +41,13 @@ js = must(js, "setInterval(()=>{if(on()&&!CS.pause&&Date.now()-last>IDLE)show()}
 js = must(js, "setTimeout(()=>{try{if(sessionStorage.yqiLock&&on())show()}catch(e){}},1500);", "")
 js = must(js, "window.scrollTo(0,0)", "_yqTOP()", 2)
 js = must(js, "function pushBar(){", "function pushBar(){return '';")   # phone notifications come from YQI
-js = must(js, "autoStatusRun();if(c.capaCreate==='none')return;", "autoStatusRun();return;")   # a failed inspection's CAPA is made in YQI's CAPA tracker
+js = must(js, "autoStatusRun();if(c.capaCreate==='none')return;", "autoStatusRun();return;")
+# a finished inspection, once saved, tells YQI (phone notification for repacking / CAPA)
+js = must(js, "await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{\"data\":'+_j+'}'});", "await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{\"data\":'+_j+'}'});_yqDone(k,x);", 2)
+# Accessories inspection (its own button in YQI): no demo-data button, no "put it on the desktop", no back to the QA dashboard
+js = must(js, "const demo=ME&&ME.role==='admin'?", "const demo=false&&ME&&ME.role==='admin'?")
+js = must(js, "function bcInstall(){if(isMobDev()||bcApp())return'';", "function bcInstall(){return'';")
+js = must(js, "if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile')return;", "if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile'||(h==='#axs'&&_yqR.classList.contains('axsOn')))return;")   # a failed inspection's CAPA is made in YQI's CAPA tracker
 js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
@@ -76,6 +82,7 @@ const _yqOFF=[];
 function _yqON(t,f,o){const d=t==='visibilitychange'||t==='online'||t==='offline'||t==='selectionchange',on=d?document:_yqSR,g=function(e){if(!_yqR.isConnected)return;return f.call(this,e)};on.addEventListener(t,g,o);_yqOFF.push([on,t,g,o])}
 function _yqTOP(){let p=_yqR.parentElement;while(p&&p!==document.body){const s=getComputedStyle(p).overflowY;if((s==='auto'||s==='scroll')&&p.scrollHeight>p.clientHeight){p.scrollTop=0;return}p=p.parentElement}window.scrollTo(0,0)}
 function _yqPRINT(){document.body.classList.add('yqaprint');_yqR.classList.add('yqprint');setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove('yqaprint');_yqR.classList.remove('yqprint')},300)},30)}
+function _yqDone(k,x){try{if(k==='ins'&&x&&x.status==='Completed'&&_yqO.onDone)_yqO.onDone(JSON.parse(JSON.stringify({id:x.id,no:x.no,type:x.type,result:x.result,client:x.client,po:x.po,style:x.style,line:x.line,inspector:x.inspector,done:x.done,dummy:x.dummy})))}catch(e){}}
 let _yqrel=0;function _yqREL(){const n=Date.now();if(n-_yqrel<20000||!_yqO.relogin)return;_yqrel=n;_yqO.relogin()}
 _yqR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||!_yqR.contains(a)||a.target==='_blank'||a.hasAttribute('download'))return;e.preventDefault();const v=a.getAttribute('href');if(v&&v!=='#')location.hash=v},false);
 """
