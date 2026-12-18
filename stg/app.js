@@ -4297,17 +4297,18 @@ function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localSto
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
   var qaGo = o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : ""); o.__qaLast = o.__sec;
-  if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); if(qaGo && QA_OPT && QA_OPT.go) QA_OPT.go(qaGo); return; }
+  var qaAxs = function(){ try{ QA_HOST.shadowRoot.querySelector(".yqa").classList.toggle("axsOn", o.__sec === "axs"); }catch(e){} };
+  if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); qaAxs(); if(qaGo && QA_OPT && QA_OPT.go) QA_OPT.go(qaGo); return; }
   B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o);
   Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api"],
+    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
-    window.yqQAStart(QA_HOST, QA_OPT); if(o.__sec === "axs" && QA_OPT.go) QA_OPT.go("#axs");
+    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(o.__sec === "axs" && QA_OPT.go) QA_OPT.go("#axs");
   }).catch(function(e){ var B2 = o.querySelector("#yqRpB"); if(B2){ B2.innerHTML = '<div class="qaWait err"></div>'; B2.firstChild.textContent = e.message; qiSecBar(o); } });
 }
 
@@ -5972,7 +5973,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261219-010046", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261219-010231", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
