@@ -58,6 +58,13 @@ for f in COPY: shutil.copy(os.path.join(SRC, f), os.path.join(OUT, f))
 # ---------- server: the QA worker answers /qa/api/* inside YQI's Pages Functions
 w = open(os.path.join(SRC, "_worker.js"), encoding="utf-8").read()
 w = must(w, "export default {", "const QAW = {", 1)
+# YQI single sign-in: /api/sso, a view-only role for YQI viewers, and the YQI e-mail link on a QA account
+w = must(w, '  if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });\n',
+         '  if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });\n  if (at("POST", "/sso")) return J(await yqSso(db, req, ip));\n', 1)
+w = must(w, "const ROLES0 = { admin:", 'const ROLES0 = { yqview: { name: "View only (YQI)", field: false, scope: "all", perms: P("view", { users: "none", config: "none", product: "none", accessories: "none", barcode: "none", repacking: "none", assign: "none" }) }, admin:', 1)
+w = must(w, 'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]);',
+         'if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); }', 1)
+w += open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qa_sso.js"), encoding="utf-8").read()
 w += """
 // ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB
 export async function onRequest(ctx) {

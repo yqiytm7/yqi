@@ -6,7 +6,7 @@ const KINDS = ["ins", "capa", "po", "org", "item", "acc", "rpt", "cfg", "lab", "
 const PK = { ins: "inspections", capa: "capa", po: "orders", org: "orgs", item: "items", acc: "acc", rpt: "analytics", lab: "items", sty: "items", mat: "items" };
 const AREAS = ["product", "accessories", "barcode", "repacking", "dashboard", "items", "orders", "ta", "inspections", "assign", "monitor", "capa", "analytics", "orgs", "acc", "users", "config"];
 const P = (d, x = {}) => Object.fromEntries(AREAS.map(k => [k, x[k] || d]));
-const ROLES0 = { admin: { name: "Admin", field: false, scope: "all", perms: P("edit"), locked: true }, planner: { name: "Quality Management", field: false, scope: "all", perms: P("edit", { users: "none", config: "view" }) }, inspector: { name: "QA", field: true, scope: "own", perms: P("none", { product: "edit", accessories: "edit", repacking: "edit" }) }, production: { name: "Production", field: false, scope: "own", perms: P("none", { repacking: "edit" }) }, customer: { name: "Customer (view only)", field: false, scope: "own", perms: P("none") }, barcode: { name: "Barcode scanning only", field: false, scope: "own", perms: P("none", { barcode: "edit" }) }, prodinsp: { name: "Product inspector", field: true, scope: "own", perms: P("none", { product: "edit", repacking: "edit" }) }, accinsp: { name: "Accessories inspector", field: true, scope: "own", perms: P("none", { accessories: "edit", barcode: "edit" }) } };
+const ROLES0 = { yqview: { name: "View only (YQI)", field: false, scope: "all", perms: P("view", { users: "none", config: "none", product: "none", accessories: "none", barcode: "none", repacking: "none", assign: "none" }) }, admin: { name: "Admin", field: false, scope: "all", perms: P("edit"), locked: true }, planner: { name: "Quality Management", field: false, scope: "all", perms: P("edit", { users: "none", config: "view" }) }, inspector: { name: "QA", field: true, scope: "own", perms: P("none", { product: "edit", accessories: "edit", repacking: "edit" }) }, production: { name: "Production", field: false, scope: "own", perms: P("none", { repacking: "edit" }) }, customer: { name: "Customer (view only)", field: false, scope: "own", perms: P("none") }, barcode: { name: "Barcode scanning only", field: false, scope: "own", perms: P("none", { barcode: "edit" }) }, prodinsp: { name: "Product inspector", field: true, scope: "own", perms: P("none", { product: "edit", repacking: "edit" }) }, accinsp: { name: "Accessories inspector", field: true, scope: "own", perms: P("none", { accessories: "edit", barcode: "edit" }) } };
 const fillR = R => { for (const r of Object.values(R)) { const p = r.perms = { ...(r.perms || {}) }; for (const k of ["product", "accessories"]) if (p[k] == null) p[k] = r.field ? "edit" : (p.inspections || "none"); if (p.repacking == null) p.repacking = "edit"; } return R; };
 // The first admin logs in with the password of the earlier version, once; after that this is never used again.
 const OLD = "https://b1bedbe0.yqi-inspections.pages.dev/api/login";
@@ -386,7 +386,7 @@ async function editUser(db, S, id, b) {
   if (b.dismissReset) { delete info.resetReq; delete info.resetNote; }
   if (b.active != null) { if (self && !b.active) throw new E("You cannot disable yourself"); q.push(db.prepare("UPDATE y1_users SET active=?, pending=CASE WHEN ?=1 THEN 0 ELSE pending END WHERE id=?").bind(b.active ? 1 : 0, b.active ? 1 : 0, id)); if (!b.active) kill(); }
   if (b.role != null) { if (!S.roles[b.role] || (b.role === "admin" && !adm)) throw new E("This role cannot be given", 403); if (self) throw new E("You cannot change your own role"); q.push(db.prepare("UPDATE y1_users SET role=? WHERE id=?").bind(b.role, id)); }
-  if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.brands != null) { info.brands = BR(b.profile.brands); kill(); } }
+  if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); } if (b.profile.brands != null) { info.brands = BR(b.profile.brands); kill(); } }
   if (b.profile || b.freePhone || b.dismissReset || b.password != null) q.push(db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(info), id)); if (q.length) await db.batch(q); return { ok: true };
 }
 async function saveRoles(db, S, r) {
@@ -447,6 +447,7 @@ async function pubGet(db, tok, ph, ip) {
 async function handle(req, env, u, ctx) {
   const p = u.pathname.slice(4), m = req.method, db = env.DB, ip = req.headers.get("cf-connecting-ip") || "", at = (a, b) => p === b && m === a; if (!db) throw new E("Database not connected", 503); await ready(db);
   if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });
+  if (at("POST", "/sso")) return J(await yqSso(db, req, ip));
   if (p.startsWith("/v1/") || p.startsWith("/v2/")) return apiIn(req, db, ip, u);
   if (at("POST", "/login")) return J(await login(db, await req.json(), ip));
   if (at("POST", "/bio/new")) return J(await bioNew(db, ip));
@@ -553,6 +554,51 @@ const QAW = {
     try { return await handle(req, env, u, ctx); } catch (e) { if (e instanceof E) return J({ error: e.message }, e.s); if (e instanceof SyntaxError || e instanceof URIError) return J({ error: "Not valid" }, 400); console.log("api", u.pathname, e && e.message); return J({ error: "Server is busy, try again" }, 503); }
   }
 };
+
+// ---- YQI single sign-in (added by tools/qa_build.py): the YQI (Firebase) login opens the QA part. No QA password.
+//   POST /api/sso   authorization: Bearer <Firebase ID token>   body { mob }
+//   Finds the QA user by YQI e-mail (info.yqi, username or info.email). A YQI user without a QA account gets one,
+//   with a QA role from his YQI access level. A YQI user without access in YQI gets no QA session.
+const YQ_PROJECT = "yqi-yunus", YQ_OWNER = "yqi.ytm7@gmail.com", YQ_JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+let YQ_KEYS = null, YQ_KEYS_AT = 0;
+const yqB64 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+async function yqFb(tok) {
+  const [h, p, s] = tok.split("."); if (!h || !p || !s) return null;
+  const head = JSON.parse(new TextDecoder().decode(yqB64(h))), pay = JSON.parse(new TextDecoder().decode(yqB64(p)));
+  if (!YQ_KEYS || Date.now() - YQ_KEYS_AT > 3600e3) { const r = await fetch(YQ_JWKS); if (!r.ok) return null; YQ_KEYS = (await r.json()).keys || []; YQ_KEYS_AT = Date.now(); }
+  const jwk = YQ_KEYS.find(k => k.kid === head.kid); if (!jwk) { YQ_KEYS = null; return null; }
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, yqB64(s), new TextEncoder().encode(h + "." + p)))) return null;
+  if (pay.exp < Date.now() / 1000 || pay.aud !== YQ_PROJECT || pay.iss !== "https://securetoken.google.com/" + YQ_PROJECT || !pay.email_verified) return null;
+  return { email: String(pay.email || "").toLowerCase(), name: T(pay.name || "") };
+}
+const yqFs = v => { if (!v) return null; if ("stringValue" in v) return v.stringValue; if ("booleanValue" in v) return v.booleanValue; if ("integerValue" in v) return +v.integerValue; if ("doubleValue" in v) return v.doubleValue;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(yqFs); if ("mapValue" in v) { const o = {}; for (const [k, x] of Object.entries(v.mapValue.fields || {})) o[k] = yqFs(x); return o; } return null; };
+async function yqLevels(tok) { // read with the user's own sign-in, so Firestore's rules decide what he may see
+  const r = await fetch("https://firestore.googleapis.com/v1/projects/" + YQ_PROJECT + "/databases/(default)/documents/meta/levels", { headers: { authorization: "Bearer " + tok } });
+  if (!r.ok) return null; const d = await r.json(), o = {}; for (const [k, x] of Object.entries(d.fields || {})) o[k] = yqFs(x); return o;
+}
+async function yqSso(db, req, ip) {
+  await slow(db, "sso:" + ip, 120, 6e5);
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), fb = tok.length < 4000 && tok.split(".").length === 3 ? await yqFb(tok).catch(() => null) : null;
+  if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401);
+  const b = await req.json().catch(() => ({})), em = fb.email, own = em === YQ_OWNER;
+  const L = own ? null : await yqLevels(tok).catch(() => null);
+  const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];
+  const yrole = own ? "admin" : lv === "auth" || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
+  if (!yrole) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
+  let u = await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first();
+  if (!u) {
+    const n0 = T(fb.name || b.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
+    if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
+    const info = { empid: "", unit: "", email: em, mobile: "", yqi: em }; if (yrole === "customer") info.brands = BR(cu);
+    u = { id: "u" + rnd(8), username: em, name, role: yrole, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, u);
+    u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first();
+  } else if (u.pending) await db.prepare("UPDATE y1_users SET pending=0, active=1 WHERE id=?").bind(u.id).run(), u.pending = 0, u.active = 1;
+  if (!u.active) throw new E("Your QA account is switched off. Ask the QA admin.", 403);
+  const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
+  const s = await session(db, u, mob); return { token: s.token, me: s.me, mob };
+}
 
 // ---- YQI: this server runs inside YQI at /qa/api/* with its database bound as QADB
 export async function onRequest(ctx) {

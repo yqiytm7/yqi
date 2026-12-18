@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""QA inspections as part of YQI's own page (no iframe, no QA login).
+
+  python3 tools/qa_mount.py            (run tools/qa_build.py first: it makes qa/index.html)
+
+Writes stg/qa1.js: window.yqQAStart(root, opt) puts the QA screens into `root` (an element inside YQI's
+Inspection screen). Its CSS is scoped to .yqa, its events to `root`, its screen changes to an inner
+address (not the browser's #), its sign-in to YQI's (opt.token from /qa/api/sso).
+"""
+import os, re, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qa_css
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+h = open(os.path.join(ROOT, "qa", "index.html"), encoding="utf-8").read()
+
+def must(s, a, b, n=1):
+    c = s.count(a)
+    if c != n: raise SystemExit("qa_mount: expected %d × %r, found %d" % (n, a[:90], c))
+    return s.replace(a, b)
+
+# ---------- scripts: [0] theme  [1] the app  [2] QA repacking (YQI has its own)  [3] install prompt  [4] login dust  [5] loading veil
+scripts = re.findall(r"<script>([\s\S]*?)</script>", h)
+if len(scripts) != 6: raise SystemExit("qa_mount: expected 6 inline scripts, found %d" % len(scripts))
+js = scripts[1]
+
+# ---------- specific changes (on the original text)
+js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.token||''")
+js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
+js = must(js, "TOKEN='';localStorage.removeItem('yqiTok');", "TOKEN='';")
+js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open('yqiqa',1)")
+js = must(js, "const isMobDev=()=>VAM||", "const isMobDev=()=>VAM||!!_yqO.mob;const _isMobDev0=()=>")
+js = must(js, "if(TOKEN&&c&&c.ME){", "if(TOKEN&&c&&c.ME&&(!_yqO.uid||c.ME.id===_yqO.uid)){")
+js = must(js, "if(!ME){document.body.classList.add('insp');if(!$('#lgw')){$('#view').innerHTML=V.login();lgInit()}return}",
+          "if(!ME){_yqR.classList.add('insp');$('#view').innerHTML=V.login();_yqREL();return}")
+js = must(js, "SYNC.err='login'", "(SYNC.err='login',_yqREL())", 5)
+js = must(js, "try{const reg=await navigator.serviceWorker.ready;", "try{const reg=await Promise.reject(new Error('push is YQI\\'s'));")
+js = must(js, "navigator.serviceWorker.register('/qa/sw.js',{scope:'/qa/'}).catch(()=>{});", "0;")
+js = must(js, "setInterval(()=>{flush();if(!document.hidden", "setInterval(()=>{if(!_yqR.isConnected)return;flush();if(!document.hidden")
+js = must(js, "setInterval(()=>{if(on()&&!CS.pause&&Date.now()-last>IDLE)show()},15e3);", "")      # idle lock: YQI has its own
+js = must(js, "setTimeout(()=>{try{if(sessionStorage.yqiLock&&on())show()}catch(e){}},1500);", "")
+js = must(js, "window.scrollTo(0,0)", "_yqTOP()", 2)
+js = must(js, "function pushBar(){", "function pushBar(){return '';")   # phone notifications come from YQI
+js = must(js, "window.print()", "_yqPRINT()", 2)
+js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
+js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
+
+# ---------- general changes: the page is YQI's, the QA part is _yqR
+js = must(js, "const $=s=>document.querySelector(s);", "const $=s=>_yqR.querySelector(s);")
+js = js.replace("document.getElementById(", "_yqID(")
+js = js.replace("document.querySelectorAll(", "_yqR.querySelectorAll(")
+js = js.replace("document.querySelector(", "_yqR.querySelector(")
+js = js.replace("document.body.classList", "_yqR.classList")
+js = js.replace("document.body.appendChild(", "_yqR.appendChild(")
+js = js.replace("getComputedStyle(document.body)", "getComputedStyle(_yqR)")
+js = js.replace(".observe(document.body,", ".observe(_yqR,")
+js = js.replace("document.documentElement", "_yqZ")
+js = js.replace("document.title=", "_yqZ.title=")
+js = js.replace("document.addEventListener(", "_yqON(")
+js = js.replace("document.activeElement", "(_yqSR.activeElement||document.activeElement)")
+js = must(js, "l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);", "l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';_yqSR.appendChild(l);")
+left = [k for k in ("document.addEventListener", "window.addEventListener('hashchange'", "localStorage.getItem('yqiTok')") if k in js]
+if left: raise SystemExit("qa_mount: still there: %r" % left)
+
+PRE = r"""
+const _yqZ={classList:_yqR.classList,style:{},dataset:{},title:''};
+let _yqH='';const _yqHC=[];
+const location={get hash(){return _yqH},set hash(v){v=String(v==null?'':v);if(v&&v[0]!=='#')v='#'+v;if(v==='#')v='';if(v===_yqH)return;_yqH=v;setTimeout(()=>{for(const f of _yqHC){try{f()}catch(e){console.error(e)}}},0)},
+ get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.location.origin},get protocol(){return window.location.protocol},get host(){return window.location.host},get href(){return window.location.origin+'/qa/'+_yqH},
+ reload(){if(_yqO.reload)_yqO.reload()}};
+const history={replaceState(s,t,u){u=String(u==null?'':u);const i=u.indexOf('#');_yqH=i>=0?u.slice(i):''},pushState(s,t,u){this.replaceState(s,t,u)},back(){},get state(){return null}};
+const _yqID=id=>{try{return _yqR.querySelector('#'+CSS.escape(id))}catch(e){return null}};
+const _yqVIS=()=>_yqR.isConnected&&_yqR.offsetParent!==null;
+const _yqOFF=[];
+function _yqON(t,f,o){const d=t==='visibilitychange'||t==='online'||t==='offline'||t==='selectionchange',on=d?document:_yqSR,g=function(e){if(!_yqR.isConnected)return;return f.call(this,e)};on.addEventListener(t,g,o);_yqOFF.push([on,t,g,o])}
+function _yqTOP(){let p=_yqR.parentElement;while(p&&p!==document.body){const s=getComputedStyle(p).overflowY;if((s==='auto'||s==='scroll')&&p.scrollHeight>p.clientHeight){p.scrollTop=0;return}p=p.parentElement}window.scrollTo(0,0)}
+function _yqPRINT(){document.body.classList.add('yqaprint');_yqR.classList.add('yqprint');setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove('yqaprint');_yqR.classList.remove('yqprint')},300)},30)}
+let _yqrel=0;function _yqREL(){const n=Date.now();if(n-_yqrel<20000||!_yqO.relogin)return;_yqrel=n;_yqO.relogin()}
+_yqR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||!_yqR.contains(a)||a.target==='_blank'||a.hasAttribute('download'))return;e.preventDefault();const v=a.getAttribute('href');if(v&&v!=='#')location.hash=v},false);
+"""
+
+POST = r"""
+V.login=m=>'<div class="card" style="margin:24px;text-align:center">'+(m?esc(m):'Opening QA…')+'</div>';lgInit=function(){};
+(function prune(L){for(let i=L.length-1;i>=0;i--){const n=L[i];if(_yqO.drop&&_yqO.drop.includes(n[0]))L.splice(i,1);else if(Array.isArray(n[3]))prune(n[3])}})(TREE);
+_yqO.setToken=t=>{TOKEN=t};_yqO.go=h=>{location.hash=h};_yqO.render=()=>render();_yqO.hash=()=>_yqH;
+_yqO.reboot=async()=>{try{const b=await api('/boot');SYNC.online=true;SYNC.err='';loadData(b,true);await saveCache();startApp();flush()}catch(e){SYNC.online=false;paintSync()}};
+_yqO.stop=()=>{for(const [on,t,g,o] of _yqOFF)on.removeEventListener(t,g,o)};
+"""
+
+js = js.strip()
+assert js.startswith("{") and js.endswith("}")
+body = js[1:-1].rstrip()
+if not body.endswith("boot();"): raise SystemExit("qa_mount: app does not end with boot()")
+body = body[:-len("boot();")] + POST + "boot();\n"
+
+# ---------- markup: the QA shell without its own brand / profile / login
+SHELL = ('<div class="shell"><aside class="rail" aria-label="QA menu"><nav class="nav" id="nav"></nav><div class="syncb" id="syncb"></div>'
+         '<span hidden id="wname"></span><span hidden id="wav"></span><span hidden id="wrole"></span></aside>'
+         '<main id="view" tabindex="-1"></main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>'
+         '<dialog id="dlg"><div class="dlg" id="dlgb"></div></dialog>')
+
+# ---------- css: scoped to .yqa
+noscr = re.sub(r"<script>[\s\S]*?</script>", "", h)
+css_src = "\n".join(re.findall(r"<style[^>]*>([\s\S]*?)</style>", noscr))
+css, kf = qa_css.scope(css_src)
+# the keyframe names are global: rename where the app sets them from script too
+for k in kf:
+    body = re.sub(r"(animation(?:Name)?\s*[:=]\s*['\"`][^'\"`]*?)(?<![\w-])%s(?![\w-])" % re.escape(k), r"\1qa-" + k, body)
+EXTRA = r"""
+.yqa{height:auto!important;min-height:calc(100vh - 140px);position:relative;isolation:isolate;border-radius:14px;overflow:clip}
+.yqa .shell{min-height:calc(100vh - 140px)}
+.yqa .rail{height:calc(100vh - 140px);top:0}
+.yqa .brand,.yqa .who,.yqa #whob{display:none!important}
+.yqa .toast{position:fixed}
+@media(max-width:860px){.yqa{min-height:0;border-radius:0}.yqa .shell{min-height:0}.yqa .rail{height:auto}}
+@media print{.yqa.yqprint{min-height:0;overflow:visible;border-radius:0}}
+"""
+HOSTCSS = ".yqa-host{display:block}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
+FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&display=swap"
+
+out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the QA app (yqi-inspections) — do not edit here. */\n"
+       "(function(){\n"
+       "var CSS=" + json.dumps(css + EXTRA) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
+       "window.yqQAStart=function(_yqH0,_yqO){\n"
+       " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
+       "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"
+       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+CSS+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
+       " var _yqTh=function(){var t=document.documentElement.getAttribute('data-theme');if(t)_yqR.setAttribute('data-theme',t);else _yqR.removeAttribute('data-theme')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});\n"
+       + PRE + body + "\n};\n})();\n")
+dst = os.path.join(ROOT, "stg", "qa1.js")
+open(dst, "w", encoding="utf-8").write(out)
+print("stg/qa1.js", round(len(out) / 1e6, 2), "MB · css", round(len(css) / 1e3), "KB ·", len(kf), "keyframes renamed")
