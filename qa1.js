@@ -6,15 +6,16 @@ var SHELL="<div class=\"shell\"><aside class=\"rail\" aria-label=\"QA menu\"><na
 var FONTS="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap";
 window.yqQAStart=function(_yqH0,_yqO){
  if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}
- _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+YQACSS+'</style><div class="yqa">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');
+ _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+(window.YQSRV?YQACSS.replace(/url\((.?)\/qa\//g,'url($1'+window.YQSRV+'/qa/'):YQACSS)+'</style><div class="yqa">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');
  var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 
 const _yqZ={classList:_yqR.classList,style:{},dataset:{},title:''};
 let _yqH='';const _yqHC=[];
 const location={get hash(){return _yqH},set hash(v){v=String(v==null?'':v);if(v&&v[0]!=='#')v='#'+v;if(v==='#')v='';if(v===_yqH)return;_yqH=v;setTimeout(()=>{for(const f of _yqHC){try{f()}catch(e){console.error(e)}}},0)},
- get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.location.origin},get protocol(){return window.location.protocol},get host(){return window.location.host},get href(){return window.location.origin+'/qa/'+_yqH},
+ get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.YQSRV||window.location.origin},get protocol(){return window.location.protocol},get host(){return this.origin.replace(/^https?:\/\//,'')},get href(){return this.origin+'/qa/'+_yqH},
  reload(){if(_yqO.reload)_yqO.reload()}};
 const history={replaceState(s,t,u){u=String(u==null?'':u);const i=u.indexOf('#');_yqH=i>=0?u.slice(i):''},pushState(s,t,u){this.replaceState(s,t,u)},back(){},get state(){return null}};
+if(window.YQSRV){_yqSR.addEventListener('error',e=>{const t=e.target,s=t&&t.getAttribute&&t.getAttribute('src')||'';if(s.startsWith('/qa/'))t.setAttribute('src',window.YQSRV+s)},true);_yqSR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/qa/"]');if(a)a.setAttribute('href',window.YQSRV+a.getAttribute('href'))},true)}
 const _yqID=id=>{try{return _yqR.querySelector('#'+window.CSS.escape(id))}catch(e){return null}};
 const _yqVIS=()=>_yqR.isConnected&&_yqR.offsetParent!==null;
 const _yqOFF=[];
@@ -3900,7 +3901,7 @@ const nxAll=()=>{const V0=nxVirt();return[...POS.filter(p=>!p.deleted&&!(/^One L
 const nxFind=id=>{const V0=nxVirt();if(V0.M.has(id))return V0.M.get(id);const p=POS.find(x=>x.po===id);if(p&&!/^One Liner/.test(p.source||''))return p;const c=V0.C.get(id);return c?(p&&c.find(x=>x.fac===p.fac))||c[0]:p};
 const nxOf=i=>{const o=i.pos?i.pos[0]:i.po,c=nxVirt().C.get(o);return(c&&(c.find(x=>x.fac===i.fac)||c[0]))||POS.find(x=>x.po===o)};
 const nxId=p=>encodeURIComponent(p.key||p.po),nxNm=p=>esc((p.client||'—')+', '+(p.lab||p.po)),nxDue=p=>p.ol?(p.idt?'inspection '+nxDay(p.idt).toLowerCase():'no date'):'ships '+nxDay(p.ship).toLowerCase(),nxDt=p=>p.ol?p.idt:p.ship;
-let nxT0=0;function nxOl(){olLoad();if(OL.data&&nxV.at!==OL.data.at)nxVirt();if(nxT0||!OL.busy)return;nxT0=setInterval(()=>{if(OL.busy)return;clearInterval(nxT0);nxT0=0;if(_yqVIS()&&/^#(dashboard|orders|po-|new)?/.test(location.hash||'')&&!inspUI()){const a=_yqSR.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))&&!$('#dlg').open)render()}},300)}
+let nxT0=0;function nxOl(){olLoad();if(OL.data&&nxV.at!==OL.data.at)nxVirt();if(nxT0||!OL.busy)return;nxT0=setInterval(()=>{if(OL.busy)return;clearInterval(nxT0);nxT0=0;if(_yqVIS()&&/^(#|$)/.test(location.hash||'')&&!inspUI()){const a=_yqSR.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))&&!$('#dlg').open)render()}},300)}
 const nxOlT=()=>OL.busy&&!OL.data?'Loading the One-liner…':OL.meta?'Packing from the One-liner of '+new Date(OL.meta.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'No One-liner yet';
 const nxMemo=new Map();let nxUse=null;const _nxRen=renderInner;renderInner=function(){nxMemo.clear();nxUse=null;return _nxRen()};
 const nxBy=po=>{if(!nxUse){nxUse=new Map();for(const i of INS)if(!i.deleted)for(const o of i.pos||[i.po]){const L=nxUse.get(o);L?L.push(i):nxUse.set(o,[i])}}return nxUse.get(po)||[]};
