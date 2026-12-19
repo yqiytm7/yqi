@@ -50,9 +50,9 @@ const nxFlow=(t,big)=>{const w=n=>t.q?Math.max(0,Math.min(100,n/t.q*100)):0;retu
 const NXM=[['dashboard','Today',[]],['inspections','Inspections',[['inspections','List'],['offers','Floor offers'],['monitor','Monitor'],['shadow','Shadow audit']]],
  ['orders','Orders',[['orders','Orders'],['items','Items'],['styles','Styles'],['materials','Materials'],['lab','Lab tests'],['ta','T&A']]],
  ['reports','Reports',[['over','Reports']]],
- ['setup','Setup',[['itypes','Inspection types',['config-progs','config-iforms','config-wf','config-qs','cqp']],['lists','Lists',['config-ds']],['acc','Accreditation',['acc']],['help','Guide',['guide','config-dummy']],['app','App settings',['appset']]]]];
+ ['setup','Setup',[['itypes','Inspection types',['config-progs','config-iforms','config-wf','config-qs','cqp']],['lists','Lists',['config-ds']],['help','Guide',['guide','config-dummy']]]]];
 /* these work in the whole app: they stand in YQI's Settings */
-const NXAP=/^#(users|roles|access|orgs|appset|config-(rules|exp|arules|auto|tforms|trules|hooks))$/;V.appset=()=>'';
+const NXAP=/^#(users|roles|access|acc|orgs|appset|config-(rules|exp|arules|auto|tforms|trules|hooks))$/;V.appset=()=>'';
 const NXL={appset:'App settings',users:'Users',roles:'Roles',access:'Join links',acc:'Accreditation',cqp:'Critical points',orgs:'Organizations',guide:'Guide','config-progs':'Customer programs','config-iforms':'Forms','config-wf':'Workflows','config-qs':'Questions','config-ds':'Data lists','config-rules':'Rules','config-exp':'Expiry','config-arules':'Report rules','config-auto':'Automation','config-tforms':'T&A forms','config-trules':'T&A rules','config-hooks':'Webhooks','config-dummy':'Dummy reports'};
 ROUTEP.over='analytics';ROUTEP.new='assign';ROUTEP.offers=ROUTEP.offers||'assign';ROUTEP.access='users';
 const nxCan=r=>{const b=r.startsWith('config')?'config':r;if(['roles','access','appset'].includes(r)&&ME.role!=='admin')return false;if(r==='appset')return!!_yqO.appSettings;if(r==='shadow')return isLeadMe();if(!V[b]&&!V[r])return false;const p=routePerm(b);return!p||p!=='__no'&&can(p)};
