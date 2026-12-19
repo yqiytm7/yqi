@@ -55,6 +55,11 @@ js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
 
+# an inspection deleted in the office leaves the QA's phone too
+js = must(js, "const mine=INS.filter(i=>i.inspector===m.user&&i.status!=='New');", "const mine=INS.filter(i=>!i.deleted&&i.inspector===m.user&&i.status!=='New');")
+js = must(js, "mine=INS.filter(i=>i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');", "mine=INS.filter(i=>!i.deleted&&i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');")
+js = must(js, "INS.filter(i=>i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length", "INS.filter(i=>!i.deleted&&i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length")
+
 # ---------- general changes: the page is YQI's, the QA part is _yqR
 js = must(js, "const $=s=>document.querySelector(s);", "const $=s=>_yqR.querySelector(s);")
 js = js.replace("document.getElementById(", "_yqID(")
