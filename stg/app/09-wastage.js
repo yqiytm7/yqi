@@ -230,7 +230,13 @@ function trStage(x){ if(x.type === "old") return x.stage; if(x.type === "co") re
 function trOl(y){ var M = window.YQOL || (typeof OL !== "undefined" ? OL : null) || {}; return M[y] || null; }
 function trProg(x){ var o = trOl(trY(x.ytm)); return trK((o && o.cust) || x.cust) + "|" + trK((o && o.prog) || String(x.design || "").split(" · ")[0]); }
 var TRW = {}, TRWP = null;
-function trWashLoad(){ if(TRWP) return TRWP; TRWP = olCol().doc("_wash").get().then(function(d){ TRW = (d && d.exists && d.data().m) || {}; return TRW; }).catch(function(){ TRW = {}; return TRW; }); return TRWP; }
+// read what this device already has (a few ms) and ask the server at the same time; "later" runs only when the server has something else
+function fsQuick(q, later){ var net = q.get(), c; try{ c = q.get({source: "cache"}); }catch(e){ return net; }
+  return c.then(function(s){ if(s.docs && !s.docs.length) return net; net.then(function(n){ if(later && fsSig(n) !== fsSig(s)) later(n); }).catch(function(){}); return s; }, function(){ return net; }); }
+function fsSig(s){ return JSON.stringify(s.docs ? s.docs.map(function(d){ return [d.id, d.data()]; }) : [s.exists, s.exists ? s.data() : 0]); }
+// newer data arrived while Quality Metro is open: draw it again once, in place
+var MTFT = 0; function mtFresh(){ MTC = null; clearTimeout(MTFT); MTFT = setTimeout(function(){ var o = $("yqSh"), X = o && o.__sec === "mt" && !o.__qv && o.querySelector("#yqRpB .mtX"); if(!X || (document.activeElement && X.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) return; var sc = [], e = X; while(e && e !== document.documentElement){ if(e.scrollTop) sc.push([e, e.scrollTop]); e = e.parentElement; } qiList(o); sc.forEach(function(z){ z[0].scrollTop = z[1]; }); }, 350); }
+function trWashLoad(){ if(TRWP) return TRWP; var rd = function(d){ TRW = (d && d.exists && d.data().m) || {}; return TRW; }; TRWP = fsQuick(olCol().doc("_wash"), function(d){ rd(d); mtFresh(); }).then(rd).catch(function(){ TRW = {}; return TRW; }); return TRWP; }
 function trWashAuto(o){ if(!o) return ""; var s = [o.ssub, o.stype, o.prog].concat(o.qual || []).join(" "); if(/pre-?cut\s*wash/i.test(s)) return "pre"; if(/wash/i.test(s) && !/unwash|non-?wash|no wash/i.test(s)) return "yes"; return ""; }
 function trWashSet(o){ if(!o) return ""; var kc = trK(o.cust) + "|*", kp = trK(o.cust) + "|" + trK(o.prog); return TRW[kp] || TRW[kc] || ""; }
 function trWash(o){ if(!o) return ""; var m = trWashSet(o); if(m) return m; return trWashAuto(o); }
@@ -703,13 +709,16 @@ function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getEl
 function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
-  if(!o.__sec) return qiHub(o); var r;
+  if(!o.__sec){ qiWarm(o); return qiHub(o); } var r;
+  if(o.__ld && (o.__sec === "mt" || o.__sec === "qc")){ var sc0 = o.__sec; if(B) B.innerHTML = '<div class="qaWait">Loading…</div>'; o.__ld.then(function(){ o.__ld = null; if(o.__sec === sc0 && $("yqSh") === o) qiList(o); }, function(e){ o.__ld = null; if(o.__sec === sc0 && B){ B.innerHTML = '<div class="qaWait err"></div>'; B.firstChild.textContent = errTxt(e); } }); return; }
   if(o.__sec === "qa" || o.__sec === "axs") r = qaScreen(o); else if(o.__sec === "qc") r = qcScreen(o); else { r = qiListQa0(o); qiSecBar(o); }
   // back from a section goes to the three choices (added after any clean-up of the back steps has finished)
   var sec = o.__sec; if(sec === "qc") return r; if(sec === "qa" || sec === "axs"){ setTimeout(function(){ qaStep(o); }, 390); return r; } setTimeout(function(){ if(o.__sec === sec && document.getElementById("yqSh") === o) sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); }, 450); return r; };
+// while the four choices are on the screen, get QA and Quality Metro ready
+var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(function(){ if(isQcOnly()) return; qaLoad().catch(function(){}); try{ qaSso(false).catch(function(){}); }catch(e){} Promise.resolve(o.__ld).then(function(){ return Promise.all([mtData(), hlDecLoad()]); }).catch(function(){ QIWARM = 0; }); }, 250); }
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
-var QA_JS = null, QA_HOST = null, QA_OPT = null;
+var QA_JS = null, QA_HOST = null, QA_OPT = null, QA_BOOT = null, QA_SEC = "";
 function qaPhone(){ return /Android|iPhone|iPod|Mobile|iPad|Tablet/i.test(navigator.userAgent) || (matchMedia("(pointer:coarse)").matches && (innerWidth < 900 || Math.min(screen.width, screen.height) <= 820)); }
 function qaLoad(){ if(window.yqQAStart) return Promise.resolve(); if(QA_JS) return QA_JS;
   QA_JS = new Promise(function(ok, no){ var a = document.querySelector('script[src*="app.js"]'), src = a ? a.getAttribute("src").replace(/app\.js/, "qa1.js") : "qa1.js";
@@ -720,11 +729,14 @@ function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localSto
   return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
-  var qaGo = o.__qaGoNext || (o.__sec === "axs" ? "#axs" : (o.__qaLast === "axs" ? "#dashboard" : "")); o.__qaGoNext = ""; o.__qaLast = o.__sec;
-  var qaAxs = function(){ try{ QA_HOST.shadowRoot.querySelector(".yqa").classList.toggle("axsOn", o.__sec === "axs"); }catch(e){} };
-  if(QA_HOST){ B.innerHTML = ""; B.appendChild(QA_HOST); qiSecBar(o); qaAxs(); if(qaGo && QA_OPT && QA_OPT.go) QA_OPT.go(qaGo); return; }
+  // one QA program serves two sections: which one is open is kept for the whole page, not for this sheet
+  // (a new sheet used to forget it, so QA inspection opened on the Accessories page where it was left)
+  var show = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if(!b2 || (sec !== "qa" && sec !== "axs")) return; var go = o.__qaGoNext || ""; o.__qaGoNext = ""; if(QA_HOST.parentNode !== b2){ b2.innerHTML = ""; b2.appendChild(QA_HOST); } qiSecBar(o);
+    var sw = QA_SEC !== sec; QA_SEC = sec; if(QA_OPT.section) QA_OPT.section(sec === "axs", sw, go); else if(go) QA_OPT.go(go); };
+  if(QA_HOST && !QA_BOOT) return show(o);
   B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o);
-  Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
+  if(QA_BOOT) return;   // still starting: it opens the section that is chosen when it is ready
+  QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
     QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
@@ -732,16 +744,16 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
       repack: function(){ if(typeof repackView === "function") repackView(); },
       onDone: function(x){ try{ qaDoneNote(x); }catch(e){} }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
-    var B2 = o.querySelector("#yqRpB"); if(B2 && (o.__sec === "qa" || o.__sec === "axs")){ B2.innerHTML = ""; B2.appendChild(QA_HOST); qiSecBar(o); }
-    window.yqQAStart(QA_HOST, QA_OPT); qaAxs(); if(qaGo && QA_OPT.go) QA_OPT.go(qaGo);
-  }).catch(function(e){ var B2 = o.querySelector("#yqRpB"); if(B2){ B2.innerHTML = '<div class="qaWait err"></div>'; B2.firstChild.textContent = e.message; qiSecBar(o); } });
+    var o2 = $("yqSh"), b3 = o2 && (o2.__sec === "qa" || o2.__sec === "axs") && o2.querySelector("#yqRpB"); if(b3){ b3.innerHTML = ""; b3.appendChild(QA_HOST); }
+    window.yqQAStart(QA_HOST, QA_OPT); QA_BOOT = null; QA_SEC = ""; if(b3) show(o2);
+  }).catch(function(e){ QA_BOOT = null; QA_HOST = null; var o2 = $("yqSh"), b3 = o2 && (o2.__sec === "qa" || o2.__sec === "axs") && o2.querySelector("#yqRpB"); if(b3){ b3.innerHTML = '<div class="qaWait err"></div>'; b3.firstChild.textContent = e.message; qiSecBar(o2); } });
 }
 
 // ---------- Inspectorio internal FRI: upload the export, show in the tracker, YTM-wise inspected vs shipped ----------
 var FRICOL = function(){ return FS.collection("ws").doc("_all").collection("is_fri"); }, FRIL = null, FRIP = null;
 var FRIALL = false;
 // most screens need only recent Inspectorio inspections; "Internal inspection vs loading" asks for all (all = true)
-function friLoad(force, all){ if(all && !FRIALL){ force = true; } if(FRIL && !force) return Promise.resolve(FRIL); if(FRIP && !force) return FRIP; var wantAll = !!(all || FRIALL), q0 = wantAll ? FRICOL() : FRICOL().where("day", ">=", new Date(Date.now() - 150 * 864e5).toISOString().slice(0, 10)); FRIALL = wantAll; FRIP = q0.get().then(function(q){ var L = []; q.docs.forEach(function(d){ var m = (d.data() || {}).m || {}; Object.keys(m).forEach(function(k){ var r = m[k]; r.it = (r.it || []).map(function(t){ if(typeof t !== "string") return t; var a = t.split("\t"); return [a[0], a[1], a[2], +a[3] || 0, +a[4] || 0, +a[5] || 0]; }); L.push(r); }); }); var U = {}; L.forEach(function(r){ var k = r.n || r.i; if(!U[k] || (r.up || 0) > (U[k].up || 0)) U[k] = r; }); L = Object.keys(U).map(function(k){ return U[k]; }); FRIL = L; return L; }).catch(function(){ FRIL = FRIL || []; return FRIL; }); return FRIP; }
+function friLoad(force, all){ if(all && !FRIALL){ force = true; } if(FRIL && !force) return Promise.resolve(FRIL); if(FRIP && !force) return FRIP; var wantAll = !!(all || FRIALL), q0 = wantAll ? FRICOL() : FRICOL().where("day", ">=", new Date(Date.now() - 150 * 864e5).toISOString().slice(0, 10)); FRIALL = wantAll; var friRd = function(q){ var L = []; q.docs.forEach(function(d){ var m = (d.data() || {}).m || {}; Object.keys(m).forEach(function(k){ var r = m[k]; r.it = (r.it || []).map(function(t){ if(typeof t !== "string") return t; var a = t.split("\t"); return [a[0], a[1], a[2], +a[3] || 0, +a[4] || 0, +a[5] || 0]; }); L.push(r); }); }); var U = {}; L.forEach(function(r){ var k = r.n || r.i; if(!U[k] || (r.up || 0) > (U[k].up || 0)) U[k] = r; }); L = Object.keys(U).map(function(k){ return U[k]; }); FRIL = L; return L; }; FRIP = (force || wantAll ? q0.get() : fsQuick(q0, function(q){ if(FRIALL !== wantAll) return; friRd(q); mtFresh(); })).then(friRd).catch(function(){ FRIL = FRIL || []; return FRIL; }); return FRIP; }
 function friYtm(it, po){ var m = String(it || "").match(/^\s*(\d{2,5})\s*\//); return m ? m[1] : ""; }
 function friRecs(){ var out = []; (FRIL || []).forEach(function(r){ var by = {}; (r.it || []).forEach(function(i){ var y = friYtm(i[0]) || (r.y || [])[0] || ""; if(!y) return; var b = by[y] = by[y] || {rq: 0, aq: 0, oq: 0}; b.rq += +i[5] || 0; b.aq += +i[4] || 0; b.oq += +i[3] || 0; });
   Object.keys(by).forEach(function(y){ out.push({_id: "fri:" + r.n + ":" + y, type: /^fri$/i.test(r.t) ? "fri" : "pfri", src: "io", no: "IO " + r.n, ytm: y, cust: r.c, design: r.s, date: r.sd || "", lot: by[y].rq, aq: by[y].aq, oq: by[y].oq, res: /fail/i.test(r.r) ? "Fail" : /pass/i.test(r.r) ? "Pass" : r.r, st: "done", insp: r.a, email: r.a, at: r.up || r.cr, upd: r.up || r.cr, fri: r}); }); }); return out; }
@@ -936,7 +948,7 @@ function hlCalc(y, IX){ var r = trRow(y, IX), due = 0, done = 0, L = [], P = {},
   return {y: y, h: h, b: b, nY: nY, cov: cov, def: def, aql: aql, rep: rep, top: top ? top + " · " + P[top].q + " pcs in " + P[top].r + " check" + (P[top].r > 1 ? "s" : "") : "", act: act, trig: trig, n: L.length, r: r}; }
 function hlMetro(r){ var S = TR_ST, n = S.length, w = 100 / (n - 1), col = {d: "var(--g)", f: "var(--r)", old: "#d99a0b", b: "var(--r)", w: "var(--b)", na: "var(--rail)", "": "var(--rail)"};
   return '<div style="overflow-x:auto;overflow-y:hidden;padding-bottom:4px"><div style="min-width:640px"><svg class="ivMet" viewBox="0 0 1000 80" preserveAspectRatio="none"><line x1="20" y1="28" x2="980" y2="28" stroke="var(--rail)" stroke-width="8" stroke-linecap="round"/></svg><div style="display:grid;grid-template-columns:repeat(' + n + ',minmax(0,1fr));margin-top:-62px;position:relative">' + S.map(function(t, i){ var v = r.S[i]; return '<div style="text-align:center"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:' + (col[v] || "var(--rail)") + ';border:3px solid var(--pn);box-shadow:' + (v === "f" || v === "b" ? "0 0 0 4px color-mix(in srgb,var(--r) 25%,transparent)" : "none") + '"></span><div style="font:700 10px Inter;color:var(--mu);margin-top:8px;line-height:1.2">' + esc(TR_SH[t[0]] || t[1]) + '</div></div>'; }).join("") + '</div></div></div><div class="ivMu" style="margin:10px 0 8px">Green done · red failed or skipped (SOP) · amber old software · blue next</div>'; }
-var HLD = null; function hlDecLoad(){ if(HLD) return Promise.resolve(HLD); return FS.collection("ws").doc("_all").collection("is_health").get().then(function(q){ HLD = {}; q.docs.forEach(function(d){ HLD[d.id] = d.data(); }); return HLD; }).catch(function(){ HLD = {}; return HLD; }); }
+var HLD = null; function hlDecLoad(){ if(HLD) return Promise.resolve(HLD); var rd = function(q){ HLD = {}; q.docs.forEach(function(d){ HLD[d.id] = d.data(); }); return HLD; }; return fsQuick(FS.collection("ws").doc("_all").collection("is_health"), function(q){ rd(q); mtFresh(); }).then(rd).catch(function(){ HLD = {}; return HLD; }); }
 function hlDecSave(y, d){ d.by = EMAIL; d.name = typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""; d.at = Date.now(); HLD = HLD || {}; HLD[y] = d; return FS.collection("ws").doc("_all").collection("is_health").doc(String(y)).set(d); }
 function hlView(o, back){ var bk = back || o.__hlBack || function(){ qiList(o); }; o.__hlBack = bk; sheetStep(o, bk); ivCss(); var B = o.querySelector("#yqRpB"), F = o.__hl = o.__hl || {cu: "", pg: "", b: -1, sel: "", q: ""}; B.innerHTML = '<div class="ivX"><div class="ivC">Scoring every running order…</div></div>';
   Promise.all([olLoad(), trWashLoad(), trRpLoad(), hlDecLoad()]).then(function(){ var IX = trIndex(), M = window.YQOL || {}, set = {};
@@ -1864,7 +1876,7 @@ var trIndexQa0 = trIndex; trIndex = function(){ var IX = trIndexQa0.apply(this, 
       ys.forEach(function(y0){ var y = trY(y0); if(!y) return; IX.y[y] = IX.y[y] || {}; (IX.y[y][st] = IX.y[y][st] || []).push(x); }); }); }catch(e){}
   return IX; };
 var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__sec = "qa"; o.__qaGoNext = "#report-" + x.qaId; return qiList(o); } return qiShowQa0.apply(this, arguments); };
-var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ MTC = null; }); return qiListQaF.apply(this, arguments); };
+var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ if(QAD && QAD.length) mtFresh(); }); return qiListQaF.apply(this, arguments); };
 // Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
 function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
   var L = (QAD || []).filter(function(x){ var d = x.date || ""; return (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });

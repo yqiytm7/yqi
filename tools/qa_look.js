@@ -25,7 +25,10 @@ const nxAll=()=>{const V0=nxVirt();return[...POS.filter(p=>!p.deleted&&!(/^One L
 const nxFind=id=>{const V0=nxVirt();if(V0.M.has(id))return V0.M.get(id);const p=POS.find(x=>x.po===id);if(p&&!/^One Liner/.test(p.source||''))return p;const c=V0.C.get(id);return c?(p&&c.find(x=>x.fac===p.fac))||c[0]:p};
 const nxOf=i=>{const o=i.pos?i.pos[0]:i.po,c=nxVirt().C.get(o);return(c&&(c.find(x=>x.fac===i.fac)||c[0]))||POS.find(x=>x.po===o)};
 const nxId=p=>encodeURIComponent(p.key||p.po),nxNm=p=>esc((p.client||'—')+', '+(p.lab||p.po)),nxDue=p=>p.ol?(p.idt?'inspection '+nxDay(p.idt).toLowerCase():'no date'):'ships '+nxDay(p.ship).toLowerCase(),nxDt=p=>p.ol?p.idt:p.ship;
-let nxT0=0;function nxOl(){olLoad();if(OL.data&&nxV.at!==OL.data.at)nxVirt();if(nxT0||!OL.busy)return;nxT0=setInterval(()=>{if(OL.busy)return;clearInterval(nxT0);nxT0=0;if(_yqVIS()&&/^(#|$)/.test(location.hash||'')&&!inspUI()){const a=_yqSR.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))&&!$('#dlg').open)render()}},300)}
+/* the One-liner kept on this device shows first; it is downloaded again only when a newer one was uploaded */
+let nxKv=0;const _nxOlL=olLoad;olLoad=function(f){if(nxKv||OL.data||OL.busy)return _nxOlL(f);nxKv=1;OL.busy='kv';kvGet('olc').then(async c=>{if(c&&c.z&&c.meta&&!OL.data){const d=olUnpack(JSON.parse(await ungz(c.z)));OL.meta=c.meta;OL.data=d}}).catch(()=>{}).finally(()=>{OL.busy='';_nxOlL(f);if(OL.data)nxOlR()})};
+const nxOlR=()=>{if(ME&&_yqVIS()&&/^(#|$)/.test(location.hash||'')&&!inspUI()){const a=_yqSR.activeElement;if(!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))&&!$('#dlg').open)render()}};
+let nxT0=0;function nxOl(){olLoad();if(OL.data&&nxV.at!==OL.data.at)nxVirt();if(nxT0||!OL.busy)return;nxT0=setInterval(()=>{if(OL.busy)return;clearInterval(nxT0);nxT0=0;nxOlR()},300)}
 const nxOlT=()=>OL.busy&&!OL.data?'Loading the One-liner…':OL.meta?'Packing from the One-liner of '+new Date(OL.meta.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'No One-liner yet';
 const nxMemo=new Map();let nxUse=null;const _nxRen=renderInner;renderInner=function(){nxMemo.clear();nxUse=null;return _nxRen()};
 const nxBy=po=>{if(!nxUse){nxUse=new Map();for(const i of INS)if(!i.deleted)for(const o of i.pos||[i.po]){const L=nxUse.get(o);L?L.push(i):nxUse.set(o,[i])}}return nxUse.get(po)||[]};
@@ -91,6 +94,10 @@ _yqO.back=()=>{if(nxFo){nxFoClose();return true}if(_yqR.classList.contains('nxFS
  if(inspUI()){const b=_yqR.querySelector('[data-mback],[data-back]');if(b){b.click();return true}return false}
  if(_yqR.classList.contains('axsOn')){if((location.hash||'')!=='#axs'&&location.hash){nxBk=true;location.hash=NXB.pop()||'#axs';return true}return false}
  const h=location.hash||'#dashboard';if(NXB.length){nxBk=true;location.hash=NXB.pop();return true}if(h!=='#dashboard'&&nxCan('dashboard')){nxBk=true;location.hash='#dashboard';return true}return false};
+
+/* YQI opens one of two sections: QA inspection or Accessories inspection. Each has its own pages; the other one's page never shows */
+_yqO.section=(ax,sw,go)=>{_yqR.classList.toggle('axsOn',!!ax);const h=location.hash||'',home=ax?'#axs':bkHome(),bad=ax?!h||h===bkHome()||h==='#dashboard':/^#axs/.test(h);const to=go||(sw&&(ax||h)||bad?home:'');if(sw){NXB.length=0;nxPrev='';const d=$('#dlg');if(d&&d.open)d.close()}if(!to||to===h){if(sw&&ME)render();return}if(sw){_yqR.style.visibility='hidden';setTimeout(()=>{_yqR.style.visibility=''},60)}location.hash=to};
+_yqHC.unshift(()=>{if(/^#axs/.test(location.hash||'')&&!_yqR.classList.contains('axsOn')){const b=bkHome();_yqH=b;nxPrev=b;NXB.length=0}});
 
 /* ---------- delete an inspection made or sent by mistake: hidden everywhere, also on the QA's phone; can be brought back ---------- */
 const nxDelOk=i=>i&&!i.deleted&&i.status!=='Completed'&&!(TYPES[i.type]||{}).acc&&can('assign','edit');
