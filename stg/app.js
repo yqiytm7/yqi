@@ -5829,9 +5829,9 @@ function stCust(B){ B.innerHTML = '<div class="sC"><p class="s" style="padding:1
 // ---------- the Guide in other languages: kept on YQI's server, made once by the owner's app when a text is new ----------
 var GTX = {}, GTNM = {"ur-Arab": "Urdu written in Urdu script", "zh-CN": "Simplified Chinese"};
 window.YQGTX = function(l, all){ if(GTX[l]) return Promise.resolve(GTX[l]); var key = "yqi_gt_" + l, post = function(b){ return yqTok().then(function(t){ return fetch("/api/gt", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify(b)}); }).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error || "Not reachable"); return j; }); }); }, lack = function(m){ return (all || []).filter(function(x){ return !m[x]; }); };
-  return post({l: l}).then(function(j){ var m = j.m || {}; lsSet(key, JSON.stringify(m)); if(!OWNER || !window.YQAI || !lack(m).length) return m;
+  return post({l: l}).then(function(j){ var m = j.m || {}; if(!OWNER || !window.YQAI || !lack(m).length) return m;
       var nm = GTNM[l] || (YQLANGS.filter(function(x){ return x[0] === l; })[0] || [])[1] || l, part = function(){ var L = lack(m).slice(0, 30); if(!L.length) return m; return YQAI("You translate the help guide of a quality app for a home-textile factory into " + nm + ". Simple words that a floor worker understands, short sentences, polite orders. Keep these as they are: QA, AQL, CAPA, PO, FRI, PFRI, RFRI, POM, DCL, YQI, API, Oracle, SAP, IT, names of buttons and menus that the text tells to press or open (Offer, Assign, Submit, Mark place, Approve, Re-Inspect, Reject, Users, Configuration, API Keys, Purchase Orders, Add from File, Offered by floors, Inspections), and numbers. Reply with ONE JSON array of strings only: the same count and order as given.", JSON.stringify(L)).then(function(t){ var a = JSON.parse(String(t).slice(String(t).indexOf("["), String(t).lastIndexOf("]") + 1)); if(!Array.isArray(a) || a.length !== L.length) throw new Error("count"); var p = {}; L.forEach(function(x, i){ p[x] = String(a[i] || "").trim(); m[x] = p[x] || x; }); return post({l: l, put: p}); }).then(part); };
-      return part().catch(function(){ return m; }); }).then(function(m){ GTX[l] = m; lsSet(key, JSON.stringify(m)); return m; }, function(e){ try{ var o = JSON.parse(lsGet(key) || "null"); if(o) return o; }catch(x){} throw e; }); };
+      return part().catch(function(){ return m; }); }).then(function(m){ if(lack(m).length > (all || []).length / 4) throw new Error("not ready"); if(!lack(m).length) GTX[l] = m; lsSet(key, JSON.stringify(m)); return m; }, function(e){ try{ var o = JSON.parse(lsGet(key) || "null"); if(o) return o; }catch(x){} throw e; }); };
 window.YQGTL = function(){ return [["en", "English"], ["ur", "Roman Urdu"], ["ur-Arab", "اردو"]].concat(YQLANGS.filter(function(x){ return x[0] !== "en" && x[0] !== "ur"; }).map(function(x){ return [x[0], x[2]]; })); };
 
 // ---------- Activity: who did what, for the owner and the people he switched on ----------
@@ -6330,7 +6330,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261220-032616", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261220-032958", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
