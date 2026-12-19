@@ -48,6 +48,9 @@ js = must(js, "await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body
 js = must(js, "const demo=ME&&ME.role==='admin'?", "const demo=false&&ME&&ME.role==='admin'?")
 js = must(js, "function bcInstall(){if(isMobDev()||bcApp())return'';", "function bcInstall(){return'';")
 js = must(js, "if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile')return;", "if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile'||(h==='#axs'&&_yqR.classList.contains('axsOn')))return;")   # a failed inspection's CAPA is made in YQI's CAPA tracker
+js = must(js, "rec.slice(0,12)", "rec.slice(0,S.axN||12)")
+# cartons of an offer are the cartons that can be opened now (available pieces / case pack), not the cartons of the whole order
+js = must(js, "cases:owCtn(x,x.qty||x.av)}", "cases:owCtn(x,x.av)||owCtn(x,x.qty),octn:owCtn(x,x.qty)}")
 js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
@@ -87,6 +90,8 @@ let _yqrel=0;function _yqREL(){const n=Date.now();if(n-_yqrel<20000||!_yqO.relog
 _yqR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||!_yqR.contains(a)||a.target==='_blank'||a.hasAttribute('download'))return;e.preventDefault();const v=a.getAttribute('href');if(v&&v!=='#')location.hash=v},false);
 """
 
+LOOK = open(os.path.join(ROOT, "tools", "qa_look.js"), encoding="utf-8").read()   # the YQI look: own pages and menus, edited there
+LOOKCSS = open(os.path.join(ROOT, "tools", "qa_look.css"), encoding="utf-8").read()
 POST = r"""
 V.login=m=>'<div class="card" style="margin:24px;text-align:center">'+(m?esc(m):'Opening QA…')+'</div>';lgInit=function(){};
 (function prune(L){for(let i=L.length-1;i>=0;i--){const n=L[i];if(_yqO.drop&&_yqO.drop.includes(n[0]))L.splice(i,1);else if(Array.isArray(n[3]))prune(n[3])}})(TREE);
@@ -99,7 +104,7 @@ js = js.strip()
 assert js.startswith("{") and js.endswith("}")
 body = js[1:-1].rstrip()
 if not body.endswith("boot();"): raise SystemExit("qa_mount: app does not end with boot()")
-body = body[:-len("boot();")] + POST + "boot();\n"
+body = body[:-len("boot();")] + POST + LOOK + "boot();\n"
 
 # ---------- markup: the QA shell without its own brand / profile / login
 SHELL = ('<div class="shell"><aside class="rail" aria-label="QA menu"><nav class="nav" id="nav"></nav><div class="syncb" id="syncb"></div>'
@@ -132,11 +137,11 @@ EXTRA = r"""
 @media print{.yqa.yqprint{min-height:0;overflow:visible;border-radius:0}}
 """
 HOSTCSS = ".yqa-host{display:block}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
-FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&display=swap"
+FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap"
 
 out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the QA app (yqi-inspections) — do not edit here. */\n"
        "(function(){\n"
-       "var CSS=" + json.dumps(css + EXTRA) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
+       "var CSS=" + json.dumps(css + EXTRA + LOOKCSS) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
        "window.yqQAStart=function(_yqH0,_yqO){\n"
        " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
        "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"

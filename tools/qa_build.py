@@ -7,6 +7,8 @@ Takes the QA app exactly as built in the yqi-inspections repo (site/) and writes
   qa/                          the QA screens, served at /qa/ (paths moved from / to /qa/)
   functions/qa/api/[[path]].js the QA server (site/_worker.js) answering /qa/api/*, using YQI's own D1 binding DB (yqi-data)
   _headers                     the QA security headers for /qa/* (CSP hashes recomputed)
+NOTE (19 Dec 2026): functions/qa/api/[[path]].js is now edited directly (packing of each item, offers less what is used,
+re-final with the failed pieces). Do not run this script again without moving those changes.
 QA data is in YQI's own database; the separate QA app and its database are not connected.
 """
 import os, re, sys, json, shutil, hashlib, base64
