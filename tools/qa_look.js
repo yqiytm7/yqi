@@ -30,7 +30,7 @@ const nxOlT=()=>OL.busy&&!OL.data?'Loading the One-liner…':OL.meta?'Packing fr
 const nxMemo=new Map();let nxUse=null;const _nxRen=renderInner;renderInner=function(){nxMemo.clear();nxUse=null;return _nxRen()};
 const nxBy=po=>{if(!nxUse){nxUse=new Map();for(const i of INS)if(!i.deleted){const L=nxUse.get(i.po);L?L.push(i):nxUse.set(i.po,[i])}}return nxUse.get(po)||[]};
 function nxPack(p){if(p&&p.ol){const q=p.items.reduce((a,x)=>a+x.pkd,0);return{now:{qty:q},all:{qty:q,at:p.at},next:0,per:true,ol:1}}const L=(p&&p.pack)||[];if(!L.length)return null;const t=Date.now()-nxHrs()*36e5,r=L.filter(x=>x.at<=t).pop()||{qty:0},z=L[L.length-1],nx=L.find(x=>x.at>t&&x.qty>r.qty);return{now:r,all:z,next:nx?nx.at+nxHrs()*36e5:0,per:L.some(x=>x.i)}}
-function nxItems(p){const K=nxPack(p),I=nxBy(p.po),use=I.filter(i=>nxUses(i,p.po)),rf=I.filter(i=>i.type==='RFRI'&&!i.deleted&&!['Draft','Canceled','Rejected','Aborted'].includes(i.status));
+function nxItems(p){const K=nxPack(p),I=nxBy(p.po).filter(i=>!p.ol||(nxV.C.get(p.po)||[]).length<2||i.fac===p.fac),use=I.filter(i=>nxUses(i,p.po)),rf=I.filter(i=>i.type==='RFRI'&&!i.deleted&&!['Draft','Canceled','Rejected','Aborted'].includes(i.status));
  return(p.items||[]).map((x,n)=>{const k=nxKey(x),m=(L,f)=>!L.length?0:L.filter(f||(()=>1)).reduce((a,i)=>a+(i.items||[]).filter(y=>nxKey(y)===k).reduce((s,y)=>s+(+y.avail||0),0),0),q=+x.qty||0;
   const ok=m(use,i=>nxRes(i)==='Pass'||i.status==='Waived')+m(rf,i=>nxRes(i)==='Pass'),bad=Math.max(0,m(use,i=>nxRes(i)==='Fail')-m(rf,i=>nxRes(i)==='Pass')),run=m(use,i=>['New','Assigned','Released','In progress'].includes(i.status)),used=m(use);
   const pkA=p.ol?x.pkd:K&&K.per?((K.all.i||{})[k]||0):null,pkN=p.ol?x.pkd:K&&K.per?((K.now.i||{})[k]||0):null;
