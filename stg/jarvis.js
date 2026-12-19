@@ -120,6 +120,7 @@
 
   var TAB = "chat";
   function togglePanel() { OPEN ? closePanel() : openPanel(); }
+  window.YQAI = function (sys, text) { return aiOnce(sys, text).then(function (d) { return d.text || ""; }); };
   function openPanel() {
     OPEN = true;
     loadSettings();
@@ -130,12 +131,12 @@
       '<div id="jvTabs">' +
       '<button data-t="chat" class="on">Chat</button>' +
       '<button data-t="alerts">Alerts</button>' +
-      '<button data-t="brain">Yaad</button>' +
+      '<button data-t="brain">Memory</button>' +
       '<button data-t="approve">Approvals</button>' +
       '<button data-t="settings">Settings</button>' +
       "</div>" +
       '<div id="jvBody"></div>' +
-      '<div id="jvInputRow"><button class="mic" data-mic title="Speak">🎤</button><label class="ph" title="Photo">📷<input type="file" accept="image/*" aria-label="Photo" style="position:absolute;opacity:0;width:1px;height:1px"></label><input id="jvInput" placeholder="' + AN + ' se poochein ya kaam bolein…"><button data-send title="Send">➤</button></div>' +
+      '<div id="jvInputRow"><button class="mic" data-mic title="Speak">🎤</button><label class="ph" title="Photo">📷<input type="file" accept="image/*" aria-label="Photo" style="position:absolute;opacity:0;width:1px;height:1px"></label><input id="jvInput" placeholder="' + AN + ': ask or give a job…"><button data-send title="Send">➤</button></div>' +
       "</div>";
     document.body.appendChild(o);
     o.addEventListener("click", function (e) { if (e.target === o) closePanel(); });
@@ -170,8 +171,8 @@
   function renderChat(body) {
     body.innerHTML = HISTORY.map(function (m) {
       if (m.role === "sys") return '<div class="jvMsg sys">' + esc(m.text) + "</div>";
-      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Ye kaam karun?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Yaad: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "wait" ? "" : stepText(x)).replace(/\n/g, "<br>"); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Haan, karo</button><button class="no" data-dono>Nahi</button></div></div>' : "";
-      if (m.file) return '<div class="jvMsg ai">' + esc(m.text) + '<br><a href="' + esc(m.file.url) + '" download="' + esc(m.file.name) + '" style="font-weight:700">⬇ Kholein / download</a></div>';
+      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Shall I do this?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Remember: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "wait" ? "" : stepText(x)).replace(/\n/g, "<br>"); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Yes, do it</button><button class="no" data-dono>No</button></div></div>' : "";
+      if (m.file) return '<div class="jvMsg ai">' + esc(m.text) + '<br><a href="' + esc(m.file.url) + '" download="' + esc(m.file.name) + '" style="font-weight:700">⬇ Open / download</a></div>';
       return '<div class="jvMsg ' + (m.role === "user" ? "me" : "ai") + '">' + (m.img ? '<img alt="" src="' + esc(m.img) + '">' : "") + esc(m.text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^\* /gm, "• ") + "</div>";
     }).join("") + (BUSY ? '<div class="jvMsg ai"><span class="jvDot"></span><span class="jvDot"></span><span class="jvDot"></span></div>' : "");
     body.scrollTop = body.scrollHeight;
@@ -185,7 +186,7 @@
     var inp = $("jvInput"), text = said != null ? String(said).trim() : (inp ? inp.value.trim() : "");
     if (!text || BUSY) return;
     if (inp && said == null) inp.value = "";
-    if (PENDING_DO && /^(haan|han|ha|ji|jee|yes|ok|okay|kar do|karo|theek|ٹھیک|ہاں|جی|کر دو|کرو)(?=\s|$|[.!,،۔])/i.test(text)) { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); PENDING_DO = P; if (byVoice === true && (SETTINGS.vlock || MEET)) { HISTORY.push({ role: "model", text: "Meeting lock laga hai — Haan button dabayein." }); HISTORY.push({ role: "do" }); render(); return; } doYes(); return; }
+    if (PENDING_DO && /^(haan|han|ha|ji|jee|yes|ok|okay|kar do|karo|theek|ٹھیک|ہاں|جی|کر دو|کرو)(?=\s|$|[.!,،۔])/i.test(text)) { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); PENDING_DO = P; if (byVoice === true && (SETTINGS.vlock || MEET)) { HISTORY.push({ role: "model", text: "Meeting lock laga hai — Yes button dabayein." }); HISTORY.push({ role: "do" }); render(); return; } doYes(); return; }
     if (PENDING_DO && /^(nahi|nahin|no|mat|cancel|نہیں|مت)(?=\s|$|[.!,،۔])/i.test(text)) { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); doNo(); return; }
     PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; });
     HISTORY.push({ role: "user", text: text });
@@ -238,7 +239,7 @@
     }).then(function (d) {
       var t = String(d.text || "").trim();
       var w = /\[\[WEB:\s*([^\]]+)\]\]/i.exec(t);
-      if (w && !opt.webq) { HISTORY.push({ role: "sys", text: "🌐 Internet par dekh raha hoon…" }); render(); return ask(text, { webq: w[1].trim() }); }
+      if (w && !opt.webq) { HISTORY.push({ role: "sys", text: "🌐 Looking on the internet…" }); render(); return ask(text, { webq: w[1].trim() }); }
       t = t.replace(/\[\[WEB:[^\]]*\]\]/gi, "").trim();
       var steps = null, di = t.indexOf("[[DO:");
       if (di >= 0) {
@@ -250,7 +251,7 @@
       BUSY = false;
       if (steps && steps.length && SAID && voiceLocked(steps)) { steps = null; t = LOCK_MSG; }
       HISTORY.push({ role: "model", text: t || (steps ? "Ye kaam karun?" : "(jawab nahi mila)") });
-      if (steps && steps.length) { if (SETTINGS.auto && !steps.some(riskOf)) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: kar raha hoon…" }); setTimeout(function () { runSteps(steps, { voice: SAID }); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
+      if (steps && steps.length) { if (SETTINGS.auto && !steps.some(riskOf)) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: doing it…" }); setTimeout(function () { runSteps(steps, { voice: SAID }); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
       render();
       if (d.pendingActions && d.pendingActions.length) {
         HISTORY.push({ role: "sys", text: d.pendingActions.length + " kaam approval ke liye bheje — Approvals tab dekhein." });
@@ -301,7 +302,7 @@
       "TEXTILE EXPERT: You know the whole chain from fiber to container — cotton/poly/blends, fiber length & micronaire, yarn count (Ne), twist, spinning (ring/open-end), weaving (plain/percale/sateen, thread count, EPI/PPI), knitting, GSM, desizing/scouring/bleaching, dyeing (reactive/vat/disperse/pigment), printing (rotary/digital), shade matching (D65, Delta E, CMC), finishing (sanforizing, peach, anti-pilling), cutting, stitching (SPI, seam & stitch types 301/401/504), quilting & filling (fiber fill, down, GSM of filling), home-textile construction, QC (AQL 1.0/2.5/4.0, ISO 2859-1 sampling, inline/end-line/final, defect classification critical/major/minor, needle control, metal detection), lab testing (dimensional stability/shrinkage ISO 6330, colour fastness ISO 105, pilling ISO 12945, tensile/tear, seam slippage), packing & labelling (care labels, barcodes, carton marks, drop test), shipping (CBM, carton fill, 20ft/40ft/40HC loading, container inspection, Incoterms), and buyer standards (IKEA IWAY, Target, Walmart, JYSK, OEKO-TEX, BSCI, GOTS). Give practical, technical answers with real figures and standards — like an experienced QA manager, not textbook filler.",
       "INTERNET: If the answer needs current outside information you can't know (prices, market rates, news, exchange rates, weather, latest standard changes) reply with ONLY: [[WEB: short English search query]] — nothing else. When web results are given, use them and mention the source name briefly.",
       "DOING THINGS IN THE APP: You can operate the app for the user. The SCREEN block lists buttons/fields visible right now; APP MAP below describes where things are. When the user asks you to open/show/go/filter/download/start something, reply with ONE short line in Urdu saying exactly what you will do and asking for a go-ahead (e.g. 'Theek hai — CAPA tracker khol ke naya CAPA shuru karta hoon. Karun?'), then on the same message add [[DO: [steps]]] — a JSON array of steps: {\"t\":\"tap\",\"x\":\"exact button text\"}, {\"t\":\"type\",\"x\":\"field placeholder or label\",\"v\":\"text\"}, {\"t\":\"home\"}, {\"t\":\"back\"}, {\"t\":\"wait\",\"ms\":800}, and {\"t\":\"excel\",\"what\":\"ext|int|capa\",\"customer\":\"name or empty\",\"from\":\"YYYY-MM-DD\",\"to\":\"YYYY-MM-DD\",\"result\":\"all|fail|pass|open|closed\",\"floor\":\"\"} which builds and downloads a styled Excel file directly from app data (use it for any 'Excel/list/report bana do' request — no taps needed). {\"t\":\"report\",\"period\":\"today|yesterday|week|month|last month\",\"customer\":\"\",\"from\":\"\",\"to\":\"\"} builds a full multi-sheet quality report Excel (summary by customer, failed list, top defects, all inspections, internal by floor, open CAPA); {\"t\":\"msg\",\"to\":\"person name or email\",\"text\":\"message\"} sends a YQI chat message to a colleague (write the message text yourself in clear Roman Urdu, from the user); {\"t\":\"remember\",\"text\":\"fact\"} saves something the user asks you to remember; {\"t\":\"brief\"} reads today's briefing. One command can contain several tasks: put ALL steps in one DO list so they run back-to-back after a single yes; the app then reports what was done in the Alerts tab and notifies the user. Use button texts exactly as in SCREEN/APP MAP; for buttons on the next screen chain taps with a wait. Write the marker literally as [[DO: [...]]] on the same message — never inside a code block, never JSON without the marker. Never say it is already done — the app runs it after the user taps Yes. For pure questions don't add DO.",
-      "STEP RULES: {\"t\":\"scroll\",\"dir\":\"up|down|top|bottom\"} scrolls. For 'doosra / teesra / aakhri' add n to a tap: {\"t\":\"tap\",\"x\":\"Open\",\"n\":2}, n:-1 = last; x:\"row\" = rows of the list on screen. The app itself checks every step and stops for a Haan button before sending, submitting, approving, uploading or deleting. Never say a thing is done unless the result says 'Ho gaya'. If the result says it stopped, is not confirmed or needs the Haan button, say exactly that and do not call the steps again.",
+      "STEP RULES: {\"t\":\"scroll\",\"dir\":\"up|down|top|bottom\"} scrolls. For 'doosra / teesra / aakhri' add n to a tap: {\"t\":\"tap\",\"x\":\"Open\",\"n\":2}, n:-1 = last; x:\"row\" = rows of the list on screen. The app itself checks every step and stops for a Yes button before sending, submitting, approving, uploading or deleting. Never say a thing is done unless the result says 'Ho gaya'. If the result says it stopped, is not confirmed or needs the Yes button, say exactly that and do not call the steps again.",
       "MORE STEPS: {\"t\":\"watch\",\"say\":\"short name\",\"src\":\"ext|int|capa\",\"customer\":\"\",\"ytm\":\"\",\"floor\":\"\",\"defect\":\"\",\"result\":\"fail|pass|overdue|any\",\"oql\":2.5,\"avg\":false,\"days\":30,\"once\":false} when the user wants to be told later ('fail ho to batana', 'nazar rakhna'); ext = external / buyer inspections, int = floor inspections; oql = only above this % (leave out if not asked); avg:true = the customer's average over days. {\"t\":\"unwatch\",\"x\":\"words of its name\"} removes one, {\"t\":\"watches\"} lists them. {\"t\":\"task\",\"goal\":\"full goal with customer, period and what to deliver\"} for a job that needs several look-ups or a look at results in between; never for one simple question or one tap. {\"t\":\"meeting\",\"title\":\"\",\"names\":[\"\"]} starts writing down a meeting, {\"t\":\"meeting\",\"stop\":true} ends it with minutes.",
       "COUNTS: If you give a count of records, the list under it must have exactly that many lines, or say how many are left out. PROMISES: Never say you will remember something or tell the user later unless this same message carries the learn / watch step.",
       "LEARNING: When the user corrects how you work, calculate, name or word something ('aise nahi, aise', 'agli dafa…', 'hamesha…'), fix the answer now and add {\"t\":\"learn\",\"rule\":\"one clear general rule in the user's meaning\",\"replaces\":\"id of an older rule it changes, else empty\"}. Not for one-off facts, recorded numbers, passwords or personal remarks about people.",
@@ -342,7 +343,7 @@
   }
   function kind(s) { return s.t || s.type || "tap"; }
   function riskOf(s) { s = s || {}; var t = kind(s); return t === "msg" || t === "learn" || (t === "meeting" && !s.stop) || (t === "tap" && riskyLabel(s.x)); }
-  function stepText(s) { var t = kind(s); return t === "msg" ? "✉ " + s.to + ": " + s.text : t === "learn" ? "🧠 Yaad rakhun: " + (s.rule || s.text || "") : t === "meeting" ? "📝 Meeting likhna: " + (s.title || "") : t === "watch" ? "👁 Nazar: " + watchText(s) : t === "task" ? "⚙ " + (s.goal || "") : t === "report" || t === "excel" ? "⬇ " + [t, s.what, s.period, s.customer, s.result, s.from, s.to].filter(Boolean).join(" ") : t === "type" ? "✎ " + s.x + ": " + s.v : t === "tap" ? "▸ " + s.x + (s.n ? " (#" + (s.n < 0 ? "aakhri" : s.n) + ")" : "") : t; }
+  function stepText(s) { var t = kind(s); return t === "msg" ? "✉ " + s.to + ": " + s.text : t === "learn" ? "🧠 Remember: " + (s.rule || s.text || "") : t === "meeting" ? "📝 Write the meeting: " + (s.title || "") : t === "watch" ? "👁 Watch: " + watchText(s) : t === "task" ? "⚙ " + (s.goal || "") : t === "report" || t === "excel" ? "⬇ " + [t, s.what, s.period, s.customer, s.result, s.from, s.to].filter(Boolean).join(" ") : t === "type" ? "✎ " + s.x + ": " + s.v : t === "tap" ? "▸ " + s.x + (s.n ? " (#" + (s.n < 0 ? "last" : s.n) + ")" : "") : t; }
 
   // ---- finding the button or field
   var ROWS = "[data-ord], .cpRow, tbody tr", ROW_WORD = /^(row|rows|report|reports|inspection|entry|record|order|line|)$/i;
@@ -424,7 +425,7 @@
     HISTORY.push({ role: "model", text: why }); HISTORY.push({ role: "do" });
     if (!LIVE && !VOPEN && !OPEN) { TAB = "chat"; openPanel(); } else render();
     if (!LIVE && SETTINGS.autoSpeak) speak(why);
-    return why + (LIVE ? " [NOT DONE YET: the user must press the Haan button on the screen]" : "");
+    return why + (LIVE ? " [NOT DONE YET: the user must press the Yes button on the screen]" : "");
   }
 
   // opt.ok = the user has just said yes to exactly these steps
@@ -572,7 +573,7 @@
   function loadChat() {
     var d = myDoc(); if (!d) return; d.get().then(function (x) {
       var v = x.exists && x.data() || {}; CHAT_READY = true;
-      if (SETTINGS.keepChat !== false && v.chat && v.chat.length) { HISTORY = v.chat.map(function (m) { return { role: m.role, text: m.text, old: 1 }; }).concat([{ role: "sys", text: "— pichli baat-cheet —" }], HISTORY); if (OPEN) render(); }
+      if (SETTINGS.keepChat !== false && v.chat && v.chat.length) { HISTORY = v.chat.map(function (m) { return { role: m.role, text: m.text, old: 1 }; }).concat([{ role: "sys", text: "— earlier chat —" }], HISTORY); if (OPEN) render(); }
     }).catch(function () { CHAT_READY = true; });
   }
 
@@ -581,7 +582,7 @@
     var r = String(o.rule || o.text || "").replace(/\s+/g, " ").trim().slice(0, 300); if (!r) return "";
     SETTINGS.learned = (SETTINGS.learned || []).filter(function (x) { return x.rule.toLowerCase() !== r.toLowerCase() && x.id !== o.replaces; }).concat([{ id: uid6(), rule: r, at: Date.now() }]).slice(-40); saveSettings(); return r;
   }
-  function learnedText() { var L = SETTINGS.learned || []; return L.length ? "RULES THIS USER TAUGHT YOU (follow them; they never remove the app's Haan button and never change recorded numbers):\n- " + L.map(function (x) { return x.rule + " (id " + x.id + ")"; }).join("\n- ") : ""; }
+  function learnedText() { var L = SETTINGS.learned || []; return L.length ? "RULES THIS USER TAUGHT YOU (follow them; they never remove the app's Yes button and never change recorded numbers):\n- " + L.map(function (x) { return x.rule + " (id " + x.id + ")"; }).join("\n- ") : ""; }
 
   // ---- watches: "tell me when …". Checked with the data already in the app, no AI call
   var lo = function (s) { return String(s == null ? "" : s).toLowerCase().trim(); };
@@ -617,7 +618,7 @@
       return "nazar lag gayi: " + watchText(w) + (H.length ? " (abhi aise " + H.length + " pehle se hain, ab naye par bataunga)" : "");
     });
   }
-  function watchDel(x) { var L = SETTINGS.watches || [], q = lo(x), k = L.filter(function (w) { return w.id === x || (q && lo(watchText(w)).indexOf(q) >= 0); }); if (k.length !== 1) return k.length ? "is naam ki " + k.length + " nazar hain, Yaad tab se hatayein" : "aisi koi nazar nahi lagi"; SETTINGS.watches = L.filter(function (w) { return w !== k[0]; }); saveSettings(); return "nazar hata di: " + watchText(k[0]); }
+  function watchDel(x) { var L = SETTINGS.watches || [], q = lo(x), k = L.filter(function (w) { return w.id === x || (q && lo(watchText(w)).indexOf(q) >= 0); }); if (k.length !== 1) return k.length ? "is naam ki " + k.length + " nazar hain, Memory tab se hatayein" : "aisi koi nazar nahi lagi"; SETTINGS.watches = L.filter(function (w) { return w !== k[0]; }); saveSettings(); return "nazar hata di: " + watchText(k[0]); }
   function watchRun() {
     var L = SETTINGS.watches || []; if (!L.length || !window.YQJDATA) return Promise.resolve(0);
     return Promise.resolve(window.YQJFRESH ? window.YQJFRESH(L.some(function (w) { return w.src === "capa"; })) : null).then(function () { return window.YQJDATA(); }).then(function (D) {
@@ -645,7 +646,7 @@
     "Read before you act. Use only numbers from the results. If the same read gave nothing, do not repeat it. The app stops for the user's Haan before anything is sent, submitted, approved, uploaded or deleted: if the result says it waits or was refused, respect it. Never say a step worked unless its result says 'Ho gaya'.";
   function taskUi() {
     var b = $("jvTask"); if (!TASK) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("div"); b.id = "jvTask"; b.innerHTML = "<span></span><button>Roko</button>"; b.querySelector("button").onclick = function () { taskEnd("Kaam rok diya."); }; document.body.appendChild(b); }
+    if (!b) { b = document.createElement("div"); b.id = "jvTask"; b.innerHTML = "<span></span><button>Stop</button>"; b.querySelector("button").onclick = function () { taskEnd("Kaam rok diya."); }; document.body.appendChild(b); }
     b.querySelector("span").textContent = "⚙ " + TASK.n + "/" + TASK_MAX + " · " + TASK.now;
   }
   function taskEnd(t) { var T = TASK; if (!T) return; TASK = null; taskUi(); say(t); jobAdd("⚙ " + T.goal.slice(0, 80) + " → " + t.slice(0, 300)); if (LIVE && LIVE.ws && LIVE.ws.readyState === 1) LIVE.ws.send(JSON.stringify({ realtimeInput: { text: "(Long job finished. Tell the user shortly: " + t.slice(0, 1500) + ")" } })); else if (SETTINGS.autoSpeak && (OPEN || VOPEN)) speak(t.slice(0, 600)); if (!OPEN && !VOPEN) tell("Kaam mukammal: " + t.slice(0, 160), false); }
@@ -748,19 +749,19 @@
   function meetUi() {
     var b = $("jvMeet"); if (!MEET) { if (b) b.remove(); setTimeout(wakeStart, 1500); return; }
     if (!b) { b = document.createElement("div"); b.id = "jvMeet"; document.body.appendChild(b); }
-    b.innerHTML = '<div class="h"><i></i><b></b><button data-e>Khatam + minutes</button></div><div class="n"></div><div class="l"></div><div class="a"><input placeholder="Naam jorein" maxlength="24"><button data-a>+</button></div>';
-    b.querySelector("b").textContent = MEET.title + " · likh raha hoon"; b.querySelector("[data-e]").onclick = function () { if (!(MEET && MEET.busy)) meetEnd(); };
+    b.innerHTML = '<div class="h"><i></i><b></b><button data-e>Finish + minutes</button></div><div class="n"></div><div class="l"></div><div class="a"><input placeholder="Add a name" maxlength="24"><button data-a>+</button></div>';
+    b.querySelector("b").textContent = MEET.title + " · writing"; b.querySelector("[data-e]").onclick = function () { if (!(MEET && MEET.busy)) meetEnd(); };
     var add = function () { var i = b.querySelector("input"), v = i.value.trim(); if (v && MEET.names.indexOf(v) < 0 && MEET.names.length < 12) { MEET.names.push(v); MEET.who = v; meetSave(); } i.value = ""; meetPaint(); };
     b.querySelector("[data-a]").onclick = add; b.querySelector("input").onkeydown = function (e) { if (e.key === "Enter") add(); }; meetPaint();
   }
   function meetPaint() {
-    var b = $("jvMeet"), M = MEET; if (!b || !M) return; var n = b.querySelector(".n"); n.innerHTML = M.names.map(function (x, i) { return '<button data-i="' + i + '"' + (M.who === x ? ' class="on"' : "") + ">" + esc(x) + "</button>"; }).join("") || "<small>Naam jorein, phir jo bol raha ho us ka naam dabayein</small>";
+    var b = $("jvMeet"), M = MEET; if (!b || !M) return; var n = b.querySelector(".n"); n.innerHTML = M.names.map(function (x, i) { return '<button data-i="' + i + '"' + (M.who === x ? ' class="on"' : "") + ">" + esc(x) + "</button>"; }).join("") || "<small>Add names, then press the name of the person who speaks</small>";
     n.querySelectorAll("button").forEach(function (k) { k.onclick = function () { var x = M.names[+k.getAttribute("data-i")]; M.who = M.who === x ? "" : x; meetPaint(); }; });
     var l = b.querySelector(".l"); l.innerHTML = M.lines.slice(-6).map(function (x) { return "<div>" + (x.w ? "<b>" + esc(x.w) + ":</b> " : "") + esc(x.x) + "</div>"; }).join("") + '<div class="v">' + esc(M.live || (M.busy ? "…" : "")) + "</div>"; l.scrollTop = l.scrollHeight;
   }
   function meetLeft() { // the page was closed in the middle of a meeting
     var v = null; try { v = JSON.parse(localStorage.getItem(MKEY) || "null"); } catch (e) { } if (!v || !v.lines || !v.lines.length || MEET) return;
-    MEET = Object.assign({ who: "", live: "Pichli meeting adhoori thi. “Khatam + minutes” dabayein.", stop: 1 }, v); meetUi();
+    MEET = Object.assign({ who: "", live: "Pichli meeting adhoori thi. “Finish + minutes” dabayein.", stop: 1 }, v); meetUi();
   }
 
   // ---- meeting lock: by voice only answers, no work
@@ -770,20 +771,20 @@
 
   // ---- "Yaad" tab: what Altron watches and has learned, each with a remove button
   function renderBrain(body) {
-    var row = function (t, s, k, id) { return '<div class="jvCard" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(t) + "</b>" + esc(s) + '</div><button class="no" style="flex:none;min-width:64px" data-k="' + k + '" data-id="' + esc(id) + '">Hatao</button></div>'; }, none = function (t) { return '<div class="jvMsg sys">' + t + "</div>"; }, hd = function (t) { return '<div style="font:700 13px Manrope;margin:14px 2px 4px">' + t + "</div>"; }, d = function (t) { return new Date(t).toLocaleDateString("en-GB"); };
+    var row = function (t, s, k, id) { return '<div class="jvCard" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(t) + "</b>" + esc(s) + '</div><button class="no" style="flex:none;min-width:64px" data-k="' + k + '" data-id="' + esc(id) + '">Remove</button></div>'; }, none = function (t) { return '<div class="jvMsg sys">' + t + "</div>"; }, hd = function (t) { return '<div style="font:700 13px Manrope;margin:14px 2px 4px">' + t + "</div>"; }, d = function (t) { return new Date(t).toLocaleDateString("en-GB"); };
     var W = SETTINGS.watches || [], R = SETTINGS.learned || [], N = SETTINGS.notes || [];
-    body.innerHTML = hd("Nazar (" + W.length + ")") + (W.map(function (w) { return row(watchText(w), (w.once ? "ek dafa · " : "") + d(w.at) + " se", "w", w.id); }).join("") || none("Boliye: “Bedsure ka koi inspection fail ho to batana”")) +
-      hd("Seekhi hui baatein (" + R.length + ")") + (R.map(function (r) { return row(r.rule, d(r.at), "r", r.id); }).join("") || none("Jawab theek na ho to sahi tareeqa batayein, main pooch kar yaad rakhunga.")) +
-      hd("Yaad rakhi hui (" + N.length + ")") + (N.map(function (n) { return row(n, "", "n", n); }).join("") || none("Abhi kuch nahi.")) +
-      hd("Meetings") + '<div id="jvMeets">' + none("…") + "</div>" + '<div class="jvCard"><div class="jvRow" style="margin:0"><button class="ok" data-meet>📝 Meeting shuru</button><button class="no" data-clr>Purani chat mitao</button></div></div>';
+    body.innerHTML = hd("Watches (" + W.length + ")") + (W.map(function (w) { return row(watchText(w), (w.once ? "one time · " : "") + "since " + d(w.at), "w", w.id); }).join("") || none("Say: “Tell me when a Bedsure inspection fails”")) +
+      hd("Learned rules (" + R.length + ")") + (R.map(function (r) { return row(r.rule, d(r.at), "r", r.id); }).join("") || none("If an answer is not right, say the correct way. It asks first, then remembers.")) +
+      hd("Remembered (" + N.length + ")") + (N.map(function (n) { return row(n, "", "n", n); }).join("") || none("Nothing yet.")) +
+      hd("Meetings") + '<div id="jvMeets">' + none("…") + "</div>" + '<div class="jvCard"><div class="jvRow" style="margin:0"><button class="ok" data-meet>📝 Start a meeting</button><button class="no" data-clr>Delete old chat</button></div></div>';
     body.querySelectorAll("[data-k]").forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-k"), id = b.getAttribute("data-id"); if (k === "w") SETTINGS.watches = W.filter(function (w) { return w.id !== id; }); if (k === "r") SETTINGS.learned = R.filter(function (r) { return r.id !== id; }); if (k === "n") SETTINGS.notes = N.filter(function (n) { return n !== id; }); saveSettings(); render(); }; });
     body.querySelector("[data-meet]").onclick = function () { TAB = "chat"; hold([{ t: "meeting", title: "Meeting" }], 0, "Meeting ki baat likhun? Pehle sab ko bata dein ke likhi ja rahi hai."); };
-    var c = body.querySelector("[data-clr]"); c.onclick = function () { if (c.textContent !== "Pakka?") { c.textContent = "Pakka?"; return; } HISTORY = []; CHAT_LAST = ""; clearTimeout(CHAT_T); var m = myDoc(); if (m) m.set({ chat: [], at: Date.now() }, { merge: true }).catch(function () { }); TAB = "chat"; render(); };
+    var c = body.querySelector("[data-clr]"); c.onclick = function () { if (c.textContent !== "Sure?") { c.textContent = "Sure?"; return; } HISTORY = []; CHAT_LAST = ""; clearTimeout(CHAT_T); var m = myDoc(); if (m) m.set({ chat: [], at: Date.now() }, { merge: true }).catch(function () { }); TAB = "chat"; render(); };
     var doc = myDoc(); if (doc) doc.collection("messages").orderBy("at", "desc").limit(10).get().then(function (q) {
       var e = $("jvMeets"); if (!e) return; var L = q.docs.map(function (x) { return x.data(); }).filter(function (x) { return x.kind === "meeting"; });
-      e.innerHTML = L.map(function (m, i) { return '<div class="jvCard"><b>' + esc(m.title) + "</b>" + d(m.at) + '<div class="jvRow"><button class="ok" data-m="' + i + '">Kholein</button></div></div>'; }).join("") || none("Abhi koi meeting nahi.");
+      e.innerHTML = L.map(function (m, i) { return '<div class="jvCard"><b>' + esc(m.title) + "</b>" + d(m.at) + '<div class="jvRow"><button class="ok" data-m="' + i + '">Open</button></div></div>'; }).join("") || none("No meeting yet.");
       e.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { var m = L[+b.getAttribute("data-m")]; HISTORY.push({ role: "sys", text: m.text }); HISTORY.push({ role: "model", text: "Poori baat ki file:", file: { url: URL.createObjectURL(new Blob(["\ufeff" + m.full], { type: "text/plain;charset=utf-8" })), name: m.title + " minutes.txt" } }); TAB = "chat"; render(); }; });
-    }).catch(function () { var e = $("jvMeets"); if (e) e.innerHTML = none("Meetings load nahi huin."); });
+    }).catch(function () { var e = $("jvMeets"); if (e) e.innerHTML = none("Meetings could not be loaded."); });
   }
   var BRAIN_CSS = "#jvTask,#jvMeet{position:fixed;z-index:2147483645;background:#0d1f15;color:#e9f5ec;font:600 13px/1.45 Manrope,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(143,209,154,.3)}" +
     "#jvTask{left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));border-radius:24px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;max-width:min(560px,calc(100vw - 20px));box-sizing:border-box}#jvTask span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
@@ -901,7 +902,7 @@
     if (GREETED) return; GREETED = true;
     var fn = firstName(), t = "Assalam-o-Alaikum" + (fn ? " " + fn + " bhai" : "") + "! Bataiye, kya karna hai?";
     HISTORY.push({ role: "model", text: t });
-    var K = window.YQALT_KB; if (K && K.v && SETTINGS.kbSeen !== K.v && K.changes && K.changes.length) { HISTORY.push({ role: "sys", text: "🧠 App ki nayi release seekh li: " + K.changes[0].s }); SETTINGS.kbSeen = K.v; try { saveSettings(); } catch (e) { } }
+    var K = window.YQALT_KB; if (K && K.v && SETTINGS.kbSeen !== K.v && K.changes && K.changes.length) { HISTORY.push({ role: "sys", text: "🧠 Learned the new release: " + K.changes[0].s }); SETTINGS.kbSeen = K.v; try { saveSettings(); } catch (e) { } }
     render();
     if (SETTINGS.autoSpeak) speak(t);
   }
@@ -1218,11 +1219,11 @@
         micUi(false); var t = r && r.text ? String(r.text).trim() : "";
         if (t) { VOICE_MODE = true; sendText(true, t); }
       }).catch(function (e) {
-        micUi(false); if (/not implemented|unimplemented/i.test(String(e && e.message || e))) { NATIVE_BAD = true; if (!SR) { HISTORY.push({ role: "sys", text: "Mic ke liye YQI app update karein (Settings → app update)." }); render(); } else toggleMic(); }
+        micUi(false); if (/not implemented|unimplemented/i.test(String(e && e.message || e))) { NATIVE_BAD = true; if (!SR) { HISTORY.push({ role: "sys", text: "Update the YQI app to use the mic (Settings → app update)." }); render(); } else toggleMic(); }
       });
       return;
     }
-    if (!SR) { HISTORY.push({ role: "sys", text: "Is browser mein mic nahi chalta — Chrome use karein ya YQI app update karein." }); render(); return; }
+    if (!SR) { HISTORY.push({ role: "sys", text: "The mic does not work in this browser. Use Chrome or update the YQI app." }); render(); return; }
     RECOG = new SR();
     RECOG.lang = SETTINGS.micLang || "ur-PK"; stopSpeak();
     RECOG.interimResults = false;
@@ -1340,10 +1341,10 @@
   }
   function jobsGet() { try { return JSON.parse(localStorage.getItem("yqi_jvjobs") || "[]"); } catch (e) { return []; } }
   function jobAdd(text) { var L = jobsGet(); L.unshift({ at: Date.now(), text: text, seen: false }); try { localStorage.setItem("yqi_jvjobs", JSON.stringify(L.slice(0, 40))); } catch (e) { } renderOrb(); }
-  function jobsHtml() { var L = jobsGet(); if (!L.length) return ""; return '<div class="jvMsg sys" style="text-align:left">' + AN + ' ne ye kaam kiye / dekha</div>' + L.slice(0, 15).map(function (j) { return '<div class="jvCard jvAlert"><b>✓ ' + esc(new Date(j.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</b>" + esc(j.text) + "</div>"; }).join(""); }
+  function jobsHtml() { var L = jobsGet(); if (!L.length) return ""; return '<div class="jvMsg sys" style="text-align:left">' + AN + ' did or saw this</div>' + L.slice(0, 15).map(function (j) { return '<div class="jvCard jvAlert"><b>✓ ' + esc(new Date(j.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</b>" + esc(j.text) + "</div>"; }).join(""); }
   function renderAlerts(body) {
     var J = jobsGet(); if (J.some(function (j) { return !j.seen; })) { J.forEach(function (j) { j.seen = true; }); try { localStorage.setItem("yqi_jvjobs", JSON.stringify(J)); } catch (e) { } renderOrb(); }
-    if (!ALERTS.length) { body.innerHTML = jobsHtml() + '<div class="jvMsg sys">Koi alert nahi — ' + AN + ' roz OQL, overdue CAPA aur internal data ki kami check karta hai.</div>'; return; }
+    if (!ALERTS.length) { body.innerHTML = jobsHtml() + '<div class="jvMsg sys">No alerts. ' + AN + ' checks OQL, overdue CAPA and missing internal data every day.</div>'; return; }
     body.innerHTML = jobsHtml() + ALERTS.map(function (a) {
       return '<div class="jvCard jvAlert ' + esc(a.severity || "info") + '"><b>' + esc(a.title || "") + "</b>" + esc(a.detail || "") + "</div>";
     }).join("");
@@ -1415,17 +1416,17 @@
       '<div class="lbl">Pitch (' + (SETTINGS.pitch || 0) + ")</div>" +
       '<input id="jvPitch" type="range" min="-10" max="10" step="1" value="' + (SETTINGS.pitch || 0) + '">' +
       '<div class="lbl">Speak answers out loud</div>' +
-      '<label style="display:flex;align-items:center;gap:8px"><input id="jvSpeak" type="checkbox"' + (SETTINGS.autoSpeak ? " checked" : "") + "> Auto-speak Jarvis replies</label>" +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWake" type="checkbox"' + (wakeAllowed() ? " checked" : "") + '> "' + AN + '" bolne se jaage (jab YQI khuli ho)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWatch" type="checkbox"' + (SETTINGS.watch !== false ? " checked" : "") + '> Fail / overdue khud batao (notification + awaaz)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Roz subah ki briefing (Alerts mein)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvLock" type="checkbox"' + (SETTINGS.vlock ? " checked" : "") + '> 🔒 Meeting lock — awaaz se sirf jawab, koi kaam nahi</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvKeep" type="checkbox"' + (SETTINGS.keepChat !== false ? " checked" : "") + '> Baat-cheet yaad rakho (aakhri 40 messages)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode — kaam bina poochhe kar do (bhejna, submit, approve, upload, delete phir bhi poochhega)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px"><input id="jvSpeak" type="checkbox"' + (SETTINGS.autoSpeak ? " checked" : "") + "> Read answers aloud</label>" +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWake" type="checkbox"' + (wakeAllowed() ? " checked" : "") + '> "' + AN + '" wakes it up (while YQI is open)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWatch" type="checkbox"' + (SETTINGS.watch !== false ? " checked" : "") + '> Tell me about fails and overdue (notification + voice)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Morning briefing every day (in Alerts)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvLock" type="checkbox"' + (SETTINGS.vlock ? " checked" : "") + '> 🔒 Meeting lock: by voice it only answers, no jobs</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvKeep" type="checkbox"' + (SETTINGS.keepChat !== false ? " checked" : "") + '> Remember the chat (last 40 messages)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode: do jobs without asking (still asks before send, submit, approve, upload, delete)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss ki awaaz</label>' +
-      '<div class="lbl">' + AN + ' ki awaaz</div><select id="jvGv">' + [["Charon", "Charon — mard, saaf"], ["Orus", "Orus — mard, gehri"], ["Puck", "Puck — mard, josh wali"], ["Fenrir", "Fenrir — mard, tez"], ["Kore", "Kore — aurat, saaf"], ["Aoede", "Aoede — aurat, naram"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
-      '<div class="lbl">Mic ki zabaan</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss voice</label>' +
+      '<div class="lbl">' + AN + ' voice</div><select id="jvGv">' + [["Charon", "Charon, man, clear"], ["Orus", "Orus, man, deep"], ["Puck", "Puck, man, lively"], ["Fenrir", "Fenrir, man, fast"], ["Kore", "Kore, woman, clear"], ["Aoede", "Aoede, woman, soft"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
+      '<div class="lbl">Mic language</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="jvMsg sys" style="margin-top:14px;text-align:left">Voices listed here are your device\'s own free built-in voices (no card, no cloud cost) - the set varies by phone/browser. Urdu/Hindi voices, where installed, read Roman Urdu text phonetically rather than natively.</div>';
 
     body.querySelector("#jvLang").onchange = function (e) { SETTINGS.languageCode = e.target.value; SETTINGS.voiceURI = ""; saveSettings(); loadVoices(); };
@@ -1534,7 +1535,7 @@
     var L = LIVE = { ready: false, muted: false, playing: false, tool: false, u: "", a: "", heard: false, srcs: [], next: 0, lvl: 0 };
     renderVoice();
     var fail = function (why) {
-      if (LIVE !== L) return; liveStop(); HISTORY.push({ role: "sys", text: "Live awaaz shuru nahi hui (" + why + ") — purane tareeqe se chal raha hoon." }); render();
+      if (LIVE !== L) return; liveStop(); HISTORY.push({ role: "sys", text: "Live voice did not start (" + why + "). Using the normal way." }); render();
       if (!GREETED) greet(); else toggleMic();
     };
     Promise.all([
@@ -1558,7 +1559,7 @@
         } }));
       };
       ws.onmessage = function (e) { (typeof e.data === "string" ? Promise.resolve(e.data) : e.data.text()).then(function (t) { liveMsg(L, JSON.parse(t), opt); }).catch(function () { }); };
-      ws.onclose = function (e) { if (LIVE === L) { if (!L.ready) fail("band: " + e.code); else { liveStop(); if (VOPEN) { HISTORY.push({ role: "sys", text: "Baat-cheet ka waqt khatam — mic dabakar dobara shuru karein." }); render(); } } } };
+      ws.onclose = function (e) { if (LIVE === L) { if (!L.ready) fail("band: " + e.code); else { liveStop(); if (VOPEN) { HISTORY.push({ role: "sys", text: "The talk time is over. Press the mic to start again." }); render(); } } } };
       ws.onerror = function () { };
       // microphone → 16 kHz PCM → Gemini
       var src = L.inp.createMediaStreamSource(L.stream), proc = L.inp.createScriptProcessor(2048, 1, 1), ratio = L.inp.sampleRate / 16000;
@@ -1702,7 +1703,7 @@
     var mic = v.querySelector("[data-vmic]"); if (mic) { mic.classList.toggle("on", LIVE ? !LIVE.muted : LISTENING); mic.textContent = LIVE && LIVE.muted ? "🔇" : "🎤"; }
     var d = v.querySelector(".vdo");
     if (PENDING_DO) {
-      d.innerHTML = '<div style="flex:1 1 100%;font-size:13px;max-height:90px;overflow:auto">' + esc(PENDING_DO.steps.filter(riskOf).map(stepText).join(" · ") || PENDING_DO.steps.map(stepText).join(" · ")) + '</div><button class="ok" data-vy>Haan, karo</button><button class="no" data-vn>Nahi</button>';
+      d.innerHTML = '<div style="flex:1 1 100%;font-size:13px;max-height:90px;overflow:auto">' + esc(PENDING_DO.steps.filter(riskOf).map(stepText).join(" · ") || PENDING_DO.steps.map(stepText).join(" · ")) + '</div><button class="ok" data-vy>Yes, do it</button><button class="no" data-vn>No</button>';
       d.querySelector("[data-vy]").onclick = doYes;
       d.querySelector("[data-vn]").onclick = doNo;
     } else d.innerHTML = "";

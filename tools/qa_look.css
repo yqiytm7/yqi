@@ -131,3 +131,5 @@
 @media print{.yqa .nxcp{display:none!important}}
 .yqa .nxah{padding:10px 14px;margin:0 0 12px!important}.yqa .nxah .nxkv{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px}.yqa .nxah .nxkv b{margin-right:18px}
 @media(max-width:820px){.yqa .nxrl tbody td:nth-child(2) b{margin-right:8px}}
+
+.yqa .nxgl{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:0 8px 0 14px;min-height:44px}.yqa .nxgl select{border:0!important;background:transparent!important;color:var(--ink);font:700 15px Inter,sans-serif;min-height:42px;max-width:190px;cursor:pointer}.yqa .nxgl option{color:#15200f;background:#fff}.yqa .nxgl:focus-within{outline:2px solid var(--sky);outline-offset:2px}.yqa [dir=rtl] .gol{padding-left:0;padding-right:22px}

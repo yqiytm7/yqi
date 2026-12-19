@@ -35,7 +35,7 @@ var CPM = {
   "a3": {n: "A3 report", d: "The whole story on one page for management", s: [
     {t: "1 · Background", req: ["bg"], f: [{k: "bg", l: "Why it matters", ty: "ta"}]},
     {t: "2 · Current condition (Pareto)", req: ["par"], f: [{k: "par", l: "Defects / reasons and count", ty: "tbl", cols: [["name", "Defect / reason", 2], ["n", "Count", 1, "num"]]}]},
-    {t: "3 · Target", req: ["target"], f: [{k: "target", l: "Target (jaise 12% → 4% by 31-12)"}]},
+    {t: "3 · Target", req: ["target"], f: [{k: "target", l: "Target (for example 12% → 4% by 31-12)"}]},
     {t: "4 · Root cause analysis", req: ["rca"], f: [{k: "rca", l: "Root causes", ty: "ta"}]},
     {t: "5 · Countermeasures", req: ["acts"], f: [CP_ACT]},
     {t: "6 · Results", req: [], f: [{k: "trend", l: "Weekly result", ty: "tbl", cols: [["per", "Week", 1], ["val", "Value %", 1, "num"]]}, {k: "tgt", l: "Target %", ty: "num"}]},
@@ -44,7 +44,7 @@ var CPM = {
     {t: "Scope", req: ["scope"], f: [{k: "scope", l: "Process / product, team", ty: "ta"}, {k: "rev", l: "Next review", ty: "date"}]},
     {t: "Failure modes", req: ["fm"], f: [{k: "fm", l: "S severity · O occurrence · D detection (1–10) · RPN = S×O×D", ty: "tbl", wide: 1, cols: [["step", "Step", 1.1], ["mode", "Failure mode", 1.6], ["eff", "Effect", 1.4], ["cause", "Cause", 1.4], ["ctrl", "Control", 1.2], ["s", "S", .5, "num"], ["o", "O", .5, "num"], ["d", "D", .5, "num"], ["act", "Action", 1.6], ["s2", "S'", .5, "num"], ["o2", "O'", .5, "num"], ["d2", "D'", .5, "num"]]}]},
     {t: "Evidence", req: [], f: [{k: "ph3", l: "Photos", ty: "ph"}]}]},
-  "basic": {n: "Basic", d: "Purana simple CAPA", hide: 1, s: [
+  "basic": {n: "Basic", d: "Old simple CAPA", hide: 1, s: [
     {t: "Root cause & actions", req: ["root", "action"], f: [{k: "root", l: "Root cause (why it happened)", ty: "ta"}, {k: "action", l: "Corrective action (fix now)", ty: "ta"}, {k: "prevent", l: "Preventive action (stop it coming back)", ty: "ta"}]}]}
 };
 var CP_BASE = {t: "Basics", req: ["issue", "customer", "owner", "due"], f: [{k: "issue", l: "Problem / complaint", ty: "ta"}, {k: "customer", l: "Customer", list: 1}, {k: "ytm", l: "YTM / PO / lot"}, {k: "source", l: "Source", ty: "sel", opts: CP_SRC}, {k: "ref", l: "Ref (inspection / complaint no.)"}, {k: "date", l: "Date", ty: "date"}, {k: "owner", l: "Owner (who does it)", int: 1}, {k: "dept", l: "Dept / line"}, {k: "due", l: "Due date", ty: "date"}, {k: "photos", l: "Photos", ty: "ph"}]};

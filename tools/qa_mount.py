@@ -60,6 +60,25 @@ js = must(js, "const mine=INS.filter(i=>i.inspector===m.user&&i.status!=='New');
 js = must(js, "mine=INS.filter(i=>i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');", "mine=INS.filter(i=>!i.deleted&&i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');")
 js = must(js, "INS.filter(i=>i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length", "INS.filter(i=>!i.deleted&&i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length")
 
+# the app is English; only the Guide has a language button (English, Roman Urdu and 19 more, texts from /api/gt)
+js = must(js, "<th>Check kiya</th>", "<th>Check</th>")
+js = must(js, "L2=a=>Array.isArray(a)?a[LG()==='ur'&&/^#guide/.test(location.hash||'')?1:0]:a;", "GTM={},gdOn=()=>S.gdl||/^#guide/.test(location.hash||''),L2=a=>{const p=Array.isArray(a),e=p?a[0]:a;if(!gdOn())return e;const l=LG();return l==='en'?e:l==='ur'?(p?a[1]:e):(GTM[l]||{})[e]||e};")
+i = js.index("const langB=()=>"); k = js.index("\n", i)
+js = js[:i] + """const langB=()=>{if(!gdOn())return'';const L=window.YQGTL?YQGTL():[['en','English'],['ur','Roman Urdu']],l=LG();return`<label class="nxgl"><span aria-hidden="true">🌐</span><select data-glang aria-label="Language of the guide">${L.map(([a,b])=>`<option value="${a}"${a===l?' selected':''}>${b}</option>`).join('')}</select></label>${S.glm?`<span class="muted" role="status">${esc(S.glm)}</span>`:''}`};
+const gdAll=()=>{const s=new Set(['Guide','What the words mean',...GDX]),add=a=>s.add(Array.isArray(a)?a[0]:a);Object.values(GD).forEach(g=>{add(g[0]);g[1].forEach(([,t,L])=>{add(t);L.forEach(add)})});GLO.forEach(([,b])=>add(b));return[...s]},GDX=['Show this to new people. Every job is explained with a sketch.','Print'];
+const gdAgain=()=>{if($('#dlg').open&&S.hlp){$('#dlg').close();S.hlp()}else if(/^#guide/.test(location.hash||''))render()};
+async function gdLoad(){const l=LG();S.glm='';if(l==='en'||l==='ur'||GTM[l]||!window.YQGTX)return;S.glm='Loading…';gdAgain();try{GTM[l]=await YQGTX(l,gdAll());S.glm=''}catch(e){S.glm='This language could not be loaded. Check the internet.'}gdAgain()}
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches||!t.matches('[data-glang]'))return;try{localStorage.setItem('yqiLang',t.value)}catch{}S.glm='';gdAgain();gdLoad()});""" + js[k:]
+js = must(js, "S.hlp=()=>dlg(guideBody(true)+", "S.hlp=()=>{S.gdl=1;const gb=guideBody(true);S.gdl=0;return dlg(gb+")
+i = js.index("S.hlp=()=>{S.gdl=1;"); e0 = js.index(");", js.index("dlg(gb+", i)); js = js[:e0+1] + "}" + js[e0+1:]
+js = must(js, "const guideBody=m=>{const k=S.gt||'all',G=GD[k]||GD.all;return`", "const guideBody=m=>{const k=S.gt||'all',G=GD[k]||GD.all;if(!['en','ur'].includes(LG())&&!GTM[LG()]&&!S.glm)setTimeout(gdLoad,0);return`<div dir=\"${/^(ur-Arab|ar|fa)$/.test(LG())?'rtl':'ltr'}\">")
+js = must(js, "${m?'Guide':esc(G[0])}</h2>", "${m?esc(L2('Guide')):esc(L2(G[0]))}</h2>")
+js = must(js, "data-gt=\"${a}\">${b[0]}</button>", "data-gt=\"${a}\">${esc(L2(b[0]))}</button>")
+js = must(js, "${LG()==='ur'?'Lafzon ka matlab':'What the words mean'}", "${esc(L2(['What the words mean','Lafzon ka matlab']))}")
+js = must(js, "<div class=\"top nobar\"><div><h1>Guide</h1><p>Show this to new people. Every job is explained with a sketch.</p></div><button class=\"btn\" data-print>Print</button></div>${guideBody()}", "<div class=\"top nobar\"><div><h1>${esc(L2('Guide'))}</h1><p>${esc(L2(['Show this to new people. Every job is explained with a sketch.','Naye logon ko yeh dikhayein. Har kaam tasveer ke saath samjhaya hai.']))}</p></div><button class=\"btn\" data-print>${esc(L2('Print'))}</button></div>${guideBody()}")
+i = js.index("const guideBody=m=>"); k = js.index("\n", i); ln = js[i:k]; assert ln.endswith("`:''}`};"), ln[-40:]
+js = js[:i] + ln[:-3] + "</div>`};" + js[k:]
+
 # ---------- general changes: the page is YQI's, the QA part is _yqR
 js = must(js, "const $=s=>document.querySelector(s);", "const $=s=>_yqR.querySelector(s);")
 js = js.replace("document.getElementById(", "_yqID(")

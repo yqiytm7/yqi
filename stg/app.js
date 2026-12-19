@@ -134,6 +134,8 @@ function yqThemeApply(){ var dk = yqDarkNow();
   try{ if(typeof TH !== "undefined" && typeof applyTh === "function"){ TH = yqTheme(); applyTh(); } }catch(e){}
   try{ document.querySelectorAll("iframe").forEach(function(f){ try{ var w = f.contentWindow; if(w && w.document.getElementById("modeBtn")) yqIsTheme(w); }catch(e){} }); }catch(e){}
   try{ if(window.YQCHAT && YQCHAT.setDark) YQCHAT.setDark(dk); }catch(e){} }
+// told once at the start too: the QA part looks at this mark (it stayed light on a dark phone before)
+try{ document.documentElement.classList.toggle("yqdk", yqDarkNow()); }catch(e){}
 try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ if(yqTheme() === "auto") yqThemeApply(); }); }catch(e){}
 function yqThemeName(){ return {auto: "Auto (phone)", light: "Light", dark: "Dark"}[yqTheme()]; }
 // ---------- languages (Google translates the page; English is the base) ----------
@@ -1776,7 +1778,7 @@ var CPM = {
   "a3": {n: "A3 report", d: "The whole story on one page for management", s: [
     {t: "1 · Background", req: ["bg"], f: [{k: "bg", l: "Why it matters", ty: "ta"}]},
     {t: "2 · Current condition (Pareto)", req: ["par"], f: [{k: "par", l: "Defects / reasons and count", ty: "tbl", cols: [["name", "Defect / reason", 2], ["n", "Count", 1, "num"]]}]},
-    {t: "3 · Target", req: ["target"], f: [{k: "target", l: "Target (jaise 12% → 4% by 31-12)"}]},
+    {t: "3 · Target", req: ["target"], f: [{k: "target", l: "Target (for example 12% → 4% by 31-12)"}]},
     {t: "4 · Root cause analysis", req: ["rca"], f: [{k: "rca", l: "Root causes", ty: "ta"}]},
     {t: "5 · Countermeasures", req: ["acts"], f: [CP_ACT]},
     {t: "6 · Results", req: [], f: [{k: "trend", l: "Weekly result", ty: "tbl", cols: [["per", "Week", 1], ["val", "Value %", 1, "num"]]}, {k: "tgt", l: "Target %", ty: "num"}]},
@@ -1785,7 +1787,7 @@ var CPM = {
     {t: "Scope", req: ["scope"], f: [{k: "scope", l: "Process / product, team", ty: "ta"}, {k: "rev", l: "Next review", ty: "date"}]},
     {t: "Failure modes", req: ["fm"], f: [{k: "fm", l: "S severity · O occurrence · D detection (1–10) · RPN = S×O×D", ty: "tbl", wide: 1, cols: [["step", "Step", 1.1], ["mode", "Failure mode", 1.6], ["eff", "Effect", 1.4], ["cause", "Cause", 1.4], ["ctrl", "Control", 1.2], ["s", "S", .5, "num"], ["o", "O", .5, "num"], ["d", "D", .5, "num"], ["act", "Action", 1.6], ["s2", "S'", .5, "num"], ["o2", "O'", .5, "num"], ["d2", "D'", .5, "num"]]}]},
     {t: "Evidence", req: [], f: [{k: "ph3", l: "Photos", ty: "ph"}]}]},
-  "basic": {n: "Basic", d: "Purana simple CAPA", hide: 1, s: [
+  "basic": {n: "Basic", d: "Old simple CAPA", hide: 1, s: [
     {t: "Root cause & actions", req: ["root", "action"], f: [{k: "root", l: "Root cause (why it happened)", ty: "ta"}, {k: "action", l: "Corrective action (fix now)", ty: "ta"}, {k: "prevent", l: "Preventive action (stop it coming back)", ty: "ta"}]}]}
 };
 var CP_BASE = {t: "Basics", req: ["issue", "customer", "owner", "due"], f: [{k: "issue", l: "Problem / complaint", ty: "ta"}, {k: "customer", l: "Customer", list: 1}, {k: "ytm", l: "YTM / PO / lot"}, {k: "source", l: "Source", ty: "sel", opts: CP_SRC}, {k: "ref", l: "Ref (inspection / complaint no.)"}, {k: "date", l: "Date", ty: "date"}, {k: "owner", l: "Owner (who does it)", int: 1}, {k: "dept", l: "Dept / line"}, {k: "due", l: "Due date", ty: "date"}, {k: "photos", l: "Photos", ty: "ph"}]};
@@ -5824,6 +5826,14 @@ function stCust(B){ B.innerHTML = '<div class="sC"><p class="s" style="padding:1
       B.querySelector("[data-sv]").onclick = function(){ if(!ok) return; var v = T.value.split("\n").map(function(x){ return x.trim(); }).filter(Boolean); if(!v.length) v = ["General"]; ref.set({v: v}).then(function(){ msg("Programs saved (" + v.length + ")."); }).catch(function(x){ msg(errTxt(x), 1); }); };
       B.querySelector("[data-qp]").onclick = function(){ qaOpen("#config-progs"); }; B.querySelector("[data-bk]").onclick = function(){ backupWs(w); }; B.querySelector("[data-ld]").onclick = function(){ f.click(); }; f.onchange = function(){ if(f.files[0]) importFile(f.files[0], w); }; }; draw(); }).catch(function(e){ B.innerHTML = '<div class="sC"><p class="s" style="padding:12px 0"></p></div>'; B.querySelector("p").textContent = errTxt(e); }); }
 
+// ---------- the Guide in other languages: kept on YQI's server, made once by the owner's app when a text is new ----------
+var GTX = {}, GTNM = {"ur-Arab": "Urdu written in Urdu script", "zh-CN": "Simplified Chinese"};
+window.YQGTX = function(l, all){ if(GTX[l]) return Promise.resolve(GTX[l]); var key = "yqi_gt_" + l, post = function(b){ return yqTok().then(function(t){ return fetch("/api/gt", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify(b)}); }).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error || "Not reachable"); return j; }); }); }, lack = function(m){ return (all || []).filter(function(x){ return !m[x]; }); };
+  return post({l: l}).then(function(j){ var m = j.m || {}; lsSet(key, JSON.stringify(m)); if(!OWNER || !window.YQAI || !lack(m).length) return m;
+      var nm = GTNM[l] || (YQLANGS.filter(function(x){ return x[0] === l; })[0] || [])[1] || l, part = function(){ var L = lack(m).slice(0, 30); if(!L.length) return m; return YQAI("You translate the help guide of a quality app for a home-textile factory into " + nm + ". Simple words that a floor worker understands, short sentences, polite orders. Keep these as they are: QA, AQL, CAPA, PO, FRI, PFRI, RFRI, POM, DCL, YQI, API, Oracle, SAP, IT, names of buttons and menus that the text tells to press or open (Offer, Assign, Submit, Mark place, Approve, Re-Inspect, Reject, Users, Configuration, API Keys, Purchase Orders, Add from File, Offered by floors, Inspections), and numbers. Reply with ONE JSON array of strings only: the same count and order as given.", JSON.stringify(L)).then(function(t){ var a = JSON.parse(String(t).slice(String(t).indexOf("["), String(t).lastIndexOf("]") + 1)); if(!Array.isArray(a) || a.length !== L.length) throw new Error("count"); var p = {}; L.forEach(function(x, i){ p[x] = String(a[i] || "").trim(); m[x] = p[x] || x; }); return post({l: l, put: p}); }).then(part); };
+      return part().catch(function(){ return m; }); }).then(function(m){ GTX[l] = m; lsSet(key, JSON.stringify(m)); return m; }, function(e){ try{ var o = JSON.parse(lsGet(key) || "null"); if(o) return o; }catch(x){} throw e; }); };
+window.YQGTL = function(){ return [["en", "English"], ["ur", "Roman Urdu"], ["ur-Arab", "اردو"]].concat(YQLANGS.filter(function(x){ return x[0] !== "en" && x[0] !== "ur"; }).map(function(x){ return [x[0], x[2]]; })); };
+
 // ---------- Activity: who did what, for the owner and the people he switched on ----------
 var ACF = null, ACLAST = null, ACOP = {add: ["Added", "g"], change: ["Changed", "b"], "delete": ["Deleted", "r"], upload: ["Uploaded", "g"], download: ["Downloaded", "n"], access: ["Access", "o"], open: ["Opened app", "n"]};
 function actAgo(t){ var m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.floor(m / 60) + " h ago" : m < 2880 ? "yesterday" : dxWhen(t); }
@@ -6320,7 +6330,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261220-031752", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261220-032616", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
