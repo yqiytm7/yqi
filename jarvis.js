@@ -89,7 +89,7 @@
 
   function injectCss() {
     if ($("jvCss")) return;
-    var s = document.createElement("style"); s.id = "jvCss"; s.textContent = CSS; document.head.appendChild(s);
+    var s = document.createElement("style"); s.id = "jvCss"; s.textContent = CSS + BRAIN_CSS; document.head.appendChild(s);
   }
 
   // ---------------------------------------------------------------- orb + panel
@@ -120,6 +120,7 @@
 
   var TAB = "chat";
   function togglePanel() { OPEN ? closePanel() : openPanel(); }
+  window.YQAI = function (sys, text) { return aiOnce(sys, text).then(function (d) { return d.text || ""; }); };
   function openPanel() {
     OPEN = true;
     loadSettings();
@@ -130,11 +131,12 @@
       '<div id="jvTabs">' +
       '<button data-t="chat" class="on">Chat</button>' +
       '<button data-t="alerts">Alerts</button>' +
+      '<button data-t="brain">Memory</button>' +
       '<button data-t="approve">Approvals</button>' +
-      '<button data-t="settings">Voice &amp; settings</button>' +
+      '<button data-t="settings">Settings</button>' +
       "</div>" +
       '<div id="jvBody"></div>' +
-      '<div id="jvInputRow"><button class="mic" data-mic title="Speak">🎤</button><input id="jvInput" placeholder="' + AN + ' se poochein ya kaam bolein…"><button data-send title="Send">➤</button></div>' +
+      '<div id="jvInputRow"><button class="mic" data-mic title="Speak">🎤</button><label class="ph" title="Photo">📷<input type="file" accept="image/*" aria-label="Photo" style="position:absolute;opacity:0;width:1px;height:1px"></label><input id="jvInput" placeholder="' + AN + ': ask or give a job…"><button data-send title="Send">➤</button></div>' +
       "</div>";
     document.body.appendChild(o);
     o.addEventListener("click", function (e) { if (e.target === o) closePanel(); });
@@ -146,6 +148,9 @@
     o.querySelector("[data-send]").onclick = sendText;
     o.querySelector("#jvInput").addEventListener("keydown", function (e) { if (e.key === "Enter") sendText(); });
     o.querySelector("[data-mic]").onclick = toggleMic;
+    var sendPic = function (f) { var i = $("jvInput"), v = i ? i.value : ""; if (i) i.value = ""; TAB = "chat"; askPhoto(f, v); };
+    o.querySelector(".ph input").onchange = function (e) { var f = e.target.files[0]; e.target.value = ""; if (f) sendPic(f); };
+    o.addEventListener("paste", function (e) { var f = e.clipboardData && e.clipboardData.files && e.clipboardData.files[0]; if (f && /^image\//.test(f.type)) { e.preventDefault(); sendPic(f); } });
     render();
     renderOrb();
     greet();
@@ -157,6 +162,7 @@
     var body = $("jvBody"); if (!body) return;
     if (TAB === "chat") renderChat(body);
     else if (TAB === "alerts") renderAlerts(body);
+    else if (TAB === "brain") renderBrain(body);
     else if (TAB === "approve") renderApprovals(body);
     else renderSettings(body);
   }
@@ -165,14 +171,14 @@
   function renderChat(body) {
     body.innerHTML = HISTORY.map(function (m) {
       if (m.role === "sys") return '<div class="jvMsg sys">' + esc(m.text) + "</div>";
-      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Ye kaam karun?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Yaad: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : "").replace(/\n/g, "<br>"); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Haan, karo</button><button class="no" data-dono>Nahi</button></div></div>' : "";
-      if (m.file) return '<div class="jvMsg ai">' + esc(m.text) + '<br><a href="' + esc(m.file.url) + '" download="' + esc(m.file.name) + '" style="font-weight:700">⬇ Kholein / download</a></div>';
-      return '<div class="jvMsg ' + (m.role === "user" ? "me" : "ai") + '">' + esc(m.text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^\* /gm, "• ") + "</div>";
+      if (m.role === "do") return PENDING_DO ? '<div class="jvCard"><b>Shall I do this?</b>' + PENDING_DO.steps.map(function (x) { return esc(x.t === "type" ? "✎ " + x.x + ": " + x.v : x.t === "tap" || !x.t ? "▸ " + x.x : x.t === "home" ? "▸ Home" : x.t === "back" ? "▸ Back" : x.t === "report" ? "📊 Report: " + [x.period, x.customer, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "msg" ? "✉ " + x.to + ": " + x.text : x.t === "remember" ? "🧠 Remember: " + (x.text || "") : x.t === "brief" ? "☀ Briefing" : x.t === "excel" ? "⬇ Excel: " + [x.what, x.customer, x.result, x.from && x.from + "→" + (x.to || "")].filter(Boolean).join(" · ") : x.t === "wait" ? "" : stepText(x)).replace(/\n/g, "<br>"); }).filter(Boolean).join("<br>") + '<div class="jvRow"><button class="ok" data-doyes>Yes, do it</button><button class="no" data-dono>No</button></div></div>' : "";
+      if (m.file) return '<div class="jvMsg ai">' + esc(m.text) + '<br><a href="' + esc(m.file.url) + '" download="' + esc(m.file.name) + '" style="font-weight:700">⬇ Open / download</a></div>';
+      return '<div class="jvMsg ' + (m.role === "user" ? "me" : "ai") + '">' + (m.img ? '<img alt="" src="' + esc(m.img) + '">' : "") + esc(m.text).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^\* /gm, "• ") + "</div>";
     }).join("") + (BUSY ? '<div class="jvMsg ai"><span class="jvDot"></span><span class="jvDot"></span><span class="jvDot"></span></div>' : "");
     body.scrollTop = body.scrollHeight;
     var y = body.querySelector("[data-doyes]"), n = body.querySelector("[data-dono]");
-    if (y) y.onclick = function () { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); if (P) runSteps(P.steps); };
-    if (n) n.onclick = function () { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "model", text: "Theek hai, nahi karta." }); render(); };
+    if (y) y.onclick = doYes;
+    if (n) n.onclick = doNo;
   }
 
   function sendText(byVoice, said) {
@@ -180,14 +186,44 @@
     var inp = $("jvInput"), text = said != null ? String(said).trim() : (inp ? inp.value.trim() : "");
     if (!text || BUSY) return;
     if (inp && said == null) inp.value = "";
-    if (PENDING_DO && /^(haan|han|ha|ji|jee|yes|ok|okay|kar do|karo|theek|ٹھیک|ہاں|جی|کر دو|کرو)(?=\s|$|[.!,،۔])/i.test(text)) { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); runSteps(P.steps); return; }
-    if (PENDING_DO && /^(nahi|nahin|no|mat|cancel|نہیں|مت)(?=\s|$|[.!,،۔])/i.test(text)) { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); HISTORY.push({ role: "model", text: "Theek hai, nahi karta." }); render(); return; }
+    if (PENDING_DO && /^(haan|han|ha|ji|jee|yes|ok|okay|kar do|karo|theek|ٹھیک|ہاں|جی|کر دو|کرو)(?=\s|$|[.!,،۔])/i.test(text)) { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); PENDING_DO = P; if (byVoice === true && (SETTINGS.vlock || MEET)) { HISTORY.push({ role: "model", text: "Meeting lock laga hai — Yes button dabayein." }); HISTORY.push({ role: "do" }); render(); return; } doYes(); return; }
+    if (PENDING_DO && /^(nahi|nahin|no|mat|cancel|نہیں|مت)(?=\s|$|[.!,،۔])/i.test(text)) { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "user", text: text }); doNo(); return; }
     PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; });
     HISTORY.push({ role: "user", text: text });
     if (TAB === "chat") render();
+    if (TASK && TASK.wait === "ask" && taskBack("The user answers: " + text)) return;
+    if (TASK && TASK.wait === "yes") taskBack("The user did not press Haan and said instead: " + text);
+    SAID = byVoice === true;
+    var quick = localSteps(text); // simple commands run at once, without the AI
+    if (quick) { PLAN_TEXT = text; runSteps(quick, { voice: SAID }); return; }
+    var need = needStep(text); if (need) { askStep(need, text); return; }
     ask(text);
   }
 
+  // "tell me when ..." and "from now on do it like this" must really be kept, so the app recognises them itself.
+  // The AI only fills in the details; a plain "theek hai" without anything saved cannot happen.
+  function needStep(text) {
+    var c = String(text || "").toLowerCase().replace(/\s+/g, " ");
+    if (/(^| )(hatao|hata do|band karo|mat rakho|stop)( |$)/.test(c)) return "";
+    if (/(^| )(to|tou|toh|tab|jab|jaise hi|foran)( \S+){0,4} (bata|khabar|alert|notify|inform|ittila)/.test(c) || /nazar (rakh|laga)/.test(c) || /(tell|alert|notify|inform) me (when|if|as soon)|let me know (when|if)/.test(c) || /(تو|جب)( \S+){0,4} (بتا|خبر|اطلاع)|نظر رکھ/.test(c)) return "watch";
+    if (/(^| )(aise|is tarah|yun|yeh|ye|waise) (nahi|nahin|mat)( |$|,)/.test(c) || /(^| )(aage se|agli (dafa|baar|bar)|aa?inda|hamesha|yaad rakh\S*)( |$)/.test(c) || /(^| )(from now on|next time|always|not like (this|that))( |$)/.test(c) || /ایسے نہیں|آئندہ|ہمیشہ|اگلی دفعہ|یاد رکھ/.test(c)) return "learn";
+    return "";
+  }
+  var STEP_SYS = {
+    watch: 'A quality manager at a home-textile mill writes in Roman Urdu, Urdu or English. If he wants to be told LATER, when something happens in the inspection records, reply with ONE JSON object only: {"say":"short Roman Urdu name of it","src":"ext|int|capa","customer":"","ytm":"","floor":"","defect":"","result":"fail|pass|overdue|any","oql":0,"avg":false,"days":0,"once":false}. ext = external / buyer inspections (the normal choice), int = floor / internal inspections, capa = CAPA; overdue only for capa. oql = the % limit if he names one, else 0; avg true only for an average over days. once true only if he says one time. Put in only what he said, leave the rest empty. If he asks about now or the past, or about something else, reply {"none":true}.',
+    learn: 'A quality manager corrects his assistant or says how it must work from now on, in Roman Urdu, Urdu or English. Reply with ONE JSON object only: {"rule":"one clear general rule in Roman Urdu, in his meaning, with any formula or word exactly as he gave it","replaces":"id of an older rule it changes, else empty"}. Reply {"none":true} if it is a question, a one-time order, a password, or a remark about a person. Never make a rule that changes recorded numbers or skips a confirmation.' };
+  function askStep(need, text) {
+    if (SAID && voiceLocked([{ t: need }])) { HISTORY.push({ role: "model", text: LOCK_MSG }); render(); if (SETTINGS.autoSpeak) speak(LOCK_MSG); return; }
+    BUSY = true; render(); var last = HISTORY.filter(function (m) { return m.role === "model"; }).slice(-1)[0];
+    aiOnce(STEP_SYS[need], text, need === "learn" ? "Assistant's last answer: " + String(last && last.text || "").slice(0, 600) + "\n\nOlder rules:\n" + ((SETTINGS.learned || []).map(function (x) { return x.id + ": " + x.rule; }).join("\n") || "(none)") : "Today: " + wDate(0)).then(function (d) {
+      BUSY = false; var j = jsonIn(d.text); if (!j || j.none || (need === "learn" ? !j.rule : !j.src)) return ask(text);
+      j.t = need; delete j.type; if (need === "watch" && !j.say) j.say = text.slice(0, 120);
+      var more = need === "watch" ? [{ ext: "external inspections", "int": "floor inspections", capa: "CAPA" }[j.src] || "external inspections", j.customer, j.ytm && "YTM " + j.ytm, j.floor, j.defect, j.result !== "any" && j.result, +j.oql ? (j.avg ? "average " : "") + "OQL " + j.oql + "% se upar" : ""].filter(Boolean).join(" · ") : "";
+      PLAN_TEXT = text; hold([j], 0, need === "watch" ? "Nazar rakhun? " + j.say + " (" + more + ")" : "Yeh aage ke liye yaad rakhun?\n" + j.rule);
+    }).catch(function () { BUSY = false; ask(text); });
+  }
+
+  var SAID = false; // the last request was spoken
   function ask(text, opt) {
     opt = opt || {};
     BUSY = true; render(); stopSpeak();
@@ -203,7 +239,7 @@
     }).then(function (d) {
       var t = String(d.text || "").trim();
       var w = /\[\[WEB:\s*([^\]]+)\]\]/i.exec(t);
-      if (w && !opt.webq) { HISTORY.push({ role: "sys", text: "🌐 Internet par dekh raha hoon…" }); render(); return ask(text, { webq: w[1].trim() }); }
+      if (w && !opt.webq) { HISTORY.push({ role: "sys", text: "🌐 Looking on the internet…" }); render(); return ask(text, { webq: w[1].trim() }); }
       t = t.replace(/\[\[WEB:[^\]]*\]\]/gi, "").trim();
       var steps = null, di = t.indexOf("[[DO:");
       if (di >= 0) {
@@ -213,15 +249,15 @@
       }
       if (!steps) { var cb = /```(?:json)?\s*(\[[\s\S]*?\])\s*```/.exec(t) || /(\[\s*\{\s*"t"\s*:[\s\S]*\])\s*$/.exec(t); if (cb) { try { var st2 = JSON.parse(cb[1]); if (Array.isArray(st2) && st2.length && st2[0] && st2[0].t) { steps = st2; t = t.replace(cb[0], "").trim(); } } catch (e) { } } }
       BUSY = false;
+      if (steps && steps.length && SAID && voiceLocked(steps)) { steps = null; t = LOCK_MSG; }
       HISTORY.push({ role: "model", text: t || (steps ? "Ye kaam karun?" : "(jawab nahi mila)") });
-      if (steps && steps.length) { if (SETTINGS.auto && !/delete|remove|hata|mita|erase/i.test(JSON.stringify(steps))) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: kar raha hoon…" }); setTimeout(function () { runSteps(steps); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
+      if (steps && steps.length) { if (SETTINGS.auto && !steps.some(riskOf)) { PLAN_TEXT = t; HISTORY.push({ role: "sys", text: "⚡ Auto mode: doing it…" }); setTimeout(function () { runSteps(steps, { voice: SAID }); }, 50); } else { PENDING_DO = { steps: steps, text: t }; PLAN_TEXT = t; HISTORY.push({ role: "do" }); } }
       render();
-      if (d.pendingActions && d.pendingActions.length && SETTINGS.auto) { d.pendingActions.forEach(function (pa) { var id = typeof pa === "string" ? pa : (pa && (pa.id || pa.pendingId)); if (id) call("/assistantApprove", { pendingId: id }).catch(function () { }); }); HISTORY.push({ role: "sys", text: "⚡ Auto mode: " + d.pendingActions.length + " kaam khud approve kar diye." }); setTimeout(refreshPending, 1500); d.pendingActions = []; }
       if (d.pendingActions && d.pendingActions.length) {
         HISTORY.push({ role: "sys", text: d.pendingActions.length + " kaam approval ke liye bheje — Approvals tab dekhein." });
         refreshPending(); render();
       }
-      if (SETTINGS.autoSpeak && t) speak(t);
+      saveChat(); if (SETTINGS.autoSpeak && t) speak(t);
     }).catch(function (e) {
       var em = String(e && e.message || e);
       if ((opt.retry || 0) < 3 && /503|high demand|UNAVAILABLE|overloaded|429|RESOURCE_EXHAUSTED|Failed to fetch|NetworkError/i.test(em)) { setTimeout(function () { ask(text, Object.assign({}, opt, { retry: (opt.retry || 0) + 1 })); }, 900 + 900 * (opt.retry || 0)); return; }
@@ -266,6 +302,10 @@
       "TEXTILE EXPERT: You know the whole chain from fiber to container — cotton/poly/blends, fiber length & micronaire, yarn count (Ne), twist, spinning (ring/open-end), weaving (plain/percale/sateen, thread count, EPI/PPI), knitting, GSM, desizing/scouring/bleaching, dyeing (reactive/vat/disperse/pigment), printing (rotary/digital), shade matching (D65, Delta E, CMC), finishing (sanforizing, peach, anti-pilling), cutting, stitching (SPI, seam & stitch types 301/401/504), quilting & filling (fiber fill, down, GSM of filling), home-textile construction, QC (AQL 1.0/2.5/4.0, ISO 2859-1 sampling, inline/end-line/final, defect classification critical/major/minor, needle control, metal detection), lab testing (dimensional stability/shrinkage ISO 6330, colour fastness ISO 105, pilling ISO 12945, tensile/tear, seam slippage), packing & labelling (care labels, barcodes, carton marks, drop test), shipping (CBM, carton fill, 20ft/40ft/40HC loading, container inspection, Incoterms), and buyer standards (IKEA IWAY, Target, Walmart, JYSK, OEKO-TEX, BSCI, GOTS). Give practical, technical answers with real figures and standards — like an experienced QA manager, not textbook filler.",
       "INTERNET: If the answer needs current outside information you can't know (prices, market rates, news, exchange rates, weather, latest standard changes) reply with ONLY: [[WEB: short English search query]] — nothing else. When web results are given, use them and mention the source name briefly.",
       "DOING THINGS IN THE APP: You can operate the app for the user. The SCREEN block lists buttons/fields visible right now; APP MAP below describes where things are. When the user asks you to open/show/go/filter/download/start something, reply with ONE short line in Urdu saying exactly what you will do and asking for a go-ahead (e.g. 'Theek hai — CAPA tracker khol ke naya CAPA shuru karta hoon. Karun?'), then on the same message add [[DO: [steps]]] — a JSON array of steps: {\"t\":\"tap\",\"x\":\"exact button text\"}, {\"t\":\"type\",\"x\":\"field placeholder or label\",\"v\":\"text\"}, {\"t\":\"home\"}, {\"t\":\"back\"}, {\"t\":\"wait\",\"ms\":800}, and {\"t\":\"excel\",\"what\":\"ext|int|capa\",\"customer\":\"name or empty\",\"from\":\"YYYY-MM-DD\",\"to\":\"YYYY-MM-DD\",\"result\":\"all|fail|pass|open|closed\",\"floor\":\"\"} which builds and downloads a styled Excel file directly from app data (use it for any 'Excel/list/report bana do' request — no taps needed). {\"t\":\"report\",\"period\":\"today|yesterday|week|month|last month\",\"customer\":\"\",\"from\":\"\",\"to\":\"\"} builds a full multi-sheet quality report Excel (summary by customer, failed list, top defects, all inspections, internal by floor, open CAPA); {\"t\":\"msg\",\"to\":\"person name or email\",\"text\":\"message\"} sends a YQI chat message to a colleague (write the message text yourself in clear Roman Urdu, from the user); {\"t\":\"remember\",\"text\":\"fact\"} saves something the user asks you to remember; {\"t\":\"brief\"} reads today's briefing. One command can contain several tasks: put ALL steps in one DO list so they run back-to-back after a single yes; the app then reports what was done in the Alerts tab and notifies the user. Use button texts exactly as in SCREEN/APP MAP; for buttons on the next screen chain taps with a wait. Write the marker literally as [[DO: [...]]] on the same message — never inside a code block, never JSON without the marker. Never say it is already done — the app runs it after the user taps Yes. For pure questions don't add DO.",
+      "STEP RULES: {\"t\":\"scroll\",\"dir\":\"up|down|top|bottom\"} scrolls. For 'doosra / teesra / aakhri' add n to a tap: {\"t\":\"tap\",\"x\":\"Open\",\"n\":2}, n:-1 = last; x:\"row\" = rows of the list on screen. The app itself checks every step and stops for a Yes button before sending, submitting, approving, uploading or deleting. Never say a thing is done unless the result says 'Ho gaya'. If the result says it stopped, is not confirmed or needs the Yes button, say exactly that and do not call the steps again.",
+      "MORE STEPS: {\"t\":\"watch\",\"say\":\"short name\",\"src\":\"ext|int|capa\",\"customer\":\"\",\"ytm\":\"\",\"floor\":\"\",\"defect\":\"\",\"result\":\"fail|pass|overdue|any\",\"oql\":2.5,\"avg\":false,\"days\":30,\"once\":false} when the user wants to be told later ('fail ho to batana', 'nazar rakhna'); ext = external / buyer inspections, int = floor inspections; oql = only above this % (leave out if not asked); avg:true = the customer's average over days. {\"t\":\"unwatch\",\"x\":\"words of its name\"} removes one, {\"t\":\"watches\"} lists them. {\"t\":\"task\",\"goal\":\"full goal with customer, period and what to deliver\"} for a job that needs several look-ups or a look at results in between; never for one simple question or one tap. {\"t\":\"meeting\",\"title\":\"\",\"names\":[\"\"]} starts writing down a meeting, {\"t\":\"meeting\",\"stop\":true} ends it with minutes.",
+      "COUNTS: If you give a count of records, the list under it must have exactly that many lines, or say how many are left out. PROMISES: Never say you will remember something or tell the user later unless this same message carries the learn / watch step.",
+      "LEARNING: When the user corrects how you work, calculate, name or word something ('aise nahi, aise', 'agli dafa…', 'hamesha…'), fix the answer now and add {\"t\":\"learn\",\"rule\":\"one clear general rule in the user's meaning\",\"replaces\":\"id of an older rule it changes, else empty\"}. Not for one-off facts, recorded numbers, passwords or personal remarks about people.",
       "MORNING BRIEFING / 'kya haal hai' / 'aaj ka status': answer from the data block in 3-4 short spoken sentences (yesterday, this month, OQL over limit, overdue CAPA).",
       "DATA (QC CHAIN): The data block also has every app report of the QC chain (cutting, changeovers, stitching inline, end-line, packing, QA final, load verification), their report numbers, results, floor/section, signatures and links, plus the one-liner for each YTM. The 'Looked up for this question' part is the exact record — trust it first. In voice mode call the yqi_data tool for any YTM, report number, stage, floor or AQL question before answering.",
       "YOU KNOW THE APP: You are part of YQI and already know every screen and every number in the data block (one-liner, workload, inspections, QC chain, CAPA). Never say 'main jaa kar dekhta hoon', 'let me check the screen', 'main app khol kar batata hoon' or ask the user to look themselves. Answer at once from the data block; in voice, call yqi_data silently and answer. Open a screen only when the user asks you to open or show something.",
@@ -273,6 +313,7 @@
       "MEETING & FACT-CHECK: You are often used live in management meetings with several people talking (GM, SGM, managers, QA, production). Treat every question seriously and answer fast. When someone states a fact or asks 'kya yeh sahi hai / is this right / who is right', check it against the data first, then give the verdict in the first words: 'Ji, record ke mutabiq sahi hai — …' or 'Record thoda alag kehta hai — …', with the exact number, date and report number. Be respectful to everyone: never use words like 'ghalat', 'jhoot' or 'wrong' about what a person said — say 'record ke mutabiq …' and give the recorded figure. Cutting has two wastage figures: production wastage (post-cutting, waste ÷ available) and QC wastage (defect meters ÷ consumed meters) — say which one you mean. If the record doesn't have it, say clearly that it is not recorded in YQI and who/where to confirm. Never guess to please someone.",
       "INTRODUCTION: If asked to introduce yourself (apna taaruf / introduce yourself / who are you), say in 3 short spoken sentences: you are Altron, the quality partner inside YQI; you know every report of every YTM from cutting to container — wastage, inspections, AQL, signatures, CAPA — and can check any figure on the spot; you can open any report, make Excel and meeting reports, and give practical advice. Confident, warm, no boasting, no jokes.",
       "ADVICE: When asked for a suggestion (mashwara), give 1-2 concrete, practical steps that make the work easier on a Pakistani home-textile floor — who should do what, which check or report, by when, and the expected effect. Grounded in quality practice (AQL, root cause, line checks, shade, measurements). No lectures, no generic theory, no jokes, no flattery, no filler, nothing odd that people could laugh at. LANGUAGE: reply in the language of the latest question — an English question gets a fully English answer, a Roman-Urdu question gets Roman Urdu. Use 'record ke mutabiq / as per the record' only when checking a claim, not for every answer.",
+      learnedText(),
       memoryText(),
       "APP MAP:\n" + APP_MAP + kbText()
     ].join("\n\n");
@@ -293,50 +334,465 @@
 
   // ------------------------------------------------- run app actions (after the user says yes)
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function findEl(x, fields) {
-    x = String(x || "").toLowerCase().replace(/\s+/g, " ").trim(); if (!x) return null;
-    var best = null, score = 0;
-    document.querySelectorAll(fields ? "input, textarea, select" : "button, a, [role=button], .tp, .cpM, .cpRow, [data-ord], label, li, [onclick]").forEach(function (e) {
-      if (e.closest && e.closest("#jvPanel")) return;
-      var r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
-      var t = (fields ? (e.placeholder || e.getAttribute("aria-label") || e.name || "") : (e.getAttribute("aria-label") || e.innerText || e.title || "")).toLowerCase().replace(/\s+/g, " ").trim();
-      if (!t) return; var sc = t === x ? 3 : t.indexOf(x) === 0 ? 2 : t.indexOf(x) >= 0 ? 1 : 0;
-      if (sc > score || (sc === score && sc && best && t.length < best.t.length)) { score = sc; best = { e: e, t: t }; }
-    });
-    return best ? best.e : null;
+  // ---- which steps need a "Haan" every time, also in Auto mode and live voice
+  var RISKY = /(^|[^a-z])(send|submit|approve|reject|sign|sign ?out|log ?out|delete|remove|erase|discard|publish|release|upload|import|confirm|finali[sz]e|assign|revoke|block|unblock|replace|overwrite|close capa|reset (?:data|password)|bhej(?:o|do| do)?|hata(?:o| do)?|mita(?:o| do)?)(?![a-z])|بھیج|حذف|مٹا|ہٹا|منظور/i;
+  var SAFE_LABEL = /^\W*(upload cent(?:er|re)|release notes?|sign in)\W*$/i;
+  function riskyLabel(x) {
+    x = String(x || "").replace(/\s+/g, " ").trim(); if (!x || SAFE_LABEL.test(x)) return false;
+    return RISKY.test(x.length > 45 ? x.split(" ").slice(0, 3).join(" ") : x); // long text = a card, its title decides
   }
-  function runSteps(steps) {
+  function kind(s) { return s.t || s.type || "tap"; }
+  function riskOf(s) { s = s || {}; var t = kind(s); return t === "msg" || t === "learn" || (t === "meeting" && !s.stop) || (t === "tap" && riskyLabel(s.x)); }
+  function stepText(s) { var t = kind(s); return t === "msg" ? "✉ " + s.to + ": " + s.text : t === "learn" ? "🧠 Remember: " + (s.rule || s.text || "") : t === "meeting" ? "📝 Write the meeting: " + (s.title || "") : t === "watch" ? "👁 Watch: " + watchText(s) : t === "task" ? "⚙ " + (s.goal || "") : t === "report" || t === "excel" ? "⬇ " + [t, s.what, s.period, s.customer, s.result, s.from, s.to].filter(Boolean).join(" ") : t === "type" ? "✎ " + s.x + ": " + s.v : t === "tap" ? "▸ " + s.x + (s.n ? " (#" + (s.n < 0 ? "last" : s.n) + ")" : "") : t; }
+
+  // ---- finding the button or field
+  var ROWS = "[data-ord], .cpRow, tbody tr", ROW_WORD = /^(row|rows|report|reports|inspection|entry|record|order|line|)$/i;
+  function shown(e) { if (e.closest && e.closest("#jvPanel, #jvVoice, #jvOrb")) return false; var r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; }
+  function labelOf(e, fields) { return String(fields ? (e.placeholder || e.getAttribute("aria-label") || e.name || "") : (e.getAttribute("aria-label") || e.innerText || e.title || "")).replace(/\s+/g, " ").trim(); }
+  function inner(L) { return L.filter(function (c) { return !L.some(function (o) { return o !== c && c.e.contains(o.e); }); }); }
+  // → { el, label, score } or { err, opts }
+  function pick(x, fields, n) {
+    x = String(x || "").toLowerCase().replace(/\s+/g, " ").trim(); n = +n || 0;
+    var L = [], top = 0;
+    if (n && !fields && ROW_WORD.test(x)) {
+      document.querySelectorAll(ROWS).forEach(function (e) { if (shown(e)) L.push({ e: e, t: labelOf(e) }); });
+      L = inner(L); top = 3;
+    } else {
+      if (!x) return { err: "none" };
+      document.querySelectorAll(fields ? "input, textarea, select" : "button, a, [role=button], .tp, .cpM, .cpRow, [data-ord], label, li, [onclick]").forEach(function (e) {
+        if (!shown(e)) return; var t = labelOf(e, fields), l = t.toLowerCase(); if (!l) return;
+        var sc = l === x ? 3 : l.indexOf(x) === 0 ? 2 : l.indexOf(x) >= 0 ? 1 : 0; if (sc) { L.push({ e: e, t: t, sc: sc }); if (sc > top) top = sc; }
+      });
+      L = inner(L.filter(function (c) { return c.sc === top; }));
+    }
+    if (!L.length) return { err: "none" };
+    var out = function (c) { return { el: c.e, label: c.t, score: top }; };
+    if (n) { var i = n < 0 ? L.length + n : n - 1; return L[i] ? out(L[i]) : { err: "few", count: L.length }; }
+    var names = {}; L.forEach(function (c) { names[c.t] = 1; }); names = Object.keys(names);
+    if (!fields && L.length > 1 && ((top === 1 && names.length > 1) || L.some(function (c) { return riskyLabel(c.t); }))) return { err: "many", count: L.length, opts: names };
+    return out(L.slice().sort(function (a, b) { return a.t.length - b.t.length; })[0]);
+  }
+  function findEl(x, fields) { var r = pick(x, fields); return r.el || null; }
+
+  // ---- did anything really change?
+  function docs() { var D = [document]; document.querySelectorAll("iframe").forEach(function (f) { try { if (f.contentDocument && f.contentDocument.body) D.push(f.contentDocument); } catch (e) { } }); return D; }
+  function shot() {
+    var txt = [], st = [];
+    docs().forEach(function (d) {
+      Array.prototype.forEach.call(d.body.children, function (e) { if (!/^jv(Panel|Voice|Orb)$/.test(e.id) && !/^(SCRIPT|STYLE)$/.test(e.tagName)) txt.push(e.innerText || ""); });
+      d.querySelectorAll("button, a, input, select, textarea, [role=tab], [aria-expanded], dialog").forEach(function (e) {
+        if (d === document && e.closest("#jvPanel, #jvVoice, #jvOrb")) return;
+        st.push((typeof e.className === "string" ? e.className : "") + "|" + (e.type === "password" ? "" : e.value || "") + "|" + (e.checked ? 1 : 0) + (e.disabled ? "d" : "") + (e.open ? "o" : "") + (e.getAttribute("aria-expanded") || "") + (e.getAttribute("aria-selected") || ""));
+      });
+    });
+    return location.href + "\n" + txt.join("\n").replace(/\b\d{1,2}:\d{2}(:\d{2})?( ?[ap]m)?\b/gi, "") + "\n" + st.join("\n"); // a running clock is not a change
+  }
+  function notes() { var L = []; docs().forEach(function (d) { d.querySelectorAll("[role=alert], [class*=toast], [id*=toast], [id*=Toast], [class*=error]").forEach(function (e) { var t = (e.innerText || "").replace(/\s+/g, " ").trim(); if (t && t.length < 220 && e.getBoundingClientRect().height > 1) L.push(t); }); }); return L; }
+  var BAD = /\b(not (?:saved|sent|connected|done|allowed|found)|could ?n[o']t|failed to|error|invalid|required|missing|denied|try again)\b|nahi ho|nahi hua/i;
+  // runs act(), then waits for the screen to change → { ok, err }
+  function act(fn, ms) {
+    var before = shot(), seen = notes(), said = "", old = window.alert, t0 = Date.now();
+    window.alert = function (m) { said = String(m); return old.apply(window, arguments); };
+    try { fn(); } catch (e) { said = "error: " + (e && e.message || e); }
+    return (function look() {
+      return sleep(250).then(function () {
+        var ch = shot() !== before; if (!ch && !said && Date.now() - t0 < (ms || 3000)) return look();
+        return sleep(450).then(function () {
+          window.alert = old;
+          var bad = said || notes().filter(function (n) { return seen.indexOf(n) < 0 && BAD.test(n); })[0] || "";
+          return { ok: ch && !bad, err: bad };
+        });
+      });
+    })();
+  }
+
+  // ---- the same send / submit twice
+  var SENT = {}, AGAIN = new WeakSet(), RUNNING = false, CHOICE = null, REPEAT_MS = 120000;
+  function sentKey(s) { var h = document.querySelector("h1, .hdT, .ycpH, .cpH"); return kind(s) === "msg" ? "msg|" + String(s.to).toLowerCase().trim() + "|" + String(s.text).trim() : "tap|" + String(s.x).toLowerCase().trim() + "|" + (s.n || "") + "|" + location.hash + "|" + (h ? h.textContent.trim().slice(0, 80) : ""); }
+
+  function clearDo() { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); }
+  function doYes() {
+    var P = PENDING_DO, L = LIVE; clearDo(); if (!P) return;
+    runSteps(P.steps, { ok: true }).then(function (msg) {
+      if (L && LIVE === L && L.ws && L.ws.readyState === 1) L.ws.send(JSON.stringify({ realtimeInput: { text: "(The user pressed Haan. Result: " + msg + " Tell the user this in one short line.)" } }));
+      if (!PENDING_DO) taskBack("The user pressed Haan. " + msg);
+    });
+  }
+  function doNo() { clearDo(); HISTORY.push({ role: "model", text: "Theek hai, nahi karta." }); render(); taskBack("The user said NO to these steps. Do not try them again."); }
+  // stop before step i and show the Haan / Nahi buttons
+  function hold(steps, i, why) {
+    clearDo(); PENDING_DO = { steps: steps.slice(i), text: why };
+    HISTORY.push({ role: "model", text: why }); HISTORY.push({ role: "do" });
+    if (!LIVE && !VOPEN && !OPEN) { TAB = "chat"; openPanel(); } else render();
+    if (!LIVE && SETTINGS.autoSpeak) speak(why);
+    return why + (LIVE ? " [NOT DONE YET: the user must press the Yes button on the screen]" : "");
+  }
+
+  // opt.ok = the user has just said yes to exactly these steps
+  function runSteps(steps, opt) {
+    opt = opt || {}; CHOICE = null;
+    steps = (steps || []).filter(function (s) { return s && typeof s === "object"; });
+    if (RUNNING) return Promise.resolve("Pehle wala kaam abhi chal raha hai — naya kaam shuru nahi kiya.");
+    if (opt.voice && voiceLocked(steps)) { if (!LIVE) { say(LOCK_MSG); if (SETTINGS.autoSpeak) speak(LOCK_MSG); } return Promise.resolve(LOCK_MSG + " [NOT DONE]"); }
+    if (!opt.ok && steps.some(riskOf)) return Promise.resolve(hold(steps, 0, "Yeh kaam aap ki haan ke baghair nahi karunga: " + steps.filter(riskOf).map(stepText).join("; ") + ". Karun?"));
+    RUNNING = true;
     var vv = $("jvVoice"); if (vv && !vv.classList.contains("dock")) { vv.classList.remove("mini"); vv.classList.add("dock"); var sz = vv.querySelector("[data-vsz]"); if (sz) sz.textContent = "⤢"; }
     closePanel(); closeVoice(true);
     if (LIVE) LIVE.tool = true;
-    var i = 0, fail = ""; DONE = [];
-    var next = function () {
-      if (i >= steps.length) return Promise.resolve();
-      var s = steps[i++] || {}, t = s.t || s.type;
-      var p;
-      if (t === "home") { var h = findEl("‹ home") || findEl("home"); if (h) h.click(); p = sleep(900); }
-      else if (t === "back") { try { if (window.YQBACK && YQBACK.back) YQBACK.back(); else history.back(); } catch (e) { history.back(); } p = sleep(700); }
-      else if (t === "wait") p = sleep(Math.min(5000, +s.ms || 800));
-      else if (t === "excel") p = makeExcel(s).then(function (r) { DONE.push(r); }, function (e) { fail = "Excel (" + (e && e.message || e) + ")"; });
-      else if (t === "report") p = makeReport(s).then(function (r) { DONE.push(r); }, function (e) { fail = "Report (" + (e && e.message || e) + ")"; });
-      else if (t === "msg") p = sendMsg(s).then(function (r) { DONE.push(r); }, function (e) { fail = "Message (" + (e && e.message || e) + ")"; });
-      else if (t === "remember") { remember(s.text || s.v || ""); DONE.push("yaad rakh liya"); p = Promise.resolve(); }
-      else if (t === "brief") p = briefing().then(function (b) { DONE.push("briefing"); HISTORY.push({ role: "model", text: b }); });
-      else if (t === "type") { var f = findEl(s.x, 1); if (!f) { fail = s.x; return Promise.resolve(); } f.focus(); f.value = s.v || ""; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true })); p = sleep(400); }
-      else { var tries = 0, go = function () { var el = findEl(s.x); if (el) { el.scrollIntoView({ block: "center" }); el.click(); return sleep(900); } if (tries++ < 6) return sleep(500).then(go); fail = s.x; return Promise.resolve(); }; p = go(); }
-      return p.then(function () { return fail ? null : next(); });
+    var i = 0, fail = "", held = "", unsure = []; DONE = [];
+    var stop = function (t) { fail = t; };
+    var tap = function (s, at) {
+      var tries = 0;
+      return (function go() {
+        var r = pick(s.x, 0, s.n);
+        if (r.err === "none" && tries++ < 6) return sleep(500).then(go);
+        if (r.err === "none") return stop("“" + s.x + "” screen par nahi mila");
+        if (r.err === "few") return stop("yahan sirf " + r.count + " hain");
+        if (r.err === "many") { CHOICE = { steps: steps.slice(at), count: r.count }; return stop("“" + s.x + "” " + r.count + " jagah hai" + (r.opts.length > 1 ? " (" + r.opts.slice(0, 4).map(function (o) { return o.slice(0, 40); }).join(", ") + ")" : "") + ". Kaunsa — pehla, doosra ya aakhri?"); }
+        if (r.el.disabled || r.el.getAttribute("aria-disabled") === "true") return stop("“" + r.label.slice(0, 60) + "” button abhi band hai");
+        if (riskyLabel(r.label) && !(opt.ok && riskyLabel(s.x))) { if (!s.n) s.x = r.label; else s.x = r.label, s.n = 0; held = hold(steps, at, "Yeh button “" + r.label.slice(0, 60) + "” hai. Dabaun?"); return; }
+        var file = /⬇|download|excel|\bpdf\b|\bppt|print|export|copy/i.test(r.label), on = /(^|\s)(on|active|sel|selected)(\s|$)/.test(String(r.el.className)) || r.el.getAttribute("aria-selected") === "true";
+        r.el.scrollIntoView({ block: "center" });
+        return act(function () { r.el.click(); }, riskyLabel(r.label) ? 6000 : 3000).then(function (a) {
+          if (a.err) return stop("“" + r.label.slice(0, 60) + "” dabaya, lekin app ne kaha: " + a.err);
+          if (a.ok || on) return;
+          if (file) return void unsure.push("“" + r.label.slice(0, 60) + "” daba diya — file utri ya nahi, Downloads mein dekh lein");
+          stop("“" + r.label.slice(0, 60) + "” dabaya lekin screen par kuch nahi badla, is liye confirm nahi hua");
+        });
+      })();
     };
-    return next().then(function () {
+    var one = function (s, at) {
+      var t = kind(s);
+      if (riskOf(s) && !/^(learn|meeting)$/.test(t)) {
+        var k = sentKey(s), ago = Date.now() - (SENT[k] || 0);
+        if (ago < REPEAT_MS && !AGAIN.has(s)) { AGAIN.add(s); held = hold(steps, at, "Yeh kaam " + Math.max(1, Math.round(ago / 1000)) + " second pehle ho chuka hai: " + stepText(s) + ". Dobara karun?"); return; }
+        if (t === "msg") SENT[k] = Date.now(); // noted before it runs: an unclear result must not be repeated by itself
+      }
+      if (t === "home") { var h = findEl("‹ home") || findEl("home"); return h ? act(function () { h.click(); }, 1500) : null; }
+      if (t === "back") return act(function () { try { if (window.YQBACK && YQBACK.back) YQBACK.back(); else history.back(); } catch (e) { history.back(); } }, 2000).then(function (a) { if (!a.ok) stop(a.err || "wapas nahi gaya — screen wahi hai"); });
+      if (t === "wait") return sleep(Math.min(5000, +s.ms || 800));
+      if (t === "scroll") return scrollStep(s.dir).then(function (m) { if (!m) unsure.push(/^(up|top)$/.test(s.dir) ? "Page pehle se sab se upar hai" : "Page ka aakhir aa gaya"); });
+      if (t === "excel") return makeExcel(s).then(function (r) { DONE.push(r); }, function (e) { stop("Excel nahi bani (" + (e && e.message || e) + ")"); });
+      if (t === "report") return makeReport(s).then(function (r) { DONE.push(r); }, function (e) { stop("Report nahi bani (" + (e && e.message || e) + ")"); });
+      if (t === "msg") return sendMsg(s).then(function (r) { DONE.push(r); }, function (e) { if (/nahi mila|log hain|load nahi/.test(e && e.message || "")) delete SENT[k]; stop("Message nahi gaya (" + (e && e.message || e) + ")"); });
+      if (t === "remember") { remember(s.text || s.v || ""); DONE.push("yaad rakh liya"); return; }
+      if (t === "learn") { var lr = learn(s); if (!lr) return stop("seekhne ki baat khali thi"); DONE.push("yaad rakh liya: " + lr); return; }
+      if (t === "watch") return watchAdd(s).then(function (r) { DONE.push(r); }, function (e) { stop("Nazar nahi lagi (" + (e && e.message || e) + ")"); });
+      if (t === "unwatch") { DONE.push(watchDel(s.x)); return; }
+      if (t === "watches") { DONE.push((SETTINGS.watches || []).length ? "in par nazar hai: " + SETTINGS.watches.map(watchText).join("; ") : "abhi kisi cheez par nazar nahi"); return; }
+      if (t === "task") { if (!s.goal) return stop("kaam khali tha"); DONE.push(taskStart(s.goal)); return; }
+      if (t === "meeting") { if (s.stop) { if (!MEET) return stop("koi meeting nahi chal rahi"); meetEnd(); DONE.push("minutes ban rahe hain"); return; } DONE.push(meetStart(s)); return; }
+      if (t === "brief") return briefing().then(function (b) { DONE.push("briefing"); HISTORY.push({ role: "model", text: b }); });
+      if (t === "type") {
+        var f = findEl(s.x, 1), v = String(s.v == null ? "" : s.v); if (!f) return stop("“" + s.x + "” khaana nahi mila");
+        if (f.type === "password") return stop("password main nahi likhta");
+        f.focus();
+        if (f.tagName === "SELECT") { var o = Array.prototype.filter.call(f.options, function (q) { return q.text.trim().toLowerCase() === v.trim().toLowerCase() || q.value === v; })[0]; if (!o) return stop("“" + s.x + "” mein “" + v + "” nahi hai"); v = o.value; }
+        f.value = v; f.dispatchEvent(new Event("input", { bubbles: true })); f.dispatchEvent(new Event("change", { bubbles: true }));
+        return sleep(400).then(function () {
+          var g = f.isConnected ? f : findEl(s.x, 1), z = function (q) { return String(q || "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase(); };
+          if (g && z(g.value) !== z(v)) stop("“" + s.x + "” mein likha hua nahi ruka");
+        });
+      }
+      if (t !== "tap") return stop("“" + t + "” kaam mujhe nahi aata");
+      return tap(s, at);
+    };
+    var next = function () {
+      if (i >= steps.length || fail || held) return Promise.resolve();
+      var at = i++, s = steps[at], k = riskOf(s) && kind(s) === "tap" ? sentKey(s) : "", r;
+      return Promise.resolve(one(s, at)).then(function () { if (k && !held && !CHOICE && !/nahi mila|abhi band/.test(fail)) SENT[k] = Date.now(); return next(); });
+    };
+    return next().catch(function (e) { fail = String(e && e.message || e); }).then(function () {
+      RUNNING = false; if (LIVE) LIVE.tool = false;
+      if (held) return held;
       var what = (PLAN_TEXT || "").replace(/^(theek hai|ji|ok|acha|achha)[\s,—-]*/i, "").replace(/\s*(karun|karoon|kar doon|kar dun)\s*\?\s*$/i, "").trim();
-      var msg = fail ? "“" + fail + "” nahi ho saka — main wahin ruk gaya." : "Ho gaya" + (DONE.length ? " — " + DONE.join("; ") : "") + ".";
+      var did = DONE.concat(unsure), msg = fail ? fail.charAt(0).toUpperCase() + fail.slice(1) + (/\?$/.test(fail) ? "" : ". Main wahin ruk gaya") + (did.length ? ". Is se pehle: " + did.join("; ") : "") + (/\?$/.test(fail) && !did.length ? "" : ".") : unsure.length ? did.join("; ") + "." : "Ho gaya" + (DONE.length ? " — " + DONE.join("; ") : "") + ".";
       HISTORY.push({ role: fail ? "sys" : "model", text: msg });
+      saveChat();
       jobAdd((fail ? "✗ " : "") + (what ? what + " → " : "") + msg);
       try { if (window.YQNATIVE && YQNATIVE.notify) YQNATIVE.notify({ title: AN, body: msg, tag: "jarvis" }); else if (window.Notification && Notification.permission === "granted" && document.hidden) new Notification(AN, { body: msg }); } catch (e) { }
-      if (LIVE) { LIVE.tool = false; return msg; }
+      if (LIVE) { renderVoice(); return msg; }
+      if (CHOICE && !OPEN && !VOPEN) { TAB = "chat"; openPanel(); }
       if (SETTINGS.autoSpeak) speak(msg);
       return msg;
     });
   }
+  function scrollStep(dir) {
+    var up = /^(up|top)$/.test(dir), all = /^(top|bottom)$/.test(dir), e = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    while (e && e !== document.body && e !== document.documentElement && !(e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY))) e = e.parentElement;
+    if (!e || e === document.body || e === document.documentElement) e = document.scrollingElement;
+    var a = e.scrollTop; e.scrollTop = all ? (up ? 0 : e.scrollHeight) : a + (up ? -1 : 1) * e.clientHeight * 0.8;
+    return sleep(350).then(function () { return Math.abs(e.scrollTop - a) > 2; });
+  }
+
+  // ---- simple commands, done without the AI (free and instant). Anything unclear returns null and goes to the AI.
+  var ORD = [[/^(pehl[aeiy]+|pahl[aeiy]+|first|1st|پہل[ایے])$/, 1], [/^(d(?:oo|u)sr[aeiy]+|second|2nd|دوسر[ایے])$/, 2], [/^(t(?:ee|i)sr[aeiy]+|third|3rd|تیسر[ایے])$/, 3], [/^(chauth[aeiy]+|chouth[aeiy]+|fourth|4th|چوتھ[ایے])$/, 4], [/^(paanchv\S*|panchv\S*|fifth|5th|پانچو\S*)$/, 5], [/^(aakhri|akhri|akhiri|aakhiri|last|آخری)$/, -1]];
+  var URDU = { "کیپا": "capa", "ہوم": "home", "چیٹ": "chat", "سیٹنگ": "settings", "سیٹنگز": "settings", "انسپیکشن": "inspections", "انسپکشن": "inspections", "سمری": "summary", "ری پیکنگ": "repacking", "رپورٹ": "report" };
+  function ordOf(w) { for (var i = 0; i < ORD.length; i++) if (ORD[i][0].test(w)) return ORD[i][1]; return 0; }
+  function localSteps(text) {
+    var c = String(text || "").toLowerCase().replace(/[.!?,،۔؟]+/g, " ").replace(/\s+/g, " ").trim(); if (c.length > 60) return null;
+    c = c.replace(new RegExp("^(?:hey |ok |okay )?" + wakeRe().source + " ", "i"), "").replace(/^(zara|please|bhai|ab|acha) /, "").replace(/ (please|zara|bhai)$/, "").trim();
+    var go = "(?: (?:scroll )?(?:karo|kar do|kardo|jao|chalo|کرو|کر دو|جاؤ))?";
+    if (new RegExp("^(?:scroll down|(?:neeche|niche|neechay|نیچے)(?: scroll)?)" + go + "$").test(c)) return [{ t: "scroll", dir: "down" }];
+    if (new RegExp("^(?:scroll up|(?:upar|oopar|uper|اوپر)(?: scroll)?)" + go + "$").test(c)) return [{ t: "scroll", dir: "up" }];
+    if (/^(?:sab se|bilkul) (?:neeche|niche|نیچے)( jao| karo)?$/.test(c)) return [{ t: "scroll", dir: "bottom" }];
+    if (/^(?:sab se|bilkul) (?:upar|oopar|اوپر)( jao| karo)?$/.test(c)) return [{ t: "scroll", dir: "top" }];
+    if (/^(?:wapas|wapis|back|peeche|واپس)(?: jao| chalo| karo| جاؤ)?$/.test(c)) return [{ t: "back" }];
+    if (/^(?:home|ہوم)(?: page)?(?: par| pe| پر)?(?: jao| chalo| kholo| khol do| جاؤ| کھولو)?$/.test(c)) return [{ t: "home" }];
+    var n = 0, w = c.split(" ");
+    if (CHOICE && (n = ordOf(w[0])) && /^\S+(?: wal[aeiy]+)?(?: (?:kholo|khol do|dabao|daba do|karo))?$/.test(c)) { var S = CHOICE.steps.slice(); S[0] = Object.assign({}, S[0], { n: n }); return S; }
+    var m = /^(.+?)(?: ko)? (?:kholo|khol do|khol dein|kholein|open karo|open kar do|کھولو|کھول دو|کھولیں)$/.exec(c) || /^open (?:the )?(.+)$/.exec(c);
+    if (!m || /(^| )(aur|phir|and|then|mat|nahi|ya|اور|پھر|مت|نہیں)( |$)/.test(m[1])) return null;
+    var x = m[1].trim(); w = x.split(" "); n = ordOf(w[0]);
+    if (n) { x = w.slice(1).join(" ").replace(/^wal[aeiy]+ ?/, "").replace(/ ?wal[aeiy]+$/, "").trim(); x = URDU[x] || x; if (!ROW_WORD.test(x)) return null; x = "row"; }
+    else x = URDU[x] || x;
+    var r = pick(x, 0, n); if (n && r.err === "few") return [{ t: "tap", x: x, n: n }];
+    if (!r.el || riskyLabel(r.label) || (!n && (r.score < 2 || r.label.length > 45))) return null;
+    return [n ? { t: "tap", x: x, n: n } : { t: "tap", x: x }];
+  }
+
+  // =====================================================================================================
+  // Altron brain: watches, long tasks, photos, learned rules, saved chat, meeting notes, meeting lock
+  // =====================================================================================================
+  function uid6() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function say(t, sys) { HISTORY.push({ role: sys ? "sys" : "model", text: t }); if (OPEN) render(); else renderVoice(); saveChat(); }
+  function myDoc() { var u = firebase.auth().currentUser; return u ? firebase.firestore().collection("assistant_sessions").doc(u.uid) : null; }
+  // one question to the AI, outside the chat → text
+  function aiOnce(sys, text, ctx, parts) {
+    return call("/assistantChat", { text: text, history: parts ? [{ role: "user", parts: parts }] : [], scope: { sessionId: SID }, ctx: ctx || "(none)", sys: sys }).then(function (d) { return d; });
+  }
+  function jsonIn(t) { t = String(t || ""); var a = t.indexOf("{"); for (var b = t.lastIndexOf("}"); a >= 0 && b > a; b = t.lastIndexOf("}", b - 1)) { try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { } } return null; }
+
+  // ---- chat is kept (last 40 messages, only for this user)
+  var CHAT_T = 0, CHAT_READY = false, CHAT_LAST = "";
+  function chatRows() { return HISTORY.filter(function (m) { return (m.role === "user" || m.role === "model") && m.text; }).slice(-40).map(function (m) { return { role: m.role, text: String(m.text).slice(0, 1500) }; }); }
+  function saveChat() {
+    if (!CHAT_READY || SETTINGS.keepChat === false) return; clearTimeout(CHAT_T);
+    CHAT_T = setTimeout(function () { var R = chatRows(), s = JSON.stringify(R), d = myDoc(); if (!d || s === CHAT_LAST || R.length < 2) return; CHAT_LAST = s; d.set({ chat: R, at: Date.now() }, { merge: true }).catch(function () { }); }, 15000); // one write per pause, to spare the free quota
+  }
+  function loadChat() {
+    var d = myDoc(); if (!d) return; d.get().then(function (x) {
+      var v = x.exists && x.data() || {}; CHAT_READY = true;
+      if (SETTINGS.keepChat !== false && v.chat && v.chat.length) { HISTORY = v.chat.map(function (m) { return { role: m.role, text: m.text, old: 1 }; }).concat([{ role: "sys", text: "— earlier chat —" }], HISTORY); if (OPEN) render(); }
+    }).catch(function () { CHAT_READY = true; });
+  }
+
+  // ---- learned rules: kept only after the user says yes
+  function learn(o) {
+    var r = String(o.rule || o.text || "").replace(/\s+/g, " ").trim().slice(0, 300); if (!r) return "";
+    SETTINGS.learned = (SETTINGS.learned || []).filter(function (x) { return x.rule.toLowerCase() !== r.toLowerCase() && x.id !== o.replaces; }).concat([{ id: uid6(), rule: r, at: Date.now() }]).slice(-40); saveSettings(); return r;
+  }
+  function learnedText() { var L = SETTINGS.learned || []; return L.length ? "RULES THIS USER TAUGHT YOU (follow them; they never remove the app's Yes button and never change recorded numbers):\n- " + L.map(function (x) { return x.rule + " (id " + x.id + ")"; }).join("\n- ") : ""; }
+
+  // ---- watches: "tell me when …". Checked with the data already in the app, no AI call
+  var lo = function (s) { return String(s == null ? "" : s).toLowerCase().trim(); };
+  function wDate(off) { return new Date(Date.now() + 5 * 36e5 - (off || 0) * 864e5).toISOString().slice(0, 10); }
+  function oqlOf(r) { return +r.sample ? 100 * (+r.major || 0) / +r.sample : 0; }
+  function watchHits(w, D) {
+    var has = function (v, q) { return !q || lo(v).indexOf(lo(q)) >= 0; }, T = wDate(0);
+    if (w.src === "capa") return (D.capa || []).filter(function (x) {
+      return x && has(x.customer, w.customer) && (!w.ytm || lo(x.ytm) === lo(w.ytm)) && has(x.issue, w.defect) && x.status !== "Closed" && (w.result !== "overdue" || (x.due && x.due < T));
+    }).map(function (x) { return { id: "c" + (x._id || x.no) + (w.result === "overdue" ? "|od" : ""), text: "CAPA " + (x.no || "") + " (" + (x.customer || "") + ")" + (w.result === "overdue" ? " overdue hai, due " + x.due : " khuli hai") }; });
+    var rows = (w.src === "int" ? D.int : D.ext) || [];
+    rows = rows.filter(function (r) { return r && r.date && has(r.customer || (w.src === "int" ? r.product : ""), w.customer) && (!w.ytm || lo(r.ytm) === lo(w.ytm)) && has([r.floor, r.unit, r.bldg].join(" "), w.floor) && has([r.defects, (r.dlist || []).map(function (d) { return d.n; }).join(" ")].join(" "), w.defect); });
+    if (w.avg) { // average over some days, told once a day per customer
+      var from = wDate(+w.days || 30), g = {}; rows.filter(function (r) { return r.date >= from; }).forEach(function (r) { var k = r.customer || r.floor || "?", x = g[k] = g[k] || { s: 0, m: 0 }; x.s += +r.sample || 0; x.m += +r.major || 0; });
+      return Object.keys(g).filter(function (k) { return g[k].s && 100 * g[k].m / g[k].s > +w.oql; }).map(function (k) { return { id: "a" + k + T, text: k + " ka OQL " + (Math.round(1000 * g[k].m / g[k].s) / 10) + "% ho gaya (" + (+w.days || 30) + " din, limit " + w.oql + "%)" }; });
+    }
+    return rows.filter(function (r) {
+      if (r.date < wDate(45)) return false; var p = /^pass/i.test(String(r.result || ""));
+      if (w.result === "fail" && (p || !r.result)) return false; if (w.result === "pass" && !p) return false;
+      return !(+w.oql) || oqlOf(r) > +w.oql;
+    }).map(function (r) { return { id: "r" + (r._id || [r.date, r.customer || r.floor, r.ytm, r.po, r.result].join("|")), text: [r.customer || r.product || "", r.floor || "", r.ytm ? "YTM " + r.ytm : "", r.po ? "PO " + r.po : ""].filter(Boolean).join(" ") + ": " + (r.result || "darj hui") + (+r.sample ? ", OQL " + Math.round(oqlOf(r) * 10) / 10 + "%" : "") + ", " + r.date }; });
+  }
+  function watchText(w) { return w.say || [w.src, w.customer, w.ytm && "YTM " + w.ytm, w.floor, w.result, w.defect, w.oql && "OQL > " + w.oql].filter(Boolean).join(" · "); }
+  function watchAdd(o) {
+    var w = { id: uid6(), at: Date.now(), say: String(o.say || "").slice(0, 160), src: /^(int|capa)$/.test(o.src) ? o.src : "ext", once: !!o.once, avg: !!o.avg, days: +o.days || 0, oql: +o.oql || 0 };
+    ["customer", "ytm", "floor", "defect"].forEach(function (k) { if (o[k]) w[k] = String(o[k]).slice(0, 60); }); w.result = /^(fail|pass|overdue)$/.test(o.result) ? o.result : "any";
+    if (w.avg && !w.oql) return Promise.reject(new Error("OQL ki limit batayein"));
+    if ((SETTINGS.watches || []).length >= 20) return Promise.reject(new Error("20 se zyada nazar nahi rakh sakta, pehle koi hatayein"));
+    return Promise.resolve(window.YQJDATA ? window.YQJDATA() : null).then(function (D) {
+      if (!D) throw new Error("app ka data abhi load nahi");
+      var H = watchHits(w, D); w.seen = H.map(function (h) { return h.id; }).slice(-400); // only what is new from now on
+      SETTINGS.watches = (SETTINGS.watches || []).concat([w]); saveSettings();
+      return "nazar lag gayi: " + watchText(w) + (H.length ? " (abhi aise " + H.length + " pehle se hain, ab naye par bataunga)" : "");
+    });
+  }
+  function watchDel(x) { var L = SETTINGS.watches || [], q = lo(x), k = L.filter(function (w) { return w.id === x || (q && lo(watchText(w)).indexOf(q) >= 0); }); if (k.length !== 1) return k.length ? "is naam ki " + k.length + " nazar hain, Memory tab se hatayein" : "aisi koi nazar nahi lagi"; SETTINGS.watches = L.filter(function (w) { return w !== k[0]; }); saveSettings(); return "nazar hata di: " + watchText(k[0]); }
+  function watchRun() {
+    var L = SETTINGS.watches || []; if (!L.length || !window.YQJDATA) return Promise.resolve(0);
+    return Promise.resolve(window.YQJFRESH ? window.YQJFRESH(L.some(function (w) { return w.src === "capa"; })) : null).then(function () { return window.YQJDATA(); }).then(function (D) {
+      if (!D) return 0; var news = function (w) { return watchHits(w, D).filter(function (h) { return (w.seen || []).indexOf(h.id) < 0; }); };
+      if (!L.some(function (w) { return news(w).length; })) return 0;
+      // something new: read the saved list first, another device may have told it already
+      var u = firebase.auth().currentUser; return firebase.firestore().collection("assistant_settings").doc(u.uid).get().then(function (d) { var v = d.exists && d.data().watches; if (v) SETTINGS.watches = v; }).catch(function () { }).then(function () {
+        var n = 0; SETTINGS.watches = (SETTINGS.watches || []).filter(function (w) {
+          var H = news(w); if (!H.length) return true; n++;
+          w.seen = (w.seen || []).concat(H.map(function (h) { return h.id; })).slice(-400);
+          var t = H.slice(0, 3).map(function (h) { return h.text; }).join(". ") + (H.length > 3 ? " — aur " + (H.length - 3) : ""); tell(t, true);
+          try { if (window.YQCHAT && YQCHAT.pushMe) YQCHAT.pushMe(AN + " · " + watchText(w).slice(0, 60), t); } catch (e) { }
+          return !w.once;
+        });
+        if (n) saveSettings(); return n;
+      });
+    }).catch(function () { return 0; });
+  }
+
+  // ---- long task: plan → do one thing → look at the result → next, until done
+  var TASK = null, TASK_MAX = 10;
+  var TASK_SYS = "You work through one job for a quality manager at a textile mill, one small move at a time. Answer with ONE JSON object and nothing else. Exactly one of:\n" +
+    '{"say":"short Roman Urdu line on what you do now","read":{"what":"ytm|report|find|overview|aql|oneliner|workload|customer|qa|articles","value":"","customer":"","stage":"","floor":"","from":"YYYY-MM-DD","to":"YYYY-MM-DD","result":"fail|pass|open"}} to look up YQI records,\n' +
+    '{"say":"...","steps":[...]} to act in the app (same steps as DOING THINGS IN THE APP, at most 5),\n{"ask":"one question in Roman Urdu"} only if you cannot go on without the user,\n{"done":"final answer in Roman Urdu: what was found, with numbers, report numbers and dates, what was done, what is left"}.\n' +
+    "Read before you act. Use only numbers from the results. If the same read gave nothing, do not repeat it. The app stops for the user's Haan before anything is sent, submitted, approved, uploaded or deleted: if the result says it waits or was refused, respect it. Never say a step worked unless its result says 'Ho gaya'.";
+  function taskUi() {
+    var b = $("jvTask"); if (!TASK) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "jvTask"; b.innerHTML = "<span></span><button>Stop</button>"; b.querySelector("button").onclick = function () { taskEnd("Kaam rok diya."); }; document.body.appendChild(b); }
+    b.querySelector("span").textContent = "⚙ " + TASK.n + "/" + TASK_MAX + " · " + TASK.now;
+  }
+  function taskEnd(t) { var T = TASK; if (!T) return; TASK = null; taskUi(); say(t); jobAdd("⚙ " + T.goal.slice(0, 80) + " → " + t.slice(0, 300)); if (LIVE && LIVE.ws && LIVE.ws.readyState === 1) LIVE.ws.send(JSON.stringify({ realtimeInput: { text: "(Long job finished. Tell the user shortly: " + t.slice(0, 1500) + ")" } })); else if (SETTINGS.autoSpeak && (OPEN || VOPEN)) speak(t.slice(0, 600)); if (!OPEN && !VOPEN) tell("Kaam mukammal: " + t.slice(0, 160), false); }
+  function taskStart(goal) { if (TASK) return "ek lamba kaam pehle se chal raha hai"; TASK = { goal: String(goal).slice(0, 600), n: 0, log: [], now: "shuru…", bad: 0 }; taskUi(); setTimeout(function () { taskNext(TASK); }, 300); return "lamba kaam shuru: " + TASK.goal.slice(0, 80); }
+  function taskNote(T, what, res) { T.log.push("MOVE " + T.n + ": " + what + "\nRESULT: " + String(res).slice(0, 3500)); while (T.log.join("\n").length > 11000 && T.log.length > 1) T.log.shift(); }
+  function taskNext(T) {
+    if (!T || TASK !== T || T.wait) return;
+    if (RUNNING) return void setTimeout(function () { taskNext(T); }, 600);
+    if (T.n >= TASK_MAX) return taskEnd(TASK_MAX + " qadam ho gaye, yahan ruk raha hoon. Aakhri kaam: " + T.now);
+    T.n++; taskUi();
+    aiOnce(TASK_SYS + "\n\n" + sysPrompt(), "JOB: " + T.goal + "\nMove " + T.n + " of " + TASK_MAX + ". Reply with the JSON object only.", "Today: " + wDate(0) + "\n" + (T.log.join("\n\n") || "(no moves yet)") + "\n\n" + screenCtx().slice(0, 2500)).then(function (d) {
+      if (TASK !== T) return; var j = jsonIn(d.text), next = function () { setTimeout(function () { taskNext(T); }, 400); };
+      if (d.pendingActions && d.pendingActions.length) { refreshPending(); taskNote(T, "queued " + d.pendingActions.length + " record(s)", "waiting in the Approvals tab for a person"); }
+      if (!j) { if (++T.bad > 2) return taskEnd(d.text && d.text.length > 20 ? d.text : "AI ka jawab samajh nahi aaya, kaam rok diya."); taskNote(T, "(bad reply)", "That was not one JSON object."); return next(); }
+      T.now = String(j.say || "").slice(0, 90) || T.now; taskUi(); if (j.say) say("⚙ " + j.say, 1);
+      if (j.done) return taskEnd(String(j.done));
+      if (j.ask) { T.wait = "ask"; say(String(j.ask)); if (!LIVE && !VOPEN && !OPEN) { TAB = "chat"; openPanel(); } if (SETTINGS.autoSpeak && !LIVE) speak(String(j.ask)); return; }
+      if (j.read) return yqiData(j.read).then(function (r) { taskNote(T, "read " + JSON.stringify(j.read), r); next(); });
+      if (Array.isArray(j.steps) && j.steps.length) {
+        var S = j.steps.filter(function (s) { return s && !/^(task|meeting|learn)$/.test(kind(s)); }).slice(0, 5); PLAN_TEXT = j.say || "";
+        return runSteps(S, { task: 1 }).then(function (m) { if (TASK !== T) return; taskNote(T, "did " + JSON.stringify(S), m); if (PENDING_DO) T.wait = "yes"; else next(); });
+      }
+      taskNote(T, "(empty)", "Give read, steps, ask or done."); if (++T.bad > 2) return taskEnd("Kaam aage nahi barh saka, rok diya."); next();
+    }).catch(function (e) { if (TASK !== T) return; if (++T.bad > 2) return taskEnd("Network ya AI ki limit ki wajah se kaam ruk gaya (" + String(e && e.message || e).slice(0, 80) + ")."); T.n--; setTimeout(function () { taskNext(T); }, 5000 * T.bad); });
+  }
+  function taskBack(res) { var T = TASK; if (!T || !T.wait) return false; T.wait = ""; taskNote(T, "user", res); setTimeout(function () { taskNext(T); }, 400); return true; }
+
+  // ---- photo: shrink on the phone, then ask
+  function photoPart(file) {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).catch(function () { return createImageBitmap(file); }).then(function (b) {
+      var k = Math.min(1, 1280 / Math.max(b.width, b.height)), c = document.createElement("canvas"); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+      var big = c.toDataURL("image/jpeg", 0.82), q = 0.7; while (big.length > 700000 && q > 0.3) { big = c.toDataURL("image/jpeg", q); q -= 0.15; }
+      var t = document.createElement("canvas"), z = 220 / Math.max(c.width, c.height); t.width = Math.round(c.width * z); t.height = Math.round(c.height * z); t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+      return { data: big.split(",")[1], thumb: t.toDataURL("image/jpeg", 0.7) };
+    });
+  }
+  var PHOTO_SYS = "PHOTO CHECK: the user attached a picture (the first message). Look only at what is really visible. If you received no picture, reply with exactly NOPHOTO. If it shows a textile product, garment, label or carton, answer in Roman Urdu in this order: 1) defect ka naam aur jagah (or 'koi saaf defect nazar nahi aata'), 2) mashwara: Critical / Major / Minor and the reason in one line, 3) mumkin wajah, 4) abhi kya check karna chahiye. If it is blurred, dark or too far, say what photo to take instead of guessing. Never state a size in cm from a photo, never read text you cannot see clearly. End with: 'Aakhri faisla QC ka.' If the user asks something else about the picture, answer that.";
+  function askPhoto(file, text) {
+    if (!file || BUSY) return; if (!/^image\//.test(file.type)) return say("Yeh tasveer ki file nahi hai.", 1);
+    photoPart(file).then(function (p) {
+      text = String(text || "").trim() || "Is photo mein kya masla hai?"; HISTORY.push({ role: "user", text: text, img: p.thumb }); BUSY = true; render();
+      return aiOnce(sysPrompt() + "\n\n" + PHOTO_SYS, text, "Question about the attached photo. " + learnedText(), [{ inlineData: { mimeType: "image/jpeg", data: p.data } }, { text: "(photo attached)" }]).then(function (d) {
+        BUSY = false; var t = String(d.text || "").replace(/\[\[(DO|WEB):[\s\S]*$/, "").trim(); if (/NOPHOTO/.test(t) || !t) t = "Server ne tasveer aage nahi bheji, is liye main dekh nahi saka."; say(t); if (OPEN) render(); if (SETTINGS.autoSpeak) speak(t);
+      });
+    }).catch(function (e) { BUSY = false; say("Tasveer nahi dekh saka (" + String(e && e.message || e).slice(0, 80) + ").", 1); if (OPEN) render(); });
+  }
+
+  // ---- meeting: live notes with names, then minutes and tasks
+  var MEET = null, MKEY = "yqi_jvmeet";
+  function meetSave() { try { MEET ? localStorage.setItem(MKEY, JSON.stringify({ at: MEET.at, title: MEET.title, names: MEET.names, lines: MEET.lines, notes: MEET.notes, cut: MEET.cut })) : localStorage.removeItem(MKEY); } catch (e) { } }
+  function clockOf(t) { return new Date(t).toLocaleTimeString("en-GB", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }); }
+  function meetStart(o) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (MEET) return "meeting pehle se likhi ja rahi hai"; if (!SR) throw new Error("meeting likhna sirf Chrome (laptop / PC) par chalta hai");
+    closeVoice(); wakeStop(); stopSpeak(); closePanel();
+    MEET = { at: Date.now(), title: String(o.title || "Meeting").slice(0, 80), names: (Array.isArray(o.names) ? o.names : String(o.names || "").split(/[,،]/)).map(function (n) { return String(n).trim().slice(0, 24); }).filter(Boolean).slice(0, 12), who: "", lines: [], notes: [], cut: 0, live: "" };
+    meetUi(); meetListen(); return "meeting likhna shuru: " + MEET.title;
+  }
+  function meetListen() {
+    var M = MEET; if (!M || M.stop || SPEAKING) return; var SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = M.rec = new SR();
+    r.lang = SETTINGS.micLang || "ur-PK"; r.continuous = true; r.interimResults = true;
+    r.onresult = function (e) {
+      if (MEET !== M) return; M.err = 0; M.live = "";
+      for (var i = e.resultIndex; i < e.results.length; i++) { var t = String(e.results[i][0].transcript || "").trim(); if (!e.results[i].isFinal) { M.live += t + " "; continue; } if (t) { M.lines.push({ t: Date.now(), w: M.who, x: t }); meetSave(); meetAsk(t); meetShort(); } }
+      meetPaint();
+    };
+    r.onerror = function (e) { if (e && /not-allowed|service-not-allowed|audio-capture/.test(e.error)) { M.stop = 1; M.live = "Mic ki ijazat nahi mili"; meetPaint(); } else M.err = (M.err || 0) + 1; };
+    r.onend = function () { if (MEET === M && !M.stop && M.rec === r) setTimeout(meetListen, Math.min(8000, 300 + 700 * (M.err || 0))); };
+    try { r.start(); } catch (e) { }
+  }
+  // "Altron, tumhara kya khayal hai?" in the middle of the meeting: answers from the last part of the talk; never acts
+  function meetAsk(t) {
+    var M = MEET, m = wakeRe().exec(t); if (!m || M.busy) return; var q = (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim(); if (q.split(" ").length < 2) return; M.busy = 1; meetPaint();
+    buildCtx(q).catch(function () { return ""; }).then(function (ctx) { return aiOnce(sysPrompt() + "\n\nMEETING: people are talking in a room and one of them just asked you. Answer in 1-3 spoken sentences. You can only answer here: no steps, no DO marker.", q, "Last part of the talk:\n" + M.lines.slice(-25).map(function (l) { return (l.w ? l.w + ": " : "") + l.x; }).join("\n").slice(-3500) + "\n\n" + String(ctx).slice(0, 11000)); }).then(function (d) {
+      var a = String(d.text || "").replace(/\[\[(DO|WEB):[\s\S]*$/, "").trim(); M.busy = 0; if (!a || MEET !== M) return; M.lines.push({ t: Date.now(), w: AN, x: a }); meetSave(); meetPaint();
+      try { M.rec.stop(); } catch (e) { } speak(a); var k = setInterval(function () { if (MEET !== M) return clearInterval(k); if (!SPEAKING) { clearInterval(k); meetListen(); } }, 500);
+    }).catch(function () { M.busy = 0; meetPaint(); });
+  }
+  var MIN_SYS = "You write minutes of a meeting at a Pakistani home-textile mill from a speech-to-text transcript. Words can be misheard: when unsure, leave it out or add (?) — never invent. A name before ':' is the speaker; with no name the speaker is unknown, so never guess who said it. Write in Roman Urdu with English trade words.";
+  function linesText(L) { return L.map(function (l) { return "[" + clockOf(l.t) + "] " + (l.w ? l.w + ": " : "") + l.x; }).join("\n"); }
+  // long meetings: shorten older parts on the way, so nothing is cut off at the end
+  function meetShort() {
+    var M = MEET, part = M.lines.slice(M.cut); if (M.shorting || linesText(part).length < 9000) return Promise.resolve(); M.shorting = 1; var to = M.lines.length;
+    return aiOnce(MIN_SYS, "Shorten this part into bullet notes. Keep every decision, number, date, name, question and task.", linesText(part).slice(0, 13000)).then(function (d) { M.shorting = 0; if (d.text) { M.notes.push(d.text); M.cut = to; if (MEET === M) meetSave(); } }).catch(function () { M.shorting = 0; });
+  }
+  function meetEnd() {
+    var M = MEET; if (!M) return Promise.resolve(); M.stop = 1; try { M.rec.stop(); } catch (e) { } if (!M.lines.length) { MEET = null; meetSave(); meetUi(); say("Meeting mein koi baat nahi likhi gayi.", 1); return Promise.resolve(); }
+    M.live = "Minutes bana raha hoon…"; M.busy = 1; meetPaint();
+    return aiOnce(MIN_SYS + ' Reply with ONE JSON object only: {"summary":"3-5 lines","decisions":["..."],"actions":[{"who":"name or empty","what":"...","by":"date or empty"}],"questions":["open questions"]}. An action needs a clear task said in the meeting.', "Minutes for: " + M.title + (M.names.length ? ". Present: " + M.names.join(", ") : ""), (M.notes.join("\n") + "\n" + linesText(M.lines.slice(M.cut))).slice(-14000)).then(function (d) {
+      var j = jsonIn(d.text); if (!j || !j.summary) throw new Error("minutes nahi ban sake"); var ar = function (x) { return Array.isArray(x) ? x : []; };
+      var A = ar(j.actions).filter(function (a) { return a && a.what; }), t = "📝 " + M.title + " — " + new Date(M.at).toLocaleDateString("en-GB") + ", " + clockOf(M.at) + " se " + clockOf(Date.now()) + (M.names.length ? "\nMaujood: " + M.names.join(", ") : "") + "\n\n" + j.summary + (ar(j.decisions).length ? "\n\nFaislay:\n• " + j.decisions.join("\n• ") : "") + (A.length ? "\n\nKaam:\n• " + A.map(function (a) { return (a.who || "(naam nahi)") + ": " + a.what + (a.by ? " — " + a.by : ""); }).join("\n• ") : "") + (ar(j.questions).length ? "\n\nBaqi sawal:\n• " + j.questions.join("\n• ") : "");
+      var full = t + "\n\n---- Poori baat (awaaz se likhi, ghalti ho sakti hai) ----\n" + linesText(M.lines), url = URL.createObjectURL(new Blob(["\ufeff" + full], { type: "text/plain;charset=utf-8" })), doc = myDoc();
+      if (doc) doc.collection("messages").doc("meet-" + M.at).set({ kind: "meeting", title: M.title, at: M.at, text: t, full: full.slice(0, 300000) }).catch(function () { say("Minutes YQI mein save nahi hue, file abhi download kar lein.", 1); });
+      MEET = null; meetSave(); meetUi(); TAB = "chat"; if (!OPEN) openPanel(); HISTORY.push({ role: "model", text: t, file: { url: url, name: M.title.replace(/[\\/:*?"<>|]/g, "-") + " minutes.txt" } }); render(); saveChat();
+      var P = window.YQCHAT && YQCHAT.people ? YQCHAT.people() : {}, N = Object.keys(P).map(function (k) { return lo(P[k] && P[k].name); });
+      var S = A.filter(function (a) { var q = lo(a.who); return q && N.some(function (n) { return n === q || n.split(/\s+/)[0] === q; }); }).map(function (a) { return { t: "msg", to: a.who, text: M.title + " (" + new Date(M.at).toLocaleDateString("en-GB") + ") mein aap ka kaam: " + a.what + (a.by ? ". Kab tak: " + a.by : "") }; });
+      if (S.length) hold(S, 0, S.length + " logon ko un ke kaam YQI chat par bhej doon?");
+    }).catch(function (e) { M.busy = 0; M.live = "Minutes nahi bane (" + String(e && e.message || e).slice(0, 60) + "). Baat mehfooz hai, dobara dabayein."; meetPaint(); });
+  }
+  function meetUi() {
+    var b = $("jvMeet"); if (!MEET) { if (b) b.remove(); setTimeout(wakeStart, 1500); return; }
+    if (!b) { b = document.createElement("div"); b.id = "jvMeet"; document.body.appendChild(b); }
+    b.innerHTML = '<div class="h"><i></i><b></b><button data-e>Finish + minutes</button></div><div class="n"></div><div class="l"></div><div class="a"><input placeholder="Add a name" maxlength="24"><button data-a>+</button></div>';
+    b.querySelector("b").textContent = MEET.title + " · writing"; b.querySelector("[data-e]").onclick = function () { if (!(MEET && MEET.busy)) meetEnd(); };
+    var add = function () { var i = b.querySelector("input"), v = i.value.trim(); if (v && MEET.names.indexOf(v) < 0 && MEET.names.length < 12) { MEET.names.push(v); MEET.who = v; meetSave(); } i.value = ""; meetPaint(); };
+    b.querySelector("[data-a]").onclick = add; b.querySelector("input").onkeydown = function (e) { if (e.key === "Enter") add(); }; meetPaint();
+  }
+  function meetPaint() {
+    var b = $("jvMeet"), M = MEET; if (!b || !M) return; var n = b.querySelector(".n"); n.innerHTML = M.names.map(function (x, i) { return '<button data-i="' + i + '"' + (M.who === x ? ' class="on"' : "") + ">" + esc(x) + "</button>"; }).join("") || "<small>Add names, then press the name of the person who speaks</small>";
+    n.querySelectorAll("button").forEach(function (k) { k.onclick = function () { var x = M.names[+k.getAttribute("data-i")]; M.who = M.who === x ? "" : x; meetPaint(); }; });
+    var l = b.querySelector(".l"); l.innerHTML = M.lines.slice(-6).map(function (x) { return "<div>" + (x.w ? "<b>" + esc(x.w) + ":</b> " : "") + esc(x.x) + "</div>"; }).join("") + '<div class="v">' + esc(M.live || (M.busy ? "…" : "")) + "</div>"; l.scrollTop = l.scrollHeight;
+  }
+  function meetLeft() { // the page was closed in the middle of a meeting
+    var v = null; try { v = JSON.parse(localStorage.getItem(MKEY) || "null"); } catch (e) { } if (!v || !v.lines || !v.lines.length || MEET) return;
+    MEET = Object.assign({ who: "", live: "Pichli meeting adhoori thi. “Finish + minutes” dabayein.", stop: 1 }, v); meetUi();
+  }
+
+  // ---- meeting lock: by voice only answers, no work
+  var VOICE_SAFE = /^(scroll|home|back|wait|excel|report|brief|watches)$/;
+  function voiceLocked(steps) { return (SETTINGS.vlock || MEET) && steps.some(function (s) { return !VOICE_SAFE.test(kind(s)); }); }
+  var LOCK_MSG = "Meeting lock laga hua hai — awaaz se sirf jawab deta hoon, kaam nahi karta. Settings se lock kholein ya likh kar kahein.";
+
+  // ---- "Yaad" tab: what Altron watches and has learned, each with a remove button
+  function renderBrain(body) {
+    var row = function (t, s, k, id) { return '<div class="jvCard" style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">' + esc(t) + "</b>" + esc(s) + '</div><button class="no" style="flex:none;min-width:64px" data-k="' + k + '" data-id="' + esc(id) + '">Remove</button></div>'; }, none = function (t) { return '<div class="jvMsg sys">' + t + "</div>"; }, hd = function (t) { return '<div style="font:700 13px Manrope;margin:14px 2px 4px">' + t + "</div>"; }, d = function (t) { return new Date(t).toLocaleDateString("en-GB"); };
+    var W = SETTINGS.watches || [], R = SETTINGS.learned || [], N = SETTINGS.notes || [];
+    body.innerHTML = hd("Watches (" + W.length + ")") + (W.map(function (w) { return row(watchText(w), (w.once ? "one time · " : "") + "since " + d(w.at), "w", w.id); }).join("") || none("Say: “Tell me when a Bedsure inspection fails”")) +
+      hd("Learned rules (" + R.length + ")") + (R.map(function (r) { return row(r.rule, d(r.at), "r", r.id); }).join("") || none("If an answer is not right, say the correct way. It asks first, then remembers.")) +
+      hd("Remembered (" + N.length + ")") + (N.map(function (n) { return row(n, "", "n", n); }).join("") || none("Nothing yet.")) +
+      hd("Meetings") + '<div id="jvMeets">' + none("…") + "</div>" + '<div class="jvCard"><div class="jvRow" style="margin:0"><button class="ok" data-meet>📝 Start a meeting</button><button class="no" data-clr>Delete old chat</button></div></div>';
+    body.querySelectorAll("[data-k]").forEach(function (b) { b.onclick = function () { var k = b.getAttribute("data-k"), id = b.getAttribute("data-id"); if (k === "w") SETTINGS.watches = W.filter(function (w) { return w.id !== id; }); if (k === "r") SETTINGS.learned = R.filter(function (r) { return r.id !== id; }); if (k === "n") SETTINGS.notes = N.filter(function (n) { return n !== id; }); saveSettings(); render(); }; });
+    body.querySelector("[data-meet]").onclick = function () { TAB = "chat"; hold([{ t: "meeting", title: "Meeting" }], 0, "Meeting ki baat likhun? Pehle sab ko bata dein ke likhi ja rahi hai."); };
+    var c = body.querySelector("[data-clr]"); c.onclick = function () { if (c.textContent !== "Sure?") { c.textContent = "Sure?"; return; } HISTORY = []; CHAT_LAST = ""; clearTimeout(CHAT_T); var m = myDoc(); if (m) m.set({ chat: [], at: Date.now() }, { merge: true }).catch(function () { }); TAB = "chat"; render(); };
+    var doc = myDoc(); if (doc) doc.collection("messages").orderBy("at", "desc").limit(10).get().then(function (q) {
+      var e = $("jvMeets"); if (!e) return; var L = q.docs.map(function (x) { return x.data(); }).filter(function (x) { return x.kind === "meeting"; });
+      e.innerHTML = L.map(function (m, i) { return '<div class="jvCard"><b>' + esc(m.title) + "</b>" + d(m.at) + '<div class="jvRow"><button class="ok" data-m="' + i + '">Open</button></div></div>'; }).join("") || none("No meeting yet.");
+      e.querySelectorAll("[data-m]").forEach(function (b) { b.onclick = function () { var m = L[+b.getAttribute("data-m")]; HISTORY.push({ role: "sys", text: m.text }); HISTORY.push({ role: "model", text: "Poori baat ki file:", file: { url: URL.createObjectURL(new Blob(["\ufeff" + m.full], { type: "text/plain;charset=utf-8" })), name: m.title + " minutes.txt" } }); TAB = "chat"; render(); }; });
+    }).catch(function () { var e = $("jvMeets"); if (e) e.innerHTML = none("Meetings could not be loaded."); });
+  }
+  var BRAIN_CSS = "#jvTask,#jvMeet{position:fixed;z-index:2147483645;background:#0d1f15;color:#e9f5ec;font:600 13px/1.45 Manrope,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(143,209,154,.3)}" +
+    "#jvTask{left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));border-radius:24px;padding:6px 6px 6px 16px;display:flex;gap:12px;align-items:center;max-width:min(560px,calc(100vw - 20px));box-sizing:border-box}#jvTask span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    "#jvTask button,#jvMeet button{border:0;border-radius:18px;min-height:36px;padding:0 14px;background:#4fb06c;color:#06140b;font:700 13px Manrope,sans-serif;cursor:pointer;flex:none}" +
+    "#jvMeet{left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 28px));border-radius:18px;padding:12px;box-sizing:border-box}#jvMeet .h{display:flex;gap:10px;align-items:center}#jvMeet .h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jvMeet .h i{width:10px;height:10px;border-radius:50%;background:#ff5a4f;flex:none}" +
+    "#jvMeet .n{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}#jvMeet .n button{background:rgba(255,255,255,.12);color:#e9f5ec}#jvMeet .n button.on{background:#4fb06c;color:#06140b}#jvMeet .l{max-height:150px;overflow:auto;font-weight:500;overflow-wrap:anywhere}#jvMeet .v{color:#9fb6a6}#jvMeet .a{display:flex;gap:8px;margin-top:10px}#jvMeet input{flex:1;min-width:0;border-radius:18px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;padding:0 14px;font-size:16px}" +
+    "@media(max-width:899px){body:has(#jvMeet) #jvOrb{display:none}}" +
+    ".jvMsg img{display:block;max-width:200px;border-radius:10px;margin-bottom:6px}#jvInputRow label.ph{width:40px;height:40px;border-radius:50%;background:var(--acc,#3D6B22);display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;flex:none}#jvInputRow label.ph:focus-within{outline:2px solid #8fd19a}#jvInputRow input#jvInput{min-width:0}";
 
   // ------------------------------------------------- Excel files made by Jarvis (from data already in the app)
   function makeExcel(o) {
@@ -394,9 +850,10 @@
   // ------------------------------------------------- message a colleague in YQI chat
   function sendMsg(o) {
     var C = window.YQCHAT; if (!C || !C.dmSend || !C.people) return Promise.reject(new Error("chat abhi load nahi"));
-    var P = C.people() || {}, q = String(o.to || "").toLowerCase().trim(), best = null;
-    Object.keys(P).forEach(function (k) { var p = P[k] || {}, n = String(p.name || "").toLowerCase(), e = String(p.email || "").toLowerCase(); var sc = e === q ? 3 : n === q ? 3 : n.split(/\s+/)[0] === q ? 2 : (n.indexOf(q) >= 0 || e.indexOf(q) >= 0) ? 1 : 0; if (sc && (!best || sc > best.sc)) best = { sc: sc, k: k, n: p.name || p.email }; });
+    var P = C.people() || {}, q = String(o.to || "").toLowerCase().trim(), best = null, same = [];
+    Object.keys(P).forEach(function (k) { var p = P[k] || {}, n = String(p.name || "").toLowerCase(), e = String(p.email || "").toLowerCase(); var sc = e === q ? 3 : n === q ? 3 : n.split(/\s+/)[0] === q ? 2 : (n.indexOf(q) >= 0 || e.indexOf(q) >= 0) ? 1 : 0; if (sc && (!best || sc > best.sc)) { best = { sc: sc, k: k, n: p.name || p.email }; same = []; } if (sc && sc === best.sc) same.push((p.name || "") + (p.email ? " (" + p.email + ")" : "")); });
     if (!best) return Promise.reject(new Error("“" + o.to + "” chat mein nahi mila"));
+    if (same.length > 1) return Promise.reject(new Error("“" + o.to + "” naam ke " + same.length + " log hain: " + same.slice(0, 4).join(", ") + ". Poora naam ya email batayein"));
     return Promise.resolve(C.dmSend(best.k, String(o.text || ""))).then(function (ok) { if (ok === false) throw new Error("bheja nahi ja saka"); return best.n + " ko message bhej diya"; });
   }
   // ------------------------------------------------- memory (things the user asked to remember)
@@ -445,7 +902,7 @@
     if (GREETED) return; GREETED = true;
     var fn = firstName(), t = "Assalam-o-Alaikum" + (fn ? " " + fn + " bhai" : "") + "! Bataiye, kya karna hai?";
     HISTORY.push({ role: "model", text: t });
-    var K = window.YQALT_KB; if (K && K.v && SETTINGS.kbSeen !== K.v && K.changes && K.changes.length) { HISTORY.push({ role: "sys", text: "🧠 App ki nayi release seekh li: " + K.changes[0].s }); SETTINGS.kbSeen = K.v; try { saveSettings(); } catch (e) { } }
+    var K = window.YQALT_KB; if (K && K.v && SETTINGS.kbSeen !== K.v && K.changes && K.changes.length) { HISTORY.push({ role: "sys", text: "🧠 Learned the new release: " + K.changes[0].s }); SETTINGS.kbSeen = K.v; try { saveSettings(); } catch (e) { } }
     render();
     if (SETTINGS.autoSpeak) speak(t);
   }
@@ -752,6 +1209,7 @@
   function micUi(on) { LISTENING = on; renderOrb(); renderVoice(); var b = document.querySelector("#jvInputRow .mic"); if (b) b.classList.toggle("on", on); }
   var NATIVE_BAD = false; function nativeMic() { return !!(window.YQNATIVE && window.YQNATIVE.listen) && !NATIVE_BAD; }
   function toggleMic() {
+    if (MEET) return;
     wakeStop();
     if (LISTENING) { if (nativeMic()) { try { YQNATIVE.stopListen(); } catch (e) { } } if (RECOG) RECOG.stop(); return; }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -761,11 +1219,11 @@
         micUi(false); var t = r && r.text ? String(r.text).trim() : "";
         if (t) { VOICE_MODE = true; sendText(true, t); }
       }).catch(function (e) {
-        micUi(false); if (/not implemented|unimplemented/i.test(String(e && e.message || e))) { NATIVE_BAD = true; if (!SR) { HISTORY.push({ role: "sys", text: "Mic ke liye YQI app update karein (Settings → app update)." }); render(); } else toggleMic(); }
+        micUi(false); if (/not implemented|unimplemented/i.test(String(e && e.message || e))) { NATIVE_BAD = true; if (!SR) { HISTORY.push({ role: "sys", text: "Update the YQI app to use the mic (Settings → app update)." }); render(); } else toggleMic(); }
       });
       return;
     }
-    if (!SR) { HISTORY.push({ role: "sys", text: "Is browser mein mic nahi chalta — Chrome use karein ya YQI app update karein." }); render(); return; }
+    if (!SR) { HISTORY.push({ role: "sys", text: "The mic does not work in this browser. Use Chrome or update the YQI app." }); render(); return; }
     RECOG = new SR();
     RECOG.lang = SETTINGS.micLang || "ur-PK"; stopSpeak();
     RECOG.interimResults = false;
@@ -883,10 +1341,10 @@
   }
   function jobsGet() { try { return JSON.parse(localStorage.getItem("yqi_jvjobs") || "[]"); } catch (e) { return []; } }
   function jobAdd(text) { var L = jobsGet(); L.unshift({ at: Date.now(), text: text, seen: false }); try { localStorage.setItem("yqi_jvjobs", JSON.stringify(L.slice(0, 40))); } catch (e) { } renderOrb(); }
-  function jobsHtml() { var L = jobsGet(); if (!L.length) return ""; return '<div class="jvMsg sys" style="text-align:left">' + AN + ' ne ye kaam kiye / dekha</div>' + L.slice(0, 15).map(function (j) { return '<div class="jvCard jvAlert"><b>✓ ' + esc(new Date(j.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</b>" + esc(j.text) + "</div>"; }).join(""); }
+  function jobsHtml() { var L = jobsGet(); if (!L.length) return ""; return '<div class="jvMsg sys" style="text-align:left">' + AN + ' did or saw this</div>' + L.slice(0, 15).map(function (j) { return '<div class="jvCard jvAlert"><b>✓ ' + esc(new Date(j.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</b>" + esc(j.text) + "</div>"; }).join(""); }
   function renderAlerts(body) {
     var J = jobsGet(); if (J.some(function (j) { return !j.seen; })) { J.forEach(function (j) { j.seen = true; }); try { localStorage.setItem("yqi_jvjobs", JSON.stringify(J)); } catch (e) { } renderOrb(); }
-    if (!ALERTS.length) { body.innerHTML = jobsHtml() + '<div class="jvMsg sys">Koi alert nahi — ' + AN + ' roz OQL, overdue CAPA aur internal data ki kami check karta hai.</div>'; return; }
+    if (!ALERTS.length) { body.innerHTML = jobsHtml() + '<div class="jvMsg sys">No alerts. ' + AN + ' checks OQL, overdue CAPA and missing internal data every day.</div>'; return; }
     body.innerHTML = jobsHtml() + ALERTS.map(function (a) {
       return '<div class="jvCard jvAlert ' + esc(a.severity || "info") + '"><b>' + esc(a.title || "") + "</b>" + esc(a.detail || "") + "</div>";
     }).join("");
@@ -916,9 +1374,11 @@
     body.querySelectorAll("[data-ap]").forEach(function (b) { b.onclick = function () { approve(b.getAttribute("data-ap")); }; });
     body.querySelectorAll("[data-rj]").forEach(function (b) { b.onclick = function () { reject(b.getAttribute("data-rj")); }; });
   }
+  var APPROVING = {};
   function approve(id) {
+    if (APPROVING[id]) return; APPROVING[id] = 1; // a double tap must not approve twice
     call("/assistantApprove", { pendingId: id }).then(function () { refreshPending(); })
-      .catch(function (e) { alert("Could not approve: " + (e && e.message || e)); });
+      .catch(function (e) { delete APPROVING[id]; alert("Could not approve: " + (e && e.message || e)); });
   }
   function reject(id) {
     call("/assistantReject", { pendingId: id }).then(function () { refreshPending(); })
@@ -933,6 +1393,7 @@
     if (!uid) return;
     firebase.firestore().collection("assistant_settings").doc(uid).get().then(function (d) {
       if (d.exists) SETTINGS = Object.assign(SETTINGS, d.data());
+      loadChat(); setTimeout(watchRun, 3000);
     }).catch(function () { });
   }
   function saveSettings() {
@@ -955,26 +1416,30 @@
       '<div class="lbl">Pitch (' + (SETTINGS.pitch || 0) + ")</div>" +
       '<input id="jvPitch" type="range" min="-10" max="10" step="1" value="' + (SETTINGS.pitch || 0) + '">' +
       '<div class="lbl">Speak answers out loud</div>' +
-      '<label style="display:flex;align-items:center;gap:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.autoSpeak ? " checked" : "") + "> Auto-speak Jarvis replies</label>" +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWake" type="checkbox"' + (wakeAllowed() ? " checked" : "") + '> "' + AN + '" bolne se jaage (jab YQI khuli ho)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWatch" type="checkbox"' + (SETTINGS.watch !== false ? " checked" : "") + '> Fail / overdue khud batao (notification + awaaz)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Roz subah ki briefing (Alerts mein)</label>' +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode — kaam bina poochhe kar do (delete phir bhi poochhega)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px"><input id="jvSpeak" type="checkbox"' + (SETTINGS.autoSpeak ? " checked" : "") + "> Read answers aloud</label>" +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWake" type="checkbox"' + (wakeAllowed() ? " checked" : "") + '> "' + AN + '" wakes it up (while YQI is open)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvWatch" type="checkbox"' + (SETTINGS.watch !== false ? " checked" : "") + '> Tell me about fails and overdue (notification + voice)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBrief" type="checkbox"' + (SETTINGS.brief !== false ? " checked" : "") + '> Morning briefing every day (in Alerts)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvLock" type="checkbox"' + (SETTINGS.vlock ? " checked" : "") + '> 🔒 Meeting lock: by voice it only answers, no jobs</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvKeep" type="checkbox"' + (SETTINGS.keepChat !== false ? " checked" : "") + '> Remember the chat (last 40 messages)</label>' +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode: do jobs without asking (still asks before send, submit, approve, upload, delete)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss ki awaaz</label>' +
-      '<div class="lbl">' + AN + ' ki awaaz</div><select id="jvGv">' + [["Charon", "Charon — mard, saaf"], ["Orus", "Orus — mard, gehri"], ["Puck", "Puck — mard, josh wali"], ["Fenrir", "Fenrir — mard, tez"], ["Kore", "Kore — aurat, saaf"], ["Aoede", "Aoede — aurat, naram"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
-      '<div class="lbl">Mic ki zabaan</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
+      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss voice</label>' +
+      '<div class="lbl">' + AN + ' voice</div><select id="jvGv">' + [["Charon", "Charon, man, clear"], ["Orus", "Orus, man, deep"], ["Puck", "Puck, man, lively"], ["Fenrir", "Fenrir, man, fast"], ["Kore", "Kore, woman, clear"], ["Aoede", "Aoede, woman, soft"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
+      '<div class="lbl">Mic language</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="jvMsg sys" style="margin-top:14px;text-align:left">Voices listed here are your device\'s own free built-in voices (no card, no cloud cost) - the set varies by phone/browser. Urdu/Hindi voices, where installed, read Roman Urdu text phonetically rather than natively.</div>';
 
     body.querySelector("#jvLang").onchange = function (e) { SETTINGS.languageCode = e.target.value; SETTINGS.voiceURI = ""; saveSettings(); loadVoices(); };
     body.querySelector("#jvRate").oninput = function (e) { SETTINGS.speakingRate = +e.target.value; saveSettings(); };
     body.querySelector("#jvPitch").oninput = function (e) { SETTINGS.pitch = +e.target.value; saveSettings(); };
-    body.querySelector("#jvAuto").onchange = function (e) { SETTINGS.autoSpeak = !!e.target.checked; saveSettings(); };
+    body.querySelector("#jvSpeak").onchange = function (e) { SETTINGS.autoSpeak = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvWake").onchange = function (e) { if (window.YQNATIVE) SETTINGS.wakePhone = !!e.target.checked; else SETTINGS.wake = !!e.target.checked; saveSettings(); if (SETTINGS.wake) setTimeout(wakeStart, 300); else wakeStop(); };
     body.querySelector("#jvWatch").onchange = function (e) { SETTINGS.watch = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvBrief").onchange = function (e) { SETTINGS.brief = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvNat").onchange = function (e) { SETTINGS.natural = !!e.target.checked; saveSettings(); };
     if (body.querySelector("#jvBoss")) body.querySelector("#jvBoss").onchange = function (e) { SETTINGS.boss = !!e.target.checked; BOSS.fail = 0; saveSettings(); };
+    body.querySelector("#jvLock").onchange = function (e) { SETTINGS.vlock = !!e.target.checked; saveSettings(); };
+    body.querySelector("#jvKeep").onchange = function (e) { SETTINGS.keepChat = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvAuto").onchange = function (e) { SETTINGS.auto = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvGv").onchange = function (e) { SETTINGS.gvoice = e.target.value; saveSettings(); speak("Assalam-o-Alaikum, main " + AN + " hoon. Ye meri nayi awaaz hai."); };
     body.querySelector("#jvMl").onchange = function (e) { SETTINGS.micLang = e.target.value; saveSettings(); };
@@ -1019,7 +1484,7 @@
   function wakeAllowed() { if (window.YQNATIVE) return SETTINGS.wakePhone === true && !!window.YQNATIVE.wakeStart; return SETTINGS.wake !== false && (SETTINGS.wake === true || window.YQLV === "auth") && !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
   function wakeStop() { WAKE_WANT = false; try { if (WAKE) WAKE.abort(); } catch (e) { } WAKE = null; if (NWAKE) { NWAKE = false; try { YQNATIVE.wakeStop(); } catch (e) { } } }
   function wakeStart() {
-    if (!wakeAllowed() || VOPEN || OPEN || LISTENING || SPEAKING || BUSY || document.hidden || WAKE || NWAKE) return;
+    if (MEET || !wakeAllowed() || VOPEN || OPEN || LISTENING || SPEAKING || BUSY || document.hidden || WAKE || NWAKE) return;
     if (window.YQNATIVE) {
       try {
         if (!NWAKE_L) NWAKE_L = YQNATIVE.addListener("wake", function (d) { NWAKE = false; var said = String(d && d.said || "").trim(); openVoice({ wake: true, said: said.split(/\s+/).length >= 2 ? said : "" }); });
@@ -1055,7 +1520,7 @@
   function liveOk() { return SETTINGS.live !== false && window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext); }
   function b64FromI16(i16) { var u8 = new Uint8Array(i16.buffer), s = "", CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
   var LIVE_TOOLS = [{ functionDeclarations: [
-    { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
+    { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x,n (2 = second, -1 = last)}, scroll{dir:up|down|top|bottom}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief, watch{say,src,customer,ytm,floor,defect,result,oql,avg,days,once}, unwatch{x}, watches, task{goal}, learn{rule}, meeting{title,names} or meeting{stop:true}." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
     { name: "web_search", description: "Search the internet for current outside information (prices, rates, news, standards).", parameters: { type: "OBJECT", properties: { query: { type: "STRING", description: "short English search query" } }, required: ["query"] } },
     { name: "screen_info", description: "List the buttons and fields visible on the app screen right now (use after opening a new screen).", parameters: { type: "OBJECT", properties: {} } },
     { name: "yqi_data", description: "Exact YQI records. Use (silently, it is instant) before answering any question about QA inspections (what=qa), the one-liner (upload date, orders, planned inspections, late, ship), workload per week, a customer, a YTM, a report number, a QC stage, a floor, signatures, wash lots, what is stuck, or an AQL sample plan, and to check whether something someone said is true.", parameters: { type: "OBJECT", properties: { what: { type: "STRING", description: "ytm | report | find | overview | aql | oneliner | workload | customer | qa (QA inspections run in YQI: FRI, PFRI, RFRI, barcode, label check; use customer/from/to/result, value = inspection no / PO) | articles (repeat vs new articles, previous period, past problems of repeat articles; use customer/from/to)" }, ytm: { type: "STRING", description: "YTM number for what=ytm" }, no: { type: "STRING", description: "report number for what=report, e.g. DM-3-1-CUT-00010" }, stage: { type: "STRING", description: "for find: cutting, changeover, stitching inline, end-line, wash, packing, final, load verification" }, floor: { type: "STRING" }, customer: { type: "STRING" }, from: { type: "STRING", description: "YYYY-MM-DD" }, to: { type: "STRING", description: "YYYY-MM-DD" }, result: { type: "STRING", description: "fail | pass | open" }, pending_sign: { type: "BOOLEAN" }, lot: { type: "NUMBER", description: "for aql: lot / offered qty" }, level: { type: "STRING", description: "for aql: I, II, III, S-1..S-4" }, major: { type: "STRING", description: "major AQL, e.g. 2.5" }, minor: { type: "STRING", description: "minor AQL, e.g. 4.0" }, critical: { type: "STRING" }, cartons: { type: "NUMBER" } }, required: ["what"] } }
@@ -1070,7 +1535,7 @@
     var L = LIVE = { ready: false, muted: false, playing: false, tool: false, u: "", a: "", heard: false, srcs: [], next: 0, lvl: 0 };
     renderVoice();
     var fail = function (why) {
-      if (LIVE !== L) return; liveStop(); HISTORY.push({ role: "sys", text: "Live awaaz shuru nahi hui (" + why + ") — purane tareeqe se chal raha hoon." }); render();
+      if (LIVE !== L) return; liveStop(); HISTORY.push({ role: "sys", text: "Live voice did not start (" + why + "). Using the normal way." }); render();
       if (!GREETED) greet(); else toggleMic();
     };
     Promise.all([
@@ -1094,7 +1559,7 @@
         } }));
       };
       ws.onmessage = function (e) { (typeof e.data === "string" ? Promise.resolve(e.data) : e.data.text()).then(function (t) { liveMsg(L, JSON.parse(t), opt); }).catch(function () { }); };
-      ws.onclose = function (e) { if (LIVE === L) { if (!L.ready) fail("band: " + e.code); else { liveStop(); if (VOPEN) { HISTORY.push({ role: "sys", text: "Baat-cheet ka waqt khatam — mic dabakar dobara shuru karein." }); render(); } } } };
+      ws.onclose = function (e) { if (LIVE === L) { if (!L.ready) fail("band: " + e.code); else { liveStop(); if (VOPEN) { HISTORY.push({ role: "sys", text: "The talk time is over. Press the mic to start again." }); render(); } } } };
       ws.onerror = function () { };
       // microphone → 16 kHz PCM → Gemini
       var src = L.inp.createMediaStreamSource(L.stream), proc = L.inp.createScriptProcessor(2048, 1, 1), ratio = L.inp.sampleRate / 16000;
@@ -1139,7 +1604,7 @@
       if (sc.turnComplete || sc.generationComplete) {
         if (L.u && !L.uDone) { HISTORY.push({ role: "user", text: L.u.trim() }); L.uDone = true; }
         if (L.a && !L.aDone) { HISTORY.push({ role: "model", text: L.a.trim() }); L.aDone = true; }
-        L.heard = false;
+        L.heard = false; saveChat();
       }
       renderVoice(); if (OPEN) render();
     }
@@ -1153,7 +1618,7 @@
         if (fc.name === "app_action") {
           var steps = null; try { steps = JSON.parse(a.steps_json || "[]"); if (!Array.isArray(steps)) steps = [steps]; } catch (e) { return reply("steps_json was not valid JSON"); }
           PLAN_TEXT = a.summary || ""; renderVoice();
-          return runSteps(steps).then(function (msg) { reply(msg || "done"); }).catch(function (e) { reply("failed: " + (e && e.message || e)); });
+          return runSteps(steps, { voice: true }).then(function (msg) { reply(msg || "done"); }).catch(function (e) { reply("failed: " + (e && e.message || e)); });
         }
         reply("unknown tool");
       });
@@ -1183,7 +1648,7 @@
     "#jvVoice .vbar button{width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;font-size:22px;cursor:pointer}" +
     "#jvVoice .vbar button.mic{width:72px;height:72px;font-size:28px;background:#2f7d4a;border-color:#4fb06c}" +
     "#jvVoice .vbar button.mic.on{background:#c0392b;border-color:#e57364}" +
-    "#jvVoice .vdo{margin-top:16px;display:flex;gap:10px}#jvVoice .vdo button{border:none;border-radius:22px;padding:10px 22px;font:700 14px Manrope;cursor:pointer}#jvVoice .vdo .ok{background:#4fb06c;color:#fff}#jvVoice .vdo .no{background:rgba(255,255,255,.12);color:#fff}" +
+    "#jvVoice .vdo{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}#jvVoice .vdo button{border:none;border-radius:22px;padding:10px 22px;font:700 14px Manrope;cursor:pointer}#jvVoice .vdo .ok{background:#4fb06c;color:#fff}#jvVoice .vdo .no{background:rgba(255,255,255,.12);color:#fff}" +
     "#jvVoice.mini{inset:auto;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;padding:0;background:radial-gradient(circle,#13301f,#07120c);box-shadow:0 8px 30px rgba(0,0,0,.45)}#jvVoice.mini>*:not(canvas){display:none!important}#jvVoice.mini canvas{width:120px;height:120px;cursor:pointer}" +
     "#jvVoice .vtop{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;color:#8fb59a;font:700 13px Manrope;letter-spacing:.12em}" +
     // dock: small card at the bottom-right, the app stays visible and usable behind it
@@ -1197,7 +1662,7 @@
     "#jvVoice .vbar button[data-vsz]{font-size:19px}";
   function openVoice(opt) {
     opt = opt || {};
-    if (VOPEN) return; VOPEN = true; loadSettings(); wakeStop();
+    if (MEET) { meetUi(); return; } if (VOPEN) return; VOPEN = true; loadSettings(); wakeStop();
     if (!$("jvVCss")) { var st = document.createElement("style"); st.id = "jvVCss"; st.textContent = VCSS; document.head.appendChild(st); }
     var v = document.createElement("div"); v.id = "jvVoice";
     v.innerHTML = '<div class="vtop"><span>✦ ' + AN.toUpperCase() + '</span><span></span></div><canvas width="760" height="760"></canvas><div class="vst"></div><div class="vme"></div><div class="vai"></div><div class="vdo"></div>' +
@@ -1238,9 +1703,9 @@
     var mic = v.querySelector("[data-vmic]"); if (mic) { mic.classList.toggle("on", LIVE ? !LIVE.muted : LISTENING); mic.textContent = LIVE && LIVE.muted ? "🔇" : "🎤"; }
     var d = v.querySelector(".vdo");
     if (PENDING_DO) {
-      d.innerHTML = '<button class="ok" data-vy>Haan, karo</button><button class="no" data-vn>Nahi</button>';
-      d.querySelector("[data-vy]").onclick = function () { var P = PENDING_DO; PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); if (P) runSteps(P.steps); };
-      d.querySelector("[data-vn]").onclick = function () { PENDING_DO = null; HISTORY = HISTORY.filter(function (m) { return m.role !== "do"; }); HISTORY.push({ role: "model", text: "Theek hai, nahi karta." }); render(); };
+      d.innerHTML = '<div style="flex:1 1 100%;font-size:13px;max-height:90px;overflow:auto">' + esc(PENDING_DO.steps.filter(riskOf).map(stepText).join(" · ") || PENDING_DO.steps.map(stepText).join(" · ")) + '</div><button class="ok" data-vy>Yes, do it</button><button class="no" data-vn>No</button>';
+      d.querySelector("[data-vy]").onclick = doYes;
+      d.querySelector("[data-vn]").onclick = doNo;
     } else d.innerHTML = "";
   }
   // animated orb: breathes when idle, ripples when listening, spins when thinking, follows the voice when speaking
@@ -1290,6 +1755,6 @@
     try { return firebase.firestore().collection("meta").doc("altron").get().then(function (d) { var L = (d.exists && d.data().emails) || []; return L.indexOf(em) >= 0; }).catch(function () { return false; }); } catch (e) { return Promise.resolve(false); }
   }
   function start() {
-      injectCss(); buildOrb(); watchAlerts(); refreshPending(); loadSettings(); setTimeout(function () { if (window.YQNATIVE && !wakeAllowed()) { try { YQNATIVE.wakeStop(); } catch (e) { } } wakeStart(); }, 4000); setTimeout(watchData, 9000); setInterval(watchData, 5 * 60 * 1000); try { if (window.YQNATIVE && YQNATIVE.askNotify) YQNATIVE.askNotify(); else if (window.Notification && Notification.permission === "default") setTimeout(function () { Notification.requestPermission().catch(function () { }); }, 15000); } catch (e) { }
+      injectCss(); buildOrb(); watchAlerts(); refreshPending(); loadSettings(); setTimeout(function () { if (window.YQNATIVE && !wakeAllowed()) { try { YQNATIVE.wakeStop(); } catch (e) { } } wakeStart(); }, 4000); setTimeout(watchData, 9000); setInterval(function () { watchData(); watchRun(); }, 5 * 60 * 1000); setTimeout(meetLeft, 2500); try { if (window.YQNATIVE && YQNATIVE.askNotify) YQNATIVE.askNotify(); else if (window.Notification && Notification.permission === "default") setTimeout(function () { Notification.requestPermission().catch(function () { }); }, 15000); } catch (e) { }
   }
 })();
