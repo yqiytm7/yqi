@@ -136,6 +136,10 @@ EXTRA = r"""
 @media(max-width:860px){.yqa{min-height:0;border-radius:0}.yqa .shell{min-height:0}.yqa .rail{height:auto}}
 @media print{.yqa.yqprint{min-height:0;overflow:visible;border-radius:0}}
 """
+# the PC pages use the same letters as YQI's own pages (Inter, headings Inter Tight)
+for x, y in ((".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Manrope,system-ui,sans-serif!important}", ".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Inter,Manrope,system-ui,sans-serif!important}"),
+             (".yqa:not(.insp) .shell .brand b{font-family:Manrope,system-ui,sans-serif!important}", '.yqa:not(.insp) .shell .brand b{font-family:"Inter Tight",Inter,Manrope,system-ui,sans-serif!important}')):
+    css = must(css, x, y)
 HOSTCSS = ".yqa-host{display:block}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
 FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap"
 
