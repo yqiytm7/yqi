@@ -733,22 +733,29 @@ function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localSto
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
   // one QA program serves two sections: which one is open is kept for the whole page, not for this sheet
   // (a new sheet used to forget it, so QA inspection opened on the Accessories page where it was left)
-  var show = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if(!b2 || (sec !== "qa" && sec !== "axs")) return; var go = o.__qaGoNext || ""; o.__qaGoNext = ""; if(QA_HOST.parentNode !== b2){ b2.innerHTML = ""; b2.appendChild(QA_HOST); } qiSecBar(o);
+  if(QA_HOST && !QA_BOOT) return QA_SHOW(o);
+  B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o); qaBoot(); }
+var QA_SHOW = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if(!b2 || (sec !== "qa" && sec !== "axs")) return; var go = o.__qaGoNext || ""; o.__qaGoNext = ""; if(QA_HOST.parentNode !== b2){ b2.innerHTML = ""; b2.appendChild(QA_HOST); } qiSecBar(o);
     var sw = QA_SEC !== sec; QA_SEC = sec; if(QA_OPT.section) QA_OPT.section(sec === "axs", sw, go); else if(go) QA_OPT.go(go); };
-  if(QA_HOST && !QA_BOOT) return show(o);
-  B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o);
-  if(QA_BOOT) return;   // still starting: it opens the section that is chosen when it is ready
+// where QA is wanted now: its own screen, or a page inside Settings
+function qaSpot(){ var o = $("yqSh"); if(!o) return null; return o.__sec === "qa" || o.__sec === "axs" ? o.querySelector("#yqRpB") : o.__st ? o.querySelector("#stQa") : null; }
+function qaPage(B, page){ B.innerHTML = '<div id="stQa" data-p="' + page + '"><div class="qaWait">Opening…</div></div>'; if(QA_HOST && !QA_BOOT) qaPageShow(); else qaBoot(); }
+function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.appendChild(QA_HOST); QA_SEC = "set"; QA_OPT.page(b.dataset.p); }
+function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
     QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
-      onDone: function(x){ try{ qaDoneNote(x); }catch(e){} }};
+      onDone: function(x){ try{ qaDoneNote(x); }catch(e){} },
+      // app-wide settings live in YQI: from QA they open there, and back returns to the same QA page
+      appSettings: function(page, from){ var hit = null; ST_SEC.forEach(function(s){ s[5].forEach(function(p){ if(p[3] === page) hit = [s[0], p[0]]; }); }); if(page === "#users") hit = ["people", "all"]; stOpen(hit ? hit[0] : "", hit ? hit[1] : "", from || "#dashboard"); },
+      leave: function(h){ qaOpen(h); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
-    var o2 = $("yqSh"), b3 = o2 && (o2.__sec === "qa" || o2.__sec === "axs") && o2.querySelector("#yqRpB"); if(b3){ b3.innerHTML = ""; b3.appendChild(QA_HOST); }
-    window.yqQAStart(QA_HOST, QA_OPT); QA_BOOT = null; QA_SEC = ""; if(b3) show(o2);
-  }).catch(function(e){ QA_BOOT = null; QA_HOST = null; var o2 = $("yqSh"), b3 = o2 && (o2.__sec === "qa" || o2.__sec === "axs") && o2.querySelector("#yqRpB"); if(b3){ b3.innerHTML = '<div class="qaWait err"></div>'; b3.firstChild.textContent = e.message; qiSecBar(o2); } });
+    var b3 = qaSpot(); if(b3){ b3.innerHTML = ""; b3.appendChild(QA_HOST); }
+    window.yqQAStart(QA_HOST, QA_OPT); QA_BOOT = null; QA_SEC = ""; if(b3){ if(b3.id === "stQa") qaPageShow(); else QA_SHOW($("yqSh")); }
+  }).catch(function(e){ QA_BOOT = null; QA_HOST = null; var b3 = qaSpot(); if(b3){ b3.innerHTML = '<div class="qaWait err"></div>'; b3.firstChild.textContent = e.message; } });
 }
 
 // ---------- Inspectorio internal FRI: upload the export, show in the tracker, YTM-wise inspected vs shipped ----------
@@ -1827,7 +1834,7 @@ function qaRows(L){ return (L || []).map(function(x){ var done = x.status === "C
   return {_id: "qa:" + x.id, qa: 1, qaId: x.id, no: x.no, type: "qa:" + x.type, st: done ? "done" : "open", res: x.status === "Completed" ? x.result : "", cust: x.client, ytm: x.ytm, po: x.po, design: x.style, date: x.date, plan: x.date, doneAt: x.done, at: x.upd || x.done }; }); }
 var qiNameQa0 = qiName; qiName = function(t){ t = String(t || ""); return t.indexOf("qa:") === 0 ? "QA " + t.slice(3) : qiNameQa0(t); };
 // a QA inspection opened from home / search / alerts: Inspections → QA inspection → its report
-function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; qiLoad().then(function(){ qiList(o); }).catch(function(){ qiList(o); }); }
+function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; o.__ld = qiLoad(); o.__ld.then(function(){ o.__ld = null; }, function(){ o.__ld = null; }); qiList(o); }
 var qiViewQa0 = qiView; qiView = function(tab, id){ if(typeof id === "string" && id.indexOf("qa:") === 0) return qaOpen("#report-" + id.slice(3)); return qiViewQa0.apply(this, arguments); };
 // repacking: the QA inspection fills the report's first part; the report remembers which inspection it is for
 function qaRepack(x){ rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);

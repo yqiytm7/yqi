@@ -134,7 +134,7 @@ EXTRA = r"""
 .yqa .rail{background:var(--card);border:1px solid var(--line)!important;border-radius:18px;box-shadow:0 10px 30px -22px rgba(20,40,10,.45)}
 .yqa .shell{gap:16px}
 .yqa:not(.axsOn) a[href="#axs"]{display:none!important}
-.yqa.axsOn .rail{display:none!important}.yqa.axsOn .shell{grid-template-columns:minmax(0,1fr)!important;display:block!important}
+.yqa:is(.axsOn,.stOn) .rail{display:none!important}.yqa:is(.axsOn,.stOn) .shell{grid-template-columns:minmax(0,1fr)!important;display:block!important}.yqa.stOn,.yqa.stOn .shell{min-height:0!important}.yqa.stOn #view{padding:0!important}
 .yqa .shell{min-height:calc(100vh - 140px)}
 .yqa .rail{height:calc(100vh - 140px);top:0}
 .yqa .brand,.yqa .who,.yqa #whob{display:none!important}
