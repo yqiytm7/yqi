@@ -79,7 +79,7 @@ const location={get hash(){return _yqH},set hash(v){v=String(v==null?'':v);if(v&
  get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.location.origin},get protocol(){return window.location.protocol},get host(){return window.location.host},get href(){return window.location.origin+'/qa/'+_yqH},
  reload(){if(_yqO.reload)_yqO.reload()}};
 const history={replaceState(s,t,u){u=String(u==null?'':u);const i=u.indexOf('#');_yqH=i>=0?u.slice(i):''},pushState(s,t,u){this.replaceState(s,t,u)},back(){},get state(){return null}};
-const _yqID=id=>{try{return _yqR.querySelector('#'+CSS.escape(id))}catch(e){return null}};
+const _yqID=id=>{try{return _yqR.querySelector('#'+window.CSS.escape(id))}catch(e){return null}};
 const _yqVIS=()=>_yqR.isConnected&&_yqR.offsetParent!==null;
 const _yqOFF=[];
 function _yqON(t,f,o){const d=t==='visibilitychange'||t==='online'||t==='offline'||t==='selectionchange',on=d?document:_yqSR,g=function(e){if(!_yqR.isConnected)return;return f.call(this,e)};on.addEventListener(t,g,o);_yqOFF.push([on,t,g,o])}
@@ -145,11 +145,11 @@ FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;8
 
 out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the QA app (yqi-inspections) — do not edit here. */\n"
        "(function(){\n"
-       "var CSS=" + json.dumps(css + EXTRA + LOOKCSS) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
+       "var YQACSS=" + json.dumps(css + EXTRA + LOOKCSS) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
        "window.yqQAStart=function(_yqH0,_yqO){\n"
        " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
        "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"
-       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+CSS+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
+       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+YQACSS+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
        " var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});\n"
        + PRE + body + "\n};\n})();\n")
 dst = os.path.join(ROOT, "stg", "qa1.js")
