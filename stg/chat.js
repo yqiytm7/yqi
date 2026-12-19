@@ -728,7 +728,7 @@ function play(btn){
     a.ontimeupdate = function(){ var d = a.duration && isFinite(a.duration) ? a.duration : 0; if(!d) return; var k = Math.floor(bars.length * a.currentTime / d); bars.forEach(function(b, i){ b.classList.toggle("p", i <= k); }); };
     a.onended = function(){ btn.textContent = "▶"; bars.forEach(function(b){ b.classList.remove("p"); }); PLAYING = null; }; a.play().catch(function(){ btn.textContent = "▶"; toast("Could not play"); }); }).catch(function(){ btn.textContent = "▶"; toast("Voice note missing"); });
 }
-function download(id, name){ fileUrl(id).then(function(u){ var a = document.createElement("a"); a.href = u; a.download = name || "file"; document.body.appendChild(a); a.click(); a.remove(); }).catch(function(){ toast("File missing"); }); }
+function download(id, name){ fileUrl(id).then(function(u){ var a = document.createElement("a"); a.href = u; a.download = name || "file"; a.dataset.chat = 1; document.body.appendChild(a); a.click(); a.remove(); }).catch(function(){ toast("File missing"); }); }
 function viewImg(id, th){ pushH(); var v = document.createElement("div"); v.className = "ycView"; v.innerHTML = '<img src="' + (BU[id] || th || "") + '"><div class="ycViewT"><button data-v="dl">⬇</button><button data-v="x">✕</button></div>'; document.body.appendChild(v);
   if(!BU[id]) fileUrl(id).then(function(u){ var im = v.querySelector("img"); if(im) im.src = u; }).catch(function(){});
   v.onclick = function(e){ var b = e.target.closest("[data-v]"); if(b && b.getAttribute("data-v") === "dl"){ download(id, "photo.jpg"); return; } uiBack(); }; }
@@ -1182,7 +1182,7 @@ function addNote(id, t, k){ t = String(t || "").trim(); if(!t || !id) return Pro
 function shareMinutes(){ var m = MEETS[PARAM.id]; if(!m) return; var txt = minutesText(m, txOf(m.id));
   var cid = (m.cid && CHATS[m.cid]) ? m.cid : null; var targets = Object.keys(CHATS).filter(function(k){ var c = CHATS[k]; return c.type === "group" && (m.members || []).every(function(u){ return (c.members || []).indexOf(u) >= 0; }); });
   FWD = {k: "text", t: txt, nofw: 1}; go("pick", {mode: "fwd", sel: targets.length ? (function(o){ o["c:" + targets[0]] = 1; return o; })({}) : {}}); }
-function downloadMinutes(){ var m = MEETS[PARAM.id]; if(!m) return; var b = new Blob([minutesText(m, txOf(m.id)).replace(/\n/g, "\r\n")], {type: "text/plain"}), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "Minutes - " + m.title.replace(/[\\/:*?"<>|]/g, "_") + ".txt"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
+function downloadMinutes(){ var m = MEETS[PARAM.id]; if(!m) return; var b = new Blob([minutesText(m, txOf(m.id)).replace(/\n/g, "\r\n")], {type: "text/plain"}), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.dataset.chat = 1; a.download = "Minutes - " + m.title.replace(/[\\/:*?"<>|]/g, "_") + ".txt"; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
 
 // ---------- live notes during a meeting (speech → text, plus typed notes) ----------
 var SR = null;

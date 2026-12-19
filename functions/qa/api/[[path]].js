@@ -574,7 +574,7 @@ const QAW = {
 //   POST /api/sso   authorization: Bearer <Firebase ID token>   body { mob }
 //   Finds the QA user by YQI e-mail (info.yqi, username or info.email). A YQI user without a QA account gets one,
 //   with a QA role from his YQI access level. A YQI user without access in YQI gets no QA session.
-const YQ_PROJECT = "yqi-yunus", YQ_OWNER = "yqi.ytm7@gmail.com", YQ_JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+export const YQ_PROJECT = "yqi-yunus", YQ_OWNER = "yqi.ytm7@gmail.com", YQ_JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 let YQ_KEYS = null, YQ_KEYS_AT = 0;
 const yqB64 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
 async function yqFb(tok) {

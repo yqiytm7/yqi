@@ -728,7 +728,7 @@ function qaLoad(){ if(window.yqQAStart) return Promise.resolve(); if(QA_JS) retu
   return QA_JS; }
 function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localStorage.getItem(k) || "null"); }catch(e){}
   var mob = qaPhone(); if(!fresh && c && c.e === EMAIL && c.t && !!c.pm === mob) return Promise.resolve(c);
-  return AUTH.currentUser.getIdToken().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
+  return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
   // one QA program serves two sections: which one is open is kept for the whole page, not for this sheet

@@ -10,7 +10,7 @@ const J = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { "con
 let KEYS = null, KEYS_AT = 0;
 
 function b64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
-async function signedIn(tok) {
+export async function signedIn(tok) {
   const [h, p, s] = tok.split("."); if (!h || !p || !s) return null;
   const head = JSON.parse(new TextDecoder().decode(b64u(h))), pay = JSON.parse(new TextDecoder().decode(b64u(p)));
   if (!KEYS || Date.now() - KEYS_AT > 3600e3) { const r = await fetch(JWKS); if (!r.ok) return null; KEYS = (await r.json()).keys || []; KEYS_AT = Date.now(); }
