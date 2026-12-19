@@ -231,8 +231,8 @@ function trOl(y){ var M = window.YQOL || (typeof OL !== "undefined" ? OL : null)
 function trProg(x){ var o = trOl(trY(x.ytm)); return trK((o && o.cust) || x.cust) + "|" + trK((o && o.prog) || String(x.design || "").split(" · ")[0]); }
 var TRW = {}, TRWP = null;
 // read what this device already has (a few ms) and ask the server at the same time; "later" runs only when the server has something else
-function fsQuick(q, later){ var net = q.get(), c; try{ c = q.get({source: "cache"}); }catch(e){ return net; }
-  return c.then(function(s){ if(s.docs && !s.docs.length) return net; net.then(function(n){ if(later && fsSig(n) !== fsSig(s)) later(n); }).catch(function(){}); return s; }, function(){ return net; }); }
+function fsQuick(q, later, key){ var net = q.get(), c, k0 = key ? "yqi_fs0_" + key : ""; if(k0) net.then(function(n){ try{ if(n.docs && !n.docs.length) localStorage.setItem(k0, "1"); else localStorage.removeItem(k0); }catch(e){} }, function(){}); try{ c = q.get({source: "cache"}); }catch(e){ return net; }
+  return c.then(function(s){ if(s.docs && !s.docs.length){ var em = 0; try{ em = k0 && localStorage.getItem(k0); }catch(e){} if(!em) return net; } net.then(function(n){ if(later && fsSig(n) !== fsSig(s)) later(n); }).catch(function(){}); return s; }, function(){ return net; }); }
 function fsSig(s){ return JSON.stringify(s.docs ? s.docs.map(function(d){ return [d.id, d.data()]; }) : [s.exists, s.exists ? s.data() : 0]); }
 // newer data arrived while Quality Metro is open: draw it again once, in place
 var MTFT = 0; function mtFresh(){ MTC = null; clearTimeout(MTFT); MTFT = setTimeout(function(){ var o = $("yqSh"), X = o && o.__sec === "mt" && !o.__qv && o.querySelector("#yqRpB .mtX"); if(!X || (document.activeElement && X.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) return; var sc = [], e = X; while(e && e !== document.documentElement){ if(e.scrollTop) sc.push([e, e.scrollTop]); e = e.parentElement; } qiList(o); sc.forEach(function(z){ z[0].scrollTop = z[1]; }); }, 350); }
@@ -554,7 +554,9 @@ function trWashBind(){ }
 function trWashBind0(root, after){ if(!root) return; root.querySelectorAll("[data-wk]").forEach(function(e){ e.onclick = function(ev){ ev.stopPropagation(); }; e.onchange = function(){ var sel = this; sel.disabled = true; trWashSave(sel.dataset.wk, sel.value).then(function(){ toastQ("Washing updated ✓"); after(); }).catch(function(err){ sel.disabled = false; yqAsk(errTxt(err), {title: "Not saved", alert: 1}); }); }; }); }
 // ---------- Repacking reports as a tracker stage ----------
 var TRRP = null, TRRPP = null;
-function trRpLoad(){ if(TRRP) return Promise.resolve(TRRP); if(TRRPP) return TRRPP; TRRPP = (RPL ? Promise.resolve(RPL) : rpLoad()).then(function(L){ TRRP = L || []; return TRRP; }).catch(function(){ TRRP = []; return TRRP; }); return TRRPP; }
+function trRpLoad(){ if(TRRP) return Promise.resolve(TRRP); if(TRRPP) return TRRPP; var rd = function(s){ TRRP = s.docs.map(function(d){ var x = d.data(); x._id = d.id; return x; }).sort(function(a, b){ return (b.at || 0) - (a.at || 0); }); return TRRP; };
+  // its own copy for the tracker and Metro: the Repacking page still loads and edits the fresh list
+  TRRPP = (RPL ? Promise.resolve(RPL).then(function(L){ TRRP = L || []; return TRRP; }) : fsQuick(lockOk() ? RPCOL() : RPCOL().where("email", "==", EMAIL), function(s){ rd(s); mtFresh(); }, "rp").then(rd)).catch(function(){ TRRP = []; return TRRP; }); return TRRPP; }
 function trRpRecs(){ return (TRRP || RPL || []).filter(function(x){ return x.ytm; }).map(function(x){ var st = rpState(x); return {_id: x._id, type: "repack", no: x.no || "Repack", ytm: x.ytm, cust: x.cust || x.customer, design: x.design || x.prog, date: x.idate || x.date || "", lot: +x.qty || +x.pcs || +x.lot || 0, res: st === "done" ? "Pass" : st === "late" ? "Fail" : "", st: st === "done" ? "done" : "assigned", at: x.at, upd: x.upd || x.at}; }); }
 
 // ---------- Inspections home v4: "Quality Metro" ----------
@@ -715,7 +717,7 @@ var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB");
   // back from a section goes to the three choices (added after any clean-up of the back steps has finished)
   var sec = o.__sec; if(sec === "qc") return r; if(sec === "qa" || sec === "axs"){ setTimeout(function(){ qaStep(o); }, 390); return r; } setTimeout(function(){ if(o.__sec === sec && document.getElementById("yqSh") === o) sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); }, 450); return r; };
 // while the four choices are on the screen, get QA and Quality Metro ready
-var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(function(){ if(isQcOnly()) return; qaLoad().catch(function(){}); try{ qaSso(false).catch(function(){}); }catch(e){} Promise.resolve(o.__ld).then(function(){ return Promise.all([mtData(), hlDecLoad()]); }).catch(function(){ QIWARM = 0; }); }, 250); }
+var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(function(){ if(isQcOnly()) return; qaLoad().catch(function(){}); try{ qaSso(false).catch(function(){}); }catch(e){} Promise.all([o.__ld, olLoad(), trWashLoad(), trRpLoad(), hlDecLoad()]).then(function(){ return mtData(); }).catch(function(){ QIWARM = 0; }); }, 250); }
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null, QA_BOOT = null, QA_SEC = "";
