@@ -140,7 +140,7 @@ EXTRA = r"""
 for x, y in ((".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Manrope,system-ui,sans-serif!important}", ".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Inter,Manrope,system-ui,sans-serif!important}"),
              (".yqa:not(.insp) .shell .brand b{font-family:Manrope,system-ui,sans-serif!important}", '.yqa:not(.insp) .shell .brand b{font-family:"Inter Tight",Inter,Manrope,system-ui,sans-serif!important}')):
     css = must(css, x, y)
-HOSTCSS = ".yqa-host{display:block}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
+HOSTCSS = ".yqa-host{display:block}.yqa-host.yqa-fs{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;overflow:auto!important;z-index:99998;background:#f4f7f1}.yqa-host:fullscreen{overflow:auto}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
 FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap"
 
 out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the QA app (yqi-inspections) — do not edit here. */\n"
