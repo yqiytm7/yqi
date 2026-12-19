@@ -81,9 +81,10 @@ PRE = r"""
 const _yqZ={classList:_yqR.classList,style:{},dataset:{},title:''};
 let _yqH='';const _yqHC=[];
 const location={get hash(){return _yqH},set hash(v){v=String(v==null?'':v);if(v&&v[0]!=='#')v='#'+v;if(v==='#')v='';if(v===_yqH)return;_yqH=v;setTimeout(()=>{for(const f of _yqHC){try{f()}catch(e){console.error(e)}}},0)},
- get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.location.origin},get protocol(){return window.location.protocol},get host(){return window.location.host},get href(){return window.location.origin+'/qa/'+_yqH},
+ get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.YQSRV||window.location.origin},get protocol(){return window.location.protocol},get host(){return this.origin.replace(/^https?:\/\//,'')},get href(){return this.origin+'/qa/'+_yqH},
  reload(){if(_yqO.reload)_yqO.reload()}};
 const history={replaceState(s,t,u){u=String(u==null?'':u);const i=u.indexOf('#');_yqH=i>=0?u.slice(i):''},pushState(s,t,u){this.replaceState(s,t,u)},back(){},get state(){return null}};
+if(window.YQSRV){_yqSR.addEventListener('error',e=>{const t=e.target,s=t&&t.getAttribute&&t.getAttribute('src')||'';if(s.startsWith('/qa/'))t.setAttribute('src',window.YQSRV+s)},true);_yqSR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/qa/"]');if(a)a.setAttribute('href',window.YQSRV+a.getAttribute('href'))},true)}
 const _yqID=id=>{try{return _yqR.querySelector('#'+window.CSS.escape(id))}catch(e){return null}};
 const _yqVIS=()=>_yqR.isConnected&&_yqR.offsetParent!==null;
 const _yqOFF=[];
@@ -154,7 +155,7 @@ out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the
        "window.yqQAStart=function(_yqH0,_yqO){\n"
        " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
        "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"
-       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+YQACSS+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
+       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+(window.YQSRV?YQACSS.replace(/url\\((["\']?)\\/qa\\//g,'url($1'+window.YQSRV+'/qa/'):YQACSS)+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
        " var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});\n"
        + PRE + body + "\n};\n})();\n")
 dst = os.path.join(ROOT, "stg", "qa1.js")
