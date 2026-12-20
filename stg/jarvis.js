@@ -1261,40 +1261,6 @@
     return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
   }
   var TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"], TTS_FAIL = 0;
-  // Boss's voice: the spoken answer is turned into the trained voice on YQI's private voice server (/api/voice). Falls back to the normal voice.
-  var BOSS = { ready: null, fail: 0, skip: 0 }, BOSS_NS = 32;
-  // When the voice server's free daily time is used up, this device asks the same voice service itself (each device has its own free daily time).
-  var OV = "https://k2-fsa-omnivoice.hf.space", DEV = { ref: null, at: 0, fail: 0, skip: 0 };
-  function ovFetch(u, o, ms) { var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 40000); o = o || {}; o.signal = c.signal; return fetch(u, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; }); }
-  function devRef() {
-    if (DEV.ref && Date.now() - DEV.at < 20 * 60e3) return Promise.resolve(DEV.ref);
-    return firebase.auth().currentUser.getIdToken().then(function (tk) { return ovFetch("/api/voice", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ model: "ref" }) }); })
-      .then(function (r) { if (!r.ok) throw new Error("ref " + r.status); return r.blob(); })
-      .then(function (b) { var fd = new FormData(); fd.append("files", b, "ref.wav"); return ovFetch(OV + "/gradio_api/upload", { method: "POST", body: fd }); })
-      .then(function (r) { if (!r.ok) throw new Error("upload " + r.status); return r.json(); })
-      .then(function (j) { DEV.ref = j[0]; DEV.at = Date.now(); return DEV.ref; });
-  }
-  function bossDevice(t) {
-    if (SETTINGS.boss === false || DEV.fail > 3 || Date.now() < DEV.skip) return Promise.reject(new Error("off"));
-    return devRef().then(function (ref) {
-      return ovFetch(OV + "/gradio_api/call/_clone_fn", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: [t, "Urdu", { path: ref, meta: { _type: "gradio.FileData" } }, "", "", BOSS_NS, 2, true, 1, null, true, true] }) });
-    }).then(function (r) { if (!r.ok) throw new Error("call " + r.status); return r.json(); })
-      .then(function (j) { return ovFetch(OV + "/gradio_api/call/_clone_fn/" + j.event_id, {}, 60000); }).then(function (r) { return r.text(); })
-      .then(function (s) {
-        var lines = s.trim().split("\n"), last = lines[lines.length - 1].replace(/^data:\s*/, ""), kind = (s.match(/event:\s*(\w+)/g) || []).pop() || "";
-        if (/error/.test(kind)) throw new Error("space error");
-        var d = JSON.parse(last), url = d && d[0] && (d[0].url || (d[0].path && OV + "/gradio_api/file=" + d[0].path));
-        if (!url) throw new Error("no audio"); return ovFetch(url);
-      }).then(function (r) { if (!r.ok) throw new Error("audio " + r.status); return r.blob(); })
-      .then(function (bl) { if (bl.size < 1000) throw new Error("empty"); DEV.fail = 0; window.__jvBossVia = "device"; return { blob: bl }; })
-      .catch(function (e) { if (e && e.message !== "off") { DEV.fail++; DEV.ref = null; DEV.skip = Date.now() + 20 * 60e3; console.warn("boss voice (device)", e); } throw e; });
-  }
-  function bossReady() { if (BOSS.ready !== null) return Promise.resolve(BOSS.ready); return fetch("/api/voice").then(function (r) { return r.json(); }).then(function (j) { BOSS.ready = !!j.ready; return BOSS.ready; }).catch(function () { BOSS.ready = false; return false; }); }
-  function pcmBlob(b64, rate) { var bin = atob(b64), n = bin.length, buf = new ArrayBuffer(44 + n), v = new DataView(buf), u8 = new Uint8Array(buf, 44), i; var w = function (o, s) { for (var k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
-    w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n, true); for (i = 0; i < n; i++) u8[i] = bin.charCodeAt(i); return new Blob([buf], { type: "audio/wav" }); }
-  function bossTts(t) { return bossReady().then(function (ok) { if (!ok || SETTINGS.boss === false || BOSS.fail > 3 || Date.now() < BOSS.skip) throw new Error("off");
-      return firebase.auth().currentUser.getIdToken().then(function (tk) { var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 35000); return fetch("/api/voice", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ text: t, ns: BOSS_NS }), signal: ctl.signal }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }); })
-        .then(function (bl) { if (!bl || bl.size < 1000) throw new Error("empty"); BOSS.fail = 0; return { blob: bl }; }); }).catch(function (e) { if (e && e.message !== "off") { BOSS.fail++; BOSS.skip = Date.now() + 20 * 60e3; console.warn("boss voice", e); } throw e; }); }
   function speak(text) {
     text = cleanSpeech(text); if (!text) return;
     stopSpeak(); SPEAKING = true; renderOrb(); renderVoice();
@@ -1313,7 +1279,7 @@
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return bossDevice(t); }).catch(function () { return req(t); }); }), i = 0;
+    var reqs = parts.map(function (t) { return req(t); }), i = 0;
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
@@ -1321,7 +1287,7 @@
       reqs[k].then(function (d) {
         if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
         var rate = +((/rate=(\d+)/i.exec(d.mime || "") || [])[1] || 24000);
-        var a = new Audio(d.blob ? URL.createObjectURL(d.blob) : wavFromPcm(d.audio, rate)); a.__jv = my; AUDIO = a; TTS_FAIL = 0; window.__jvVoice = d.blob ? "boss" : "natural";
+        var a = new Audio(wavFromPcm(d.audio, rate)); a.__jv = my; AUDIO = a; TTS_FAIL = 0; window.__jvVoice = "natural";
         try { if (!window.__jvAC) window.__jvAC = new (window.AudioContext || window.webkitAudioContext)(); var src = __jvAC.createMediaElementSource(a), an = __jvAC.createAnalyser(); an.fftSize = 256; src.connect(an); an.connect(__jvAC.destination); ANALYSER = an; if (__jvAC.state === "suspended") __jvAC.resume(); } catch (e) { ANALYSER = null; }
         a.onended = playNext; a.onerror = function () { AUDIO = null; browser(); };
         return a.play().catch(function () { AUDIO = null; browser(); });
@@ -1424,7 +1390,6 @@
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvKeep" type="checkbox"' + (SETTINGS.keepChat !== false ? " checked" : "") + '> Remember the chat (last 40 messages)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvAuto" type="checkbox"' + (SETTINGS.auto ? " checked" : "") + '> ⚡ Auto mode: do jobs without asking (still asks before send, submit, approve, upload, delete)</label>' +
       '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvNat" type="checkbox"' + (SETTINGS.natural !== false ? " checked" : "") + "> Natural voice (online, Urdu)</label>" +
-      '<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><input id="jvBoss" type="checkbox"' + (SETTINGS.boss !== false ? " checked" : "") + '> Boss voice</label>' +
       '<div class="lbl">' + AN + ' voice</div><select id="jvGv">' + [["Charon", "Charon, man, clear"], ["Orus", "Orus, man, deep"], ["Puck", "Puck, man, lively"], ["Fenrir", "Fenrir, man, fast"], ["Kore", "Kore, woman, clear"], ["Aoede", "Aoede, woman, soft"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.gvoice || "Charon") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="lbl">Mic language</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="jvMsg sys" style="margin-top:14px;text-align:left">Voices listed here are your device\'s own free built-in voices (no card, no cloud cost) - the set varies by phone/browser. Urdu/Hindi voices, where installed, read Roman Urdu text phonetically rather than natively.</div>';
@@ -1437,7 +1402,6 @@
     body.querySelector("#jvWatch").onchange = function (e) { SETTINGS.watch = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvBrief").onchange = function (e) { SETTINGS.brief = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvNat").onchange = function (e) { SETTINGS.natural = !!e.target.checked; saveSettings(); };
-    if (body.querySelector("#jvBoss")) body.querySelector("#jvBoss").onchange = function (e) { SETTINGS.boss = !!e.target.checked; BOSS.fail = 0; saveSettings(); };
     body.querySelector("#jvLock").onchange = function (e) { SETTINGS.vlock = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvKeep").onchange = function (e) { SETTINGS.keepChat = !!e.target.checked; saveSettings(); };
     body.querySelector("#jvAuto").onchange = function (e) { SETTINGS.auto = !!e.target.checked; saveSettings(); };
