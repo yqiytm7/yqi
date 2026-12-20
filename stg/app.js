@@ -3271,14 +3271,14 @@ function wlPlace(raw){ var t = String(raw || "").toUpperCase().replace(/\s+/g, "
   wlLearn(); var L = WL_LEARN && WL_LEARN[raw]; if(L){ b = L.b; f = L.f; }
   [["MULTI NEEDLE", "Multi needle"], ["WATER-JET", "Water-jet"], ["TEXPA", "Texpa"], ["SUNDAY", "Sunday"], ["AMAZON", "Amazon"], ["BFF", "BFF"], ["UNIT2", "Unit 2"], ["CMT", "CMT"]].forEach(function(k){ if(t.indexOf(k[0]) >= 0) sx.push(k[1]); });
   return {u: u, b: b, f: f, s: sx.join(" · ")}; }
-var WL_LV = ["u", "b", "f"], WL_LN = ["Unit", "Building", "Floor"], WL_FIRST = null, WL_HIST = null;
+var WL_LV = ["u", "b", "f"], WL_LN = ["Unit", "Building", "Floor"], WL_FIRST = null, WL_HIST = null, WL_FM = null, WL_FN = -1;
 window.yqWorkload = function(cust){ WLF.c = cust ? canonC(cust) : ""; var t = new Date(), m0 = ymd(new Date(t.getFullYear(), t.getMonth(), 1)), m1 = ymd(new Date(t.getFullYear(), t.getMonth() + 1, 0)); if(!WLF.f){ WLF.f = m0; WLF.t = m1; }
   var O = ycOpen("Workload", "Sets planned for inspection · from the one-liner", '<div class="c">Loading the one-liner…</div>'), B = O.querySelector("[data-yb]");
   // the One-liner / Workload switch is pinned to the same spot of the screen on both pages (the One-liner uses the same .olSwF place)
   (function(){ O.classList.add("wlO"); var sw = document.createElement("div"); sw.className = "olSw olSwF"; sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "One-liner or Workload"); sw.innerHTML = '<button type="button" data-olgo>One-liner</button><button type="button" class="on" aria-pressed="true">Workload</button>'; O.appendChild(sw); })();
   var wk = function(d){ var x = new Date(d + "T00:00:00"), k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return ymd(x); }, key = function(d){ return WLF.g === "m" ? d.slice(0, 7) : wk(d); }, lab = function(k){ if(WLF.g === "m"){ var a = k.split("-"); return "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[+a[1] - 1] + " " + a[0].slice(2); } var MN = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "), b0 = new Date(k + "T00:00:00"), e = new Date(k + "T00:00:00"); e.setDate(e.getDate() + 6); return b0.getDate() + " " + MN[b0.getMonth()] + " – " + e.getDate() + " " + MN[e.getMonth()]; };
   var sel0 = function(){ return (WLF.loc || []).length >= 3 ? WLF.loc : null; };
-  var draw = function(){ var M = window.YQOL || OL || {}, dk = WLF.m === "ship" ? "ship" : "insp", A = Object.keys(M).map(function(k){ return M[k]; }).filter(function(y){ return y && y[dk] && y[dk] >= WLF.f && y[dk] <= WLF.t && (!WLF.c || canonC(y.custRaw || y.cust) === WLF.c || canonC(y.cust) === WLF.c); });
+  var draw = function(){ var M = window.YQOL || OL || {}, mn = Object.keys(M).length; if(WL_FM !== M || WL_FN !== mn){ WL_FM = M; WL_FN = mn; WL_FIRST = null; WL_HIST = null; WL_LEARN = null; } var dk = WLF.m === "ship" ? "ship" : "insp", A = Object.keys(M).map(function(k){ return M[k]; }).filter(function(y){ return y && y[dk] && y[dk] >= WLF.f && y[dk] <= WLF.t && (!WLF.c || canonC(y.custRaw || y.cust) === WLF.c || canonC(y.cust) === WLF.c); });
     var locOf = function(y){ var p = y.__pl || (y.__pl = wlPlace(y.unit)); return [p.u, p.b, p.f]; }, LP = WLF.loc || [], inLoc = function(y, n){ var l = locOf(y); for(var i = 0; i < n; i++) if(l[i] !== LP[i]) return false; return true; }, A0 = A.filter(function(y){ return inLoc(y, LP.length); });
     var mapH = (function(){ var FO = ["Third", "Second", "First", "Ground"], U = {}, all = 0, kk = function(o){ return String(o.cust || "").toLowerCase() + "|" + String(o.prog || "").toLowerCase().replace(/\s+/g, " ").trim(); };
       var M = window.YQOL || OL || {}, first = WL_FIRST || (WL_FIRST = (function(){ var F = {}; Object.keys(M).forEach(function(k){ var o = M[k]; if(!o) return; var d = o.insp || o.ship || ""; if(!d) return; var x = kk(o) + "|" + wlPlace(o.unit).u; if(!F[x] || d < F[x].d || (d === F[x].d && +o.ytm < +F[x].y)) F[x] = {d: d, y: String(o.ytm)}; }); return F; })());
@@ -6682,7 +6682,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261220-205255", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261220-205425", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
