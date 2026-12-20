@@ -129,14 +129,15 @@ function yqDarkNow(){ var t = yqTheme(); if(t !== "auto") return t === "dark"; t
 window.yqDarkNow = yqDarkNow;
 function yqIsTheme(w){ try{ var d = w.document, dk = yqDarkNow(), isDk = d.body.classList.contains("dk"), mb = d.getElementById("modeBtn"); if(dk === isDk || !mb) return; mb.click(); }catch(e){} }
 function yqThemeApply(){ var dk = yqDarkNow();
-  try{ document.documentElement.classList.toggle("yqdk", dk); ["yqHome", "yqCP", "yqSh"].forEach(function(id){ var e = document.getElementById(id); if(e) e.classList.toggle("dk", dk); }); }catch(e){}
+  try{ document.documentElement.classList.toggle("yqdk", dk); ["yqHome", "yqCP", "yqSh", "yqYC", "yqCD"].forEach(function(id){ var e = document.getElementById(id); if(e) e.classList.toggle("dk", dk); }); }catch(e){}
   try{ if(FRONTEL) FRONTEL.classList.toggle("lt", !dk); }catch(e){}
   try{ var wv = document.getElementById("yqWst"); if(wv){ wv.classList.toggle("lt", !dk); if(window.__wstRedraw) window.__wstRedraw(); } }catch(e){}
   try{ if(typeof TH !== "undefined" && typeof applyTh === "function"){ TH = yqTheme(); applyTh(); } }catch(e){}
   try{ document.querySelectorAll("iframe").forEach(function(f){ try{ var w = f.contentWindow; if(w && w.document.getElementById("modeBtn")) yqIsTheme(w); }catch(e){} }); }catch(e){}
   try{ if(window.YQCHAT && YQCHAT.setDark) YQCHAT.setDark(dk); }catch(e){} }
 // told once at the start too: the QA part looks at this mark (it stayed light on a dark phone before)
-try{ document.documentElement.classList.toggle("yqdk", yqDarkNow()); }catch(e){}
+// the page itself stays "light" for the browser: on a dark Windows it painted the text of boxes white on our white boxes. Dark pages of YQI say so themselves
+try{ document.documentElement.classList.toggle("yqdk", yqDarkNow()); document.documentElement.style.colorScheme = "light"; }catch(e){}
 try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ if(yqTheme() === "auto") yqThemeApply(); }); }catch(e){}
 function yqThemeName(){ return {auto: "Auto (phone)", light: "Light", dark: "Dark"}[yqTheme()]; }
 // ---------- languages (Google translates the page; English is the base) ----------
@@ -836,7 +837,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261220-185324", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261220-190025", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
