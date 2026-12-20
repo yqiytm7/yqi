@@ -4811,7 +4811,7 @@ function qlGarm(pins, side, click){ var o = '<svg class="gsv" viewBox="0 0 300 2
   return o + '</svg>'; }
 // ---- form ----
 function qlStart(o, t, x){ var v = null; try{ var d = localStorage.getItem(qlDraftKey(t)); if(d) v = JSON.parse(d); }catch(e){} if(v && x && x.ytm && v.ytm && v.ytm !== x.ytm) v = null; qlForm(o, v || qlNew(t, x)); }
-function qlForm(o, v, fix){ if(!qiPhone()) return qiPhNote(); qlCss(); sheetStep(o, function(){ qiList(o); }); try{ srvChip(o, true, v.startAt); }catch(e){} var B = o.querySelector("#yqRpB"), t = v.type, T = QL_T[t];
+function qlForm(o, v, fix){ qlCss(); sheetStep(o, function(){ qiList(o); }); try{ srvChip(o, true, v.startAt); }catch(e){} var B = o.querySelector("#yqRpB"), t = v.type, T = QL_T[t];
   B.innerHTML = '<div class="qlW rqW"><div class="qlG"><main id="qlM"></main><aside class="qlSide" id="qlS"></aside></div><div class="foot"><button class="btn" id="qlVr"><span class="lgT">View </span>Report</button><button class="btn p" id="qlSv">' + (fix ? "Save and send again" : '<span class="lgT">Save as final and send for signatures</span><span class="smT">Save and send</span>') + '</button></div><div class="md" id="qlMd"><div class="mdb" id="qlMdb"></div></div><input type="file" accept="image/*" capture="environment" id="qlCam" hidden></div>';
   var M = $("qlM"), S = $("qlS"), PEND = null, saveT = 0;
   var keep = function(){ if(fix) return; clearTimeout(saveT); saveT = setTimeout(function(){ try{ localStorage.setItem(qlDraftKey(t), JSON.stringify(v)); }catch(e){} }, 300); };
@@ -5235,7 +5235,7 @@ window.YQAPI_CUT = {report: function(o, html, p, back){ var B = o.querySelector(
   fs: function(){ return FS; }, fl: function(f){ return qlFl(f); }, floors: function(){ return qlFloors(); }, email: function(){ return EMAIL; }, me: function(){ return ORGME; }, name: function(){ try{ return window.YQMENAME ? YQMENAME() : ""; }catch(e){ return ""; } },
   lead: function(){ return isLead(); }, canDel: function(){ return OWNER || ISED; }, step: sheetStep, back: function(o){ qiList(o); }, ol: function(){ return olLoad(); },
   ask: function(m, o){ return window.yqAsk(m, o); }, toast: toastQ, err: errTxt, aoa: function(n, r, t){ return yqAoaDl(n, r, t); },
-  phone: function(){ return qiPhone(); }, aql: function(o){ if(!qiPhone()) return qiPhNote(); qiFormCut0(o, {type: "cutr", date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}); }};
+  aql: function(o){ qiFormCut0(o, {type: "cutr", date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}); }};
 var qiFormCut0 = qiForm; qiForm = function(o, x){ if(x && window.YQCUT && (x.cut2 || (x.type === "cutr" && !x._id))){ YQCUT.open(o, x.cut2 ? (x.type === "cutr" ? x.job : x._id) : ""); return; } return qiFormCut0.apply(this, arguments); };
 var qiShowCut0 = qiShow; qiShow = function(o, x){ if(x && x.cut2 && window.YQCUT){ YQCUT.open(o, x.type === "cutr" ? x.job : x._id); return; } return qiShowCut0.apply(this, arguments); };
 
@@ -5288,13 +5288,12 @@ function chGate(o, key, go, skip){ sheetStep(o, function(){ qiList(o); }); var B
   $("chGo").onclick = find; q.onkeydown = function(e){ if(e.key === "Enter") find(); }; }
 // gate every new form of a chain stage
 function chDrop(keys, pf){ keys.forEach(function(k){ try{ var dr = JSON.parse(localStorage.getItem(k) || "null"), dv = dr && (dr.v || dr); if(dv && (!dv.chain || dv.chain.prev !== pf.chain.prev)) localStorage.removeItem(k); }catch(e){} }); }
-// ---------- Inspections are made and given out here, and done on the phone. On a computer only accessories (and a lab result) can be filled in; barcode has its own page ----------
+// ---------- QA and pre-production inspections are made and given out on a computer and done on the phone. QC, loading, accessories and lab stay as they are ----------
 function qiPhone(){ return !!window.YQNATIVE || /Android|iPhone|iPad|Mobile|Tablet/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/i.test(navigator.userAgent)); }
-function qiHere(x){ return qiPhone() || !x || ["trims", "lab", "old", "cutr", "cutp"].indexOf(x.type) >= 0 || !!x.cut2 || !!QL_T[x.type] || (x.type === "reins" && !x.reOfId && !x._id) || (!!x._id && x.st !== "booked" && x.st !== "assigned"); }
-function qiPhNote(){ yqAsk("This is filled in on the phone, at the floor. Here you can see the reports and how far they are.", {title: "Use your phone", alert: 1}); }
+function qiHere(x){ return qiPhone() || !x || !(x.type === "ppm" || ["qa", "pre"].indexOf((QP_T[x.type] || [])[0]) >= 0) || (x.type === "reins" && !x.reOfId && !x._id) || (!!x._id && x.st !== "booked" && x.st !== "assigned"); }
 var qiFormPH0 = qiForm; qiForm = function(o, x){ return qiHere(x) ? qiFormPH0(o, x) : qiGive(o, x); };
 function qiGive(o, x){ if(x._id) return qiBooked(o, x); sheetStep(o, function(){ qiList(o); }); var B = o.querySelector("#yqRpB"), v = JSON.parse(JSON.stringify(x)), can = isLead() || hasDuty("somos") || ISED, P = can ? qiStaff("insp") : []; if(can && !P.length) P = qiStaff(); var ME = qiStaff().filter(function(p){ return p.email === EMAIL; })[0] || {u: EMAIL, name: EMAIL.split("@")[0], email: EMAIL}; P = [ME].concat(P.filter(function(p){ return p.email !== EMAIL; })); v.plan = v.plan || v.date || ymd(new Date()); delete v.startAt; delete v.startBy;
-  var nm = v.type === "co" ? "Changeover" + (v.co ? " · " + (/^p/.test(v.co) ? "packing" : "stitching") : "") : qiName(v.type), f = function(k, l, t, e){ return '<label>' + l + '<input data-k="' + k + '" type="' + (t || "text") + '" value="' + esc(v[k] == null ? "" : v[k]) + '"' + (e || "") + '></label>'; };
+  var nm = v.type === "co" ? "Changeover" : qiName(v.type), f = function(k, l, t, e){ return '<label>' + l + '<input data-k="' + k + '" type="' + (t || "text") + '" value="' + esc(v[k] == null ? "" : v[k]) + '"' + (e || "") + '></label>'; };
   B.innerHTML = '<div class="caF"><div style="font:800 19px/1.3 Inter,system-ui,sans-serif">' + esc(nm) + '</div><div class="ycpSub" style="margin:2px 0 10px">Inspections are done on the phone. Create it here, the person gets it on the phone.</div><div class="caG">' + f("ytm", "YTM#", "", ' list="yqOlYtm" inputmode="numeric"') + f("cust", "Customer") + f("po", "PO") + f("design", "Program / design") + '</div><div class="caG">' + f("factory", "Factory / floor") + f("line", "Line") + f("plan", "Inspection date", "date") + f("time", "Time", "", ' placeholder="10:00"') + '</div><label>Notes for the inspector<textarea data-k="bnote" rows="2">' + esc(v.bnote || "") + '</textarea></label><label>Who does it<select id="yqGvI">' + (can ? '<option value="">Choose a person</option>' : '') + P.map(function(p, i){ return '<option value="' + i + '"' + (String(i) === v.__to || (!can && !i) ? ' selected' : '') + '>' + (i ? esc(p.name) + (p.dept ? ' · ' + esc(p.dept) : '') : 'Me, on my phone') + '</option>'; }).join("") + '</select></label>' + (OL ? olDatalist() : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px"><button class="caNew" id="yqGvS" style="margin:0">Create and assign</button><button class="caGh" id="yqGvC">Cancel</button></div></div>';
   var grab = function(){ B.querySelectorAll("[data-k]").forEach(function(e){ v[e.dataset.k] = e.value.trim(); }); v.__to = $("yqGvI").value; };
   olHook(B, function(val){ grab(); olFill(v, val).then(function(n){ if(n && $("yqGvS")) qiGive(o, v); }); }); if(!OL) olLoad().then(function(){ if($("yqGvS") && !$("yqOlYtm")) B.insertAdjacentHTML("beforeend", olDatalist()); });
@@ -6420,7 +6419,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261220-173127", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261220-182624", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
