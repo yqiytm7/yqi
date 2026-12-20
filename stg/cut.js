@@ -67,7 +67,9 @@
   // ---------- who may do what ----------
   function ownP(){ return !S.p.email || S.p.email === me() || lead(); }
   function ownQ(){ return !S.q || !S.q.email || S.q.email === me() || lead(); }
-  function canEdit(t){ if(!S) return false; if(t === "qc") return ROLE === "qc" && !!S.q && S.q.qst !== "done" && ownQ(); if(ROLE !== "prod" || !ownP()) return false;
+  // QC checks are done on the phone; a computer shows them
+  function onPhone(){ try{ return !api().phone || api().phone(); }catch(e){ return true; } }
+  function canEdit(t){ if(!S) return false; if(t === "qc") return onPhone() && ROLE === "qc" && !!S.q && S.q.qst !== "done" && ownQ(); if(ROLE !== "prod" || !ownP()) return false;
     var st = S.p.status; return t === "pre" ? st === "pre" : t === "post" ? st === "post" : st !== "closed"; }
   function canDel(){ try{ return !!api().canDel(); }catch(e){ return false; } }
 
@@ -171,7 +173,7 @@
       .catch(function(e){ if(m) m.textContent = "Not created · " + (api().err ? api().err(e) : e.message); }); }
   function openJob(id, resume){ var j = J[id]; if(!j || !j.p) return; CUR = id; S = {p: clone(j.p), q: j.q ? clone(j.q) : null}; S.p._id = j.p._id; if(S.q) S.q._id = j.q._id; DIRTY = {};
     if(ROLE === "prod"){ if(resume && S.p.status === "wait" && ownP()){ S.p.status = "post"; log("Lot back on floor — post-cut resumed"); save("p"); } TAB = 1; }
-    else { if(!S.q && S.p.status !== "closed") startQC(); TAB = 2; }
+    else { if(!S.q && S.p.status !== "closed" && onPhone()) startQC(); TAB = S.q ? 2 : 3; if(!onPhone()) try{ api().toast("QC checks are done on the phone"); }catch(e){} }
     draw(); }
   function startQC(){ var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [{t: stamp(), m: "QC started · " + myName()}], at: now(), upd: now(), _id: CUR + "_qc"};
     flush("q"); alertQA("qs_" + CUR, "✂️ Cutting QC started · YTM " + (h.ytm || "—") + " · " + myName()); }
@@ -187,7 +189,7 @@
     if(a === "phx"){ S.p.ph = ""; save("p"); draw(); return; }
     if(ROLE === "qc"){
       if(a === "qstart"){ startQC(); draw(); return; }
-      if(!S.q || !ownQ()) return;
+      if(!S.q || !ownQ() || !onPhone()) return;
       if(a === "qdone"){ S.q.qst = "done"; qlog("QC completed"); var T = totals(); save("q"); alertQA("qd_" + CUR, "✅ Cutting QC done · " + (S.p.no || "") + " · YTM " + (S.p.h.ytm || "—") + " · wastage " + f(T["qc:ws"]) + " of " + f(T["qc:cm"]) + " mtrs (" + f(T["qc:pc"]) + "%)"); if(S.p.status === "closed"){ setTimeout(report, 900); return; } TAB = 0; draw(); return; }
       if(a === "qreopen"){ S.q.qst = "in"; qlog("QC re-opened"); save("q"); draw(); return; }
       return; }
