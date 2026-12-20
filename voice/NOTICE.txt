@@ -1,0 +1,5 @@
+The files in this folder except altron-voice.js come from VocoLoco (https://github.com/Magkino/vocoloco_tts), Apache License 2.0, unchanged.
+Model weights are downloaded by the browser from Hugging Face (Gigsu/vocoloco-onnx) and have their own terms:
+OmniVoice main model by Xiaomi Corp. (k2-fsa): CC BY-NC, non-commercial. Audio tokenizer: Boson Higgs Audio 2 Community License.
+Built with Higgs Materials licensed from Boson AI USA, Inc., Copyright Boson AI USA, Inc., All Rights Reserved and
+Meta Llama 3 licensed under the Meta Llama 3 Community License, Copyright Meta Platforms, Inc., All Rights Reserved.

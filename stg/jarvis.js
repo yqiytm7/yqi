@@ -1295,6 +1295,11 @@
   function bossTts(t) { return bossReady().then(function (ok) { if (!ok || SETTINGS.boss === false || BOSS.fail > 3 || Date.now() < BOSS.skip) throw new Error("off");
       return firebase.auth().currentUser.getIdToken().then(function (tk) { var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 35000); return fetch("/api/voice", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ text: t, ns: BOSS_NS }), signal: ctl.signal }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error("voice " + r.status); return r.blob(); }); })
         .then(function (bl) { if (!bl || bl.size < 1000) throw new Error("empty"); BOSS.fail = 0; return { blob: bl }; }); }).catch(function (e) { if (e && e.message !== "off") { BOSS.fail++; BOSS.skip = Date.now() + 20 * 60e3; console.warn("boss voice", e); } throw e; }); }
+  // "My voices" (voice/altron-voice.js): a voice the user made. Runs in the browser, no server and no daily limit.
+  var MYV = null, MYM = null, MYS = false;
+  function myOn() { return !!(MYS && MYM && MYM.current() && MYM.here()); }
+  function myVoice() { return MYV = MYV || import(new URL("voice/altron-voice.js?v=1", document.baseURI).href).then(function (m) { return Promise.resolve(m.setup({ doc: myDoc })).then(function () { MYM = m; m.supported().then(function (s) { MYS = s; }); return m; }); }).catch(function (e) { MYV = null; throw e; }); }
+  function myTts(t) { var here = 0; try { here = localStorage.getItem("altron_voice_here") === "1"; } catch (e) { } if (!here) return Promise.reject(new Error("off")); return myVoice().then(function (m) { return m.speakText(t); }).then(function (b) { return { blob: b }; }); }
   function speak(text) {
     text = cleanSpeech(text); if (!text) return;
     stopSpeak(); SPEAKING = true; renderOrb(); renderVoice();
@@ -1309,11 +1314,13 @@
       u.onend = done; u.onerror = done;
       speechSynthesis.speak(u);
     };
-    if (SETTINGS.natural === false || TTS_FAIL > 2) return browser();
+    // a voice the user made works without any server, so it also speaks when the online voices are off or failing
+    var mine = 0, off = SETTINGS.natural === false || TTS_FAIL > 2; try { mine = localStorage.getItem("altron_voice_here") === "1"; } catch (e) { }
+    if (off && !mine) return browser();
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(function (t) { return bossTts(t).catch(function () { return bossDevice(t); }).catch(function () { return req(t); }); }), i = 0;
+    var reqs = parts.map(function (t) { return off ? myTts(t) : myTts(t).catch(function () { return bossTts(t); }).catch(function () { return bossDevice(t); }).catch(function () { return req(t); }); }), i = 0;
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
@@ -1394,6 +1401,7 @@
     firebase.firestore().collection("assistant_settings").doc(uid).get().then(function (d) {
       if (d.exists) SETTINGS = Object.assign(SETTINGS, d.data());
       loadChat(); setTimeout(watchRun, 3000);
+      setTimeout(function () { try { if (localStorage.getItem("altron_voice_here") === "1") myVoice().then(function (m) { m.warm(); }).catch(function () { }); } catch (e) { } }, 6000);
     }).catch(function () { });
   }
   function saveSettings() {
@@ -1410,6 +1418,7 @@
         var kv = x.split(":"); return '<option value="' + kv[0] + '"' + (SETTINGS.languageCode === kv[0] ? " selected" : "") + ">" + kv[1] + "</option>";
       }).join("") +
       "</select>" +
+      '<div class="lbl">My voices</div><div id="jvMyV">Loading…</div>' +
       '<div class="lbl">Voice</div><div id="jvVoices">Loading voices…</div>' +
       '<div class="lbl">Speed (' + (SETTINGS.speakingRate || 1).toFixed(2) + "x)</div>" +
       '<input id="jvRate" type="range" min="0.5" max="2" step="0.05" value="' + (SETTINGS.speakingRate || 1) + '">' +
@@ -1429,6 +1438,7 @@
       '<div class="lbl">Mic language</div><select id="jvMl">' + [["ur-PK", "Urdu"], ["en-US", "English"], ["hi-IN", "Hindi"]].map(function (v) { return '<option value="' + v[0] + '"' + ((SETTINGS.micLang || "ur-PK") === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select>" +
       '<div class="jvMsg sys" style="margin-top:14px;text-align:left">Voices listed here are your device\'s own free built-in voices (no card, no cloud cost) - the set varies by phone/browser. Urdu/Hindi voices, where installed, read Roman Urdu text phonetically rather than natively.</div>';
 
+    myVoice().then(function (m) { var e = $("jvMyV"); if (e) return m.mount(e); }).catch(function () { var e = $("jvMyV"); if (e) e.textContent = "My voices could not load. Check the internet."; });
     body.querySelector("#jvLang").onchange = function (e) { SETTINGS.languageCode = e.target.value; SETTINGS.voiceURI = ""; saveSettings(); loadVoices(); };
     body.querySelector("#jvRate").oninput = function (e) { SETTINGS.speakingRate = +e.target.value; saveSettings(); };
     body.querySelector("#jvPitch").oninput = function (e) { SETTINGS.pitch = +e.target.value; saveSettings(); };
@@ -1517,7 +1527,8 @@
   var LIVE = null;
   window.__altronLive = function (t) { if (LIVE && LIVE.ws && LIVE.ready) LIVE.ws.send(JSON.stringify({ realtimeInput: { text: t } })); return !!LIVE; };
   var LIVE_MODEL = "models/gemini-3.1-flash-live-preview";
-  function liveOk() { return SETTINGS.live !== false && window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext); }
+  // the live call can only use Google's voices; with a voice of the user's own chosen, the talk goes the normal way and is spoken in that voice
+  function liveOk() { return SETTINGS.live !== false && !myOn() && window.WebSocket && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext); }
   function b64FromI16(i16) { var u8 = new Uint8Array(i16.buffer), s = "", CH = 0x8000; for (var i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
   var LIVE_TOOLS = [{ functionDeclarations: [
     { name: "app_action", description: "Do things inside the YQI app for the user: open screens, tap buttons, type, make Excel files, full reports, send chat messages, remember facts, read the briefing. Call ONLY after the user has agreed.", parameters: { type: "OBJECT", properties: { steps_json: { type: "STRING", description: "JSON array of steps, e.g. [{\"t\":\"tap\",\"x\":\"CAPA tracker\"}]. Step types: tap{x,n (2 = second, -1 = last)}, scroll{dir:up|down|top|bottom}, type{x,v}, home, back, wait{ms}, excel{what:ext|int|capa,customer,from,to,result:all|fail|pass|open|closed,floor}, report{period:today|yesterday|week|month|last month,customer,from,to}, msg{to,text}, remember{text}, brief, watch{say,src,customer,ytm,floor,defect,result,oql,avg,days,once}, unwatch{x}, watches, task{goal}, learn{rule}, meeting{title,names} or meeting{stop:true}." }, summary: { type: "STRING", description: "one short line: what will be done" } }, required: ["steps_json"] } },
