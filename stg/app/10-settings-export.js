@@ -653,9 +653,11 @@ function yqScorecard(){
   var MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], mLbl = function(k){ return MN[+k.slice(5, 7) - 1] + " " + k.slice(2, 4); };
   var now = new Date(), months = []; for(var i = 0; i < 12; i++){ var d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2)); }
   var S = {m: months[0], mgr: ""}, D = null, LIM = null, B = {}, CAP = {}, nameOf = {};
-  var qa = typeof qaFetch === "function" ? qaFetch().catch(function(){ return []; }) : Promise.resolve([]);
-  Promise.all([depLoad(), window.YQJDATA ? window.YQJDATA() : Promise.resolve({ext: [], int: [], capa: []}), qa, scLimLoad()]).then(function(r){
-    D = r[0]; LIM = r[3]; var J = r[1] || {}, Q = r[2] || [];
+  // each source has its own wait: a slow one (QA, CAPA) never keeps the scorecard from opening
+  var tmo = function(pr, ms, dflt){ return Promise.race([Promise.resolve(pr).catch(function(){ return dflt; }), new Promise(function(r){ setTimeout(function(){ r(dflt); }, ms); })]); };
+  var qa = typeof qaFetch === "function" ? tmo(qaFetch(), 12000, []) : Promise.resolve([]);
+  Promise.all([depLoad(), tmo(window.YQJDATA ? window.YQJDATA() : null, 20000, {ext: [], int: [], capa: []}), qa, tmo(scLimLoad(), 6000, {g: 95, y: 85, gap: 5})]).then(function(r){
+    D = r[0]; LIM = r[3] || {g: 95, y: 85, gap: 5}; var J = r[1] || {}, Q = r[2] || [];
     var add = function(side, cust, date, res, w){ var c = canonC(cust), k = String(date || "").slice(0, 7), rk = rkind(res); if(!c || !/^\d{4}-\d\d$/.test(k) || (rk !== "pass" && rk !== "fail")) return; var x = ((B[c] = B[c] || {})[k] = B[c][k] || {ip: 0, if: 0, ep: 0, ef: 0}); x[side + (rk === "pass" ? "p" : "f")] += w || 1; };
     (J["int"] || []).forEach(function(x){ add("i", x.customer, x.date, x.result, +x.count || 1); });
     (J.ext || []).forEach(function(x){ add("e", x.customer, x.date, x.result, +x.count || 1); });
