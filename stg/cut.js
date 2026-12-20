@@ -175,7 +175,7 @@
     if(ROLE === "prod"){ if(resume && S.p.status === "wait" && ownP()){ S.p.status = "post"; log("Lot back on floor — post-cut resumed"); save("p"); } TAB = 1; }
     else { if(!S.q && S.p.status !== "closed" && onPhone()) startQC(); TAB = S.q ? 2 : 3; if(!onPhone()) try{ api().toast("QC checks are done on the phone"); }catch(e){} }
     draw(); }
-  function startQC(){ var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [{t: stamp(), m: "QC started · " + myName()}], at: now(), upd: now(), _id: CUR + "_qc"};
+  function startQC(){ if(!onPhone()){ try{ api().toast("QC checks are done on the phone"); }catch(e){} return; } var h = S.p.h; S.q = {cut2: 1, type: "cutr", job: CUR, no: (S.p.no || "") + "-QC", email: me(), name: myName(), date: ymd(new Date(now())), q: {date: ymd(new Date(now())), ytm: h.ytm || "", cust: h.cust || "", floor: h.floor || "", qn: myName()}, qc: [{}, {}, {}, {}, {}], qst: "in", qlog: [{t: stamp(), m: "QC started · " + myName()}], at: now(), upd: now(), _id: CUR + "_qc"};
     flush("q"); alertQA("qs_" + CUR, "✂️ Cutting QC started · YTM " + (h.ytm || "—") + " · " + myName()); }
   function act(a, el){
     if(a === "new"){ if(ROLE === "prod"){ NEWF = 1; draw(); var y0 = $("#ctNY"); if(y0) y0.focus(); } return; }
