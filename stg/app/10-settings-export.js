@@ -621,3 +621,85 @@ window.yqApiKeys = function(){ if(!OWNER) return; var old = $("yqWst"); if(old) 
     await mark.set({done: true, at: Date.now(), by: EMAIL, out: out}); try{ console.log("YQI clean-up done", out); }catch(e){} }
   var tries = 0; (function go(){ var ok = false; try{ ok = !!(FS && OWNER && EMAIL); }catch(e){} if(ok){ run().catch(function(e){ try{ console.warn("YQI clean-up", e); }catch(x){} }); return; } if(++tries < 60) setTimeout(go, 5000); })();
 })();
+// ---------- Scorecard: one card per Sr Manager (Deputation), their customers month by month, Internal vs External ----------
+// Internal = our inspections (Inspection Summary internal + QA inspection app), External = buyer / third party (Inspection Summary external).
+// Colour limits (green from, yellow from, gap warning) are kept in meta/scorecard; only the owner changes them.
+var SCLIM = null;
+function scLimLoad(){ if(SCLIM) return Promise.resolve(SCLIM); return FS.collection("meta").doc("scorecard").get().then(function(d){ var x = d.exists ? d.data() : {}; SCLIM = {g: +x.g || 95, y: +x.y || 85, gap: +x.gap || 5}; return SCLIM; }).catch(function(){ SCLIM = {g: 95, y: 85, gap: 5}; return SCLIM; }); }
+var SCCSS = ".scW{--pn:#fff;--sf:#f3f7ee;--bd:#dde6d5;--tx:#15200f;--mu:#56654e;--gB:#d7f0c8;--gT:#1d5a0b;--yB:#fff0c2;--yT:#6d4700;--rB:#fdddd9;--rT:#8f1a12;--nB:#eceee9;--nT:#5b6455;--gR:#2f8a14;--yR:#c98a00;--rR:#c4302b;color:var(--tx);font-family:Inter,Manrope,system-ui,sans-serif;max-width:1240px;margin:0 auto}" +
+  "#yqSh.dk .scW{--pn:#142019;--sf:#0f1913;--bd:#24352b;--tx:#eaf3e4;--mu:#a9b9a1;--gB:#1d3a1a;--gT:#b6f26b;--yB:#3a2f12;--yT:#ffc65c;--rB:#3d1a17;--rT:#ff8a7a;--nB:#1c2620;--nT:#a9b9a1;--gR:#b6f26b;--yR:#ffc65c;--rR:#ff8a7a}" +
+  ".scW *{box-sizing:border-box;min-width:0}.scW h2{margin:0;font:800 26px/1.15 'Inter Tight',Inter,sans-serif;letter-spacing:-.3px}.scW .scS{color:var(--mu);font-size:14px;margin:4px 0 0}" +
+  ".scW .scTop{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}.scW .scBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}" +
+  ".scW select,.scW input{min-height:44px;border:1px solid var(--bd);border-radius:12px;background:var(--pn);color:var(--tx);padding:0 12px;font:600 16px Inter,sans-serif}.scW input{width:90px}" +
+  ".scW button{min-height:44px;border:1px solid var(--bd);border-radius:12px;background:var(--pn);color:var(--tx);padding:0 14px;font:700 14px Inter,sans-serif;cursor:pointer}.scW button.pri{background:var(--gR);color:var(--pn);border-color:transparent}" +
+  ".scW .scLg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}.scW .ch{display:inline-block;padding:3px 9px;border-radius:8px;font-weight:700;font-size:13px;white-space:nowrap}" +
+  ".scW .g{background:var(--gB);color:var(--gT)}.scW .y{background:var(--yB);color:var(--yT)}.scW .r{background:var(--rB);color:var(--rT)}.scW .n{background:var(--nB);color:var(--nT)}" +
+  ".scW .scG{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}" +
+  ".scW .scC{background:var(--pn);border:1px solid var(--bd);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}" +
+  ".scW .scH{display:flex;gap:12px;align-items:center}.scW .scR{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:800 17px Inter,sans-serif;color:var(--pn);flex:none}" +
+  ".scW .scH b{font-size:18px;display:block}.scW .scH small{color:var(--mu);font-size:13px}" +
+  ".scW .scK{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.scW .scK div{background:var(--sf);border-radius:12px;padding:9px 11px}.scW .scK span{display:block;font-size:12px;color:var(--mu)}.scW .scK b{font-size:18px}" +
+  ".scW .scWa{font-size:13.5px}.scW .scWa span{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}" +
+  ".scW .scT{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--bd);border-radius:14px;overflow:clip;background:var(--pn)}.scW .scT th,.scW .scT td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top;font-size:14px}" +
+  ".scW .scT thead th{background:var(--sf);color:var(--mu);font-size:12.5px}.scW .scT tbody tr:last-child th,.scW .scT tbody tr:last-child td{border-bottom:0}.scW .scT td div{display:flex;flex-direction:column;gap:4px;align-items:flex-start}" +
+  ".scW .gp{font-size:12px;font-weight:700;color:var(--mu);padding:0 4px}.scW .gp.w{color:var(--rT)}.scW .scX{overflow-x:auto}.scW .scM{display:none}" +
+  ".scW .scLim{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:0 0 14px}.scW .scLim label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}" +
+  ".scW .scE{padding:22px;text-align:center;color:var(--mu);border:1px dashed var(--bd);border-radius:16px}" +
+  "@media(max-width:700px){.scW .scX{display:none}.scW .scM{display:grid;gap:10px}.scW .scMc{background:var(--pn);border:1px solid var(--bd);border-radius:14px;padding:12px}.scW .scMc b{display:block;margin-bottom:6px}.scW .scMc .scT th,.scW .scMc .scT td{padding:7px 8px}}";
+function yqScorecard(){
+  if(!(OWNER || isMgrUp())) return yqAsk("The scorecard is for managers and above.", {title: "Not available", alert: 1});
+  if(!$("yqScCss")){ var st = document.createElement("style"); st.id = "yqScCss"; st.textContent = SCCSS; document.head.appendChild(st); }
+  var o = yqSheet("Scorecard", '<div class="scW" id="scW"><p class="scS" style="padding:14px 0">Loading Deputation and inspections…</p></div>', 1), W = o.querySelector("#scW");
+  var MN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], mLbl = function(k){ return MN[+k.slice(5, 7) - 1] + " " + k.slice(2, 4); };
+  var now = new Date(), months = []; for(var i = 0; i < 12; i++){ var d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2)); }
+  var S = {m: months[0], mgr: ""}, D = null, LIM = null, B = {}, CAP = {}, nameOf = {};
+  var qa = typeof qaFetch === "function" ? qaFetch().catch(function(){ return []; }) : Promise.resolve([]);
+  Promise.all([depLoad(), window.YQJDATA ? window.YQJDATA() : Promise.resolve({ext: [], int: [], capa: []}), qa, scLimLoad()]).then(function(r){
+    D = r[0]; LIM = r[3]; var J = r[1] || {}, Q = r[2] || [];
+    var add = function(side, cust, date, res, w){ var c = canonC(cust), k = String(date || "").slice(0, 7), rk = rkind(res); if(!c || !/^\d{4}-\d\d$/.test(k) || (rk !== "pass" && rk !== "fail")) return; var x = ((B[c] = B[c] || {})[k] = B[c][k] || {ip: 0, if: 0, ep: 0, ef: 0}); x[side + (rk === "pass" ? "p" : "f")] += w || 1; };
+    (J["int"] || []).forEach(function(x){ add("i", x.customer, x.date, x.result, +x.count || 1); });
+    (J.ext || []).forEach(function(x){ add("e", x.customer, x.date, x.result, +x.count || 1); });
+    (Q || []).forEach(function(x){ if(x.status !== "Completed" || (typeof qaIsProd === "function" && !qaIsProd(x))) return; var dt = x.done ? ymd(new Date(x.done)) : x.date; add("i", x.client, dt, x.result, 1); });
+    (J.capa || []).forEach(function(x){ var c = canonC(x.customer); if(c && x.status !== "Closed") CAP[c] = (CAP[c] || 0) + 1; });
+    draw();
+  }).catch(function(e){ W.innerHTML = '<div class="scE"></div>'; W.firstChild.textContent = "Could not load: " + errTxt(e); });
+  var pct = function(p, f){ return p + f ? Math.round(p * 1000 / (p + f)) / 10 : null; };
+  var cls = function(v){ return v == null ? "n" : v >= LIM.g ? "g" : v >= LIM.y ? "y" : "r"; };
+  var show = function(v){ return v == null ? "—" : v + "%"; };
+  // which inspection customers belong to which Deputation line ("Target YTM 2" matches Target)
+  var custOf = function(q){ var txt = [q].concat(depAll(D, q.id)).map(function(x){ return (x.c || []).join(","); }).join(","); var own = Object.keys(B).filter(function(c){ return depIs(c, txt); }); (q.c || []).concat.apply([], depAll(D, q.id).map(function(x){ return x.c || []; })).forEach(function(t){ String(t || "").replace(/\bytm\s*-?\s*\d+/gi, " ").split(/[\/,()&]+/).forEach(function(w){ w = w.trim(); if(w && !own.some(function(c){ return depIs(c, w); }) && !nameOf[ckey(w)]){ nameOf[ckey(w)] = w; } }); }); return own; };
+  var sum = function(list, mk){ var t = {ip: 0, if: 0, ep: 0, ef: 0}; list.forEach(function(c){ var x = (B[c] || {})[mk]; if(x){ t.ip += x.ip; t["if"] += x["if"]; t.ep += x.ep; t.ef += x.ef; } }); return t; };
+  var gapH = function(i, e){ if(i == null || e == null) return '<span class="gp">Gap —</span>'; var g = Math.round((i - e) * 10) / 10; return '<span class="gp' + (g > LIM.gap ? " w" : "") + '">Gap ' + (g > 0 ? "+" : "") + g + '</span>'; };
+  var limBar = function(){ return '<div class="scLg"><span class="ch g">Green ' + LIM.g + '–100%</span><span class="ch y">Yellow ' + LIM.y + '–' + LIM.g + '%</span><span class="ch r">Red below ' + LIM.y + '%</span><span class="gp">Gap warning above ' + LIM.gap + ' points</span>' + (OWNER ? '<button type="button" id="scEd">Change limits</button>' : '') + '</div><div id="scLimB"></div>'; };
+  var wireLim = function(){ var b = W.querySelector("#scEd"); if(!b) return; b.onclick = function(){ var h = W.querySelector("#scLimB"); if(h.innerHTML){ h.innerHTML = ""; return; } h.innerHTML = '<form class="scLim" id="scLf"><b style="flex:1 1 100%">Colour limits for every Sr Manager\'s customers</b><label>Green from %<input id="scLg" type="number" min="1" max="100" step="0.1" value="' + LIM.g + '"></label><label>Yellow from %<input id="scLy" type="number" min="0" max="100" step="0.1" value="' + LIM.y + '"></label><label>Gap warning, points<input id="scLp" type="number" min="0" max="100" step="0.1" value="' + LIM.gap + '"></label><button class="pri" type="submit">Save</button></form>';
+      W.querySelector("#scLf").onsubmit = function(ev){ ev.preventDefault(); var g = +W.querySelector("#scLg").value, y = +W.querySelector("#scLy").value, p = +W.querySelector("#scLp").value; if(!(g > 0 && g <= 100 && y >= 0 && y < g && p >= 0)) return yqAsk("Green must be above yellow, and both between 0 and 100.", {title: "Check the limits", alert: 1});
+        FS.collection("meta").doc("scorecard").set({g: g, y: y, gap: p, at: Date.now(), by: EMAIL}).then(function(){ SCLIM = LIM = {g: g, y: y, gap: p}; try{ yqAct("update", "Scorecard", "Colour limits " + g + " / " + y + " / gap " + p, [], "sclim"); }catch(e){} toastQ("Limits saved ✓"); draw(); }).catch(function(e){ yqAsk(errTxt(e), {title: "Not saved", alert: 1}); }); }; }; };
+  var monthSel = function(){ return '<select id="scMo" aria-label="Month">' + months.map(function(k){ return '<option value="' + k + '"' + (k === S.m ? " selected" : "") + '>' + mLbl(k) + '</option>'; }).join("") + '</select>'; };
+  function draw(){ if(!W.isConnected) return; if(S.mgr) return drawCust();
+    var M = D.p.filter(function(q){ return q.l === 2; });
+    if(!M.length){ W.innerHTML = '<div class="scE">No Sr Manager in Deputation yet. Add them in Settings › Deputation.</div>'; return; }
+    var cards = M.map(function(q){ var cs = custOf(q), t = sum(cs, S.m), i = pct(t.ip, t["if"]), e = pct(t.ep, t.ef), n = t.ip + t["if"] + t.ep + t.ef, cap = cs.reduce(function(a, c){ return a + (CAP[c] || 0); }, 0), main = e != null ? e : i, k = cls(main);
+      var red = cs.map(function(c){ var x = (B[c] || {})[S.m] || {}; var v = pct(x.ep || 0, x.ef || 0); if(v == null) v = pct(x.ip || 0, x["if"] || 0); return {c: c, v: v}; }).filter(function(z){ return z.v != null && z.v < LIM.y; }).sort(function(a, b){ return a.v - b.v; }).slice(0, 3);
+      return {q: q, n: cs.length, html: '<div class="scC"><div class="scH"><span class="scR" style="background:var(--' + k + 'R,var(--nT))">' + (main == null ? "—" : Math.round(main) + "%") + '</span><span><b>' + esc(q.n || "Name not added") + '</b><small>' + cs.length + ' customers with inspections · ' + n.toLocaleString() + ' inspections in ' + mLbl(S.m) + '</small></span></div>' +
+        '<div class="scK"><div><span>Internal pass</span><b class="ch ' + cls(i) + '">' + show(i) + '</b></div><div><span>External pass</span><b class="ch ' + cls(e) + '">' + show(e) + '</b></div><div><span>Gap, internal minus external</span><b>' + (i != null && e != null ? (i - e > 0 ? "+" : "") + Math.round((i - e) * 10) / 10 : "—") + '</b></div><div><span>CAPA open</span><b>' + cap + '</b></div></div>' +
+        '<div class="scWa"><span>Watch</span>' + (red.length ? red.map(function(z){ return esc(z.c) + ' ' + z.v + '%'; }).join(" · ") : "No red customer this month") + '</div>' +
+        '<button type="button" data-scm="' + esc(q.id) + '">Open customers</button></div>'}; });
+    W.innerHTML = '<div class="scTop"><div><h2>Scorecard</h2><p class="scS">Each Sr Manager\'s customers from Deputation. Internal is our inspections, External is the buyer\'s and third party\'s.</p></div><div class="scBar">' + monthSel() + '</div></div>' + limBar() + '<div class="scG">' + cards.map(function(c){ return c.html; }).join("") + '</div>';
+    W.querySelector("#scMo").onchange = function(){ S.m = this.value; draw(); }; wireLim();
+    W.querySelectorAll("[data-scm]").forEach(function(b){ b.onclick = function(){ S.mgr = b.dataset.scm; sheetStep(o, function(){ S.mgr = ""; draw(); }); draw(); try{ o.querySelector(".ycpBody").scrollTop = 0; }catch(e){} }; }); }
+  function drawCust(){ var q = depGet(D, S.mgr); if(!q){ S.mgr = ""; return draw(); }
+    var k0 = months.indexOf(S.m), ms = months.slice(k0, k0 + 6).reverse(), cs = custOf(q);
+    var row = function(c){ return ms.map(function(mk){ var x = (B[c] || {})[mk] || {ip: 0, "if": 0, ep: 0, ef: 0}; return {i: pct(x.ip, x["if"]), e: pct(x.ep, x.ef)}; }); };
+    var tot = function(){ return ms.map(function(mk){ var t = sum(cs, mk); return {i: pct(t.ip, t["if"]), e: pct(t.ep, t.ef)}; }); };
+    var cell = function(v){ return '<div><span class="ch ' + cls(v.i) + '">In ' + show(v.i) + '</span><span class="ch ' + cls(v.e) + '">Ex ' + show(v.e) + '</span>' + gapH(v.i, v.e) + '</div>'; };
+    var rank = function(c){ var r = row(c), l = r[r.length - 1]; return l.e != null ? l.e : l.i != null ? l.i : 101; };
+    cs.sort(function(a, b){ return rank(a) - rank(b) || a.localeCompare(b); });
+    var T = tot(), none = Object.keys(nameOf).length;
+    var head = '<tr><th scope="col">Customer</th>' + ms.map(function(mk){ return '<th scope="col">' + mLbl(mk) + '</th>'; }).join("") + '</tr>';
+    var body = cs.map(function(c){ return '<tr><th scope="row">' + esc(c) + '</th>' + row(c).map(function(v){ return '<td>' + cell(v) + '</td>'; }).join("") + '</tr>'; }).join("");
+    var mob = cs.map(function(c){ return '<div class="scMc"><b>' + esc(c) + '</b><table class="scT"><thead><tr><th scope="col">Month</th><th scope="col">Internal</th><th scope="col">External</th><th scope="col">Gap</th></tr></thead><tbody>' + row(c).map(function(v, j){ return '<tr><th scope="row">' + mLbl(ms[j]) + '</th><td><span class="ch ' + cls(v.i) + '">' + show(v.i) + '</span></td><td><span class="ch ' + cls(v.e) + '">' + show(v.e) + '</span></td><td>' + gapH(v.i, v.e).replace("Gap ", "") + '</td></tr>'; }).reverse().join("") + '</tbody></table></div>'; }).join("");
+    W.innerHTML = '<div class="scTop"><div><h2>' + esc(q.n || "Sr Manager") + ' · ' + cs.length + ' customers</h2><p class="scS">Month by month, ending ' + mLbl(S.m) + '. Weakest customer first.</p></div><div class="scBar">' + monthSel() + '</div></div>' + limBar() +
+      (cs.length ? '<div class="scX"><table class="scT" style="min-width:860px"><thead>' + head + '</thead><tbody>' + body + '<tr><th scope="row">All ' + cs.length + '</th>' + T.map(function(v){ return '<td>' + cell(v) + '</td>'; }).join("") + '</tr></tbody></table></div><div class="scM">' + mob + '</div>' : '<div class="scE">None of this Sr Manager\'s customers has inspections in these months.</div>');
+    W.querySelector("#scMo").onchange = function(){ S.m = this.value; draw(); }; wireLim(); }
+}
+window.yqScorecard = yqScorecard;
