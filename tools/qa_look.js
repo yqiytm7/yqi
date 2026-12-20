@@ -234,6 +234,10 @@ const _nxPo=V.po;V.po=a=>{nxOl();const p=nxFind(decodeURIComponent(a||''));if(!p
 _yqON('input',e=>{const t=e.target;if(t.id!=='nxpi')return;S.nxpi=t.value;clearTimeout(t._tm);t._tm=setTimeout(()=>{render();const n=$('#nxpi');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},220)});
 
 /* ---------- New inspection, first page: every kind of inspection ---------- */
+/* Sample Evaluation: which sample it is; the last one is written by hand */
+const SMPT=['PP sample','Photo shoot sample','Testing sample','TOP sample','Development sample','Proto sample','Fit sample','Size set sample','Counter sample','Approval sample','Gold seal sample','Salesman sample','Lab dip / Strike-off','Packaging sample','Wash / shade sample','Shipment sample','Re-submitted sample','Other'];
+CIT.SE.fields.splice(0,1,['stage','Sample type','select',1,null,SMPT],['stageo','Other sample type','text',1,{includes:t=>t==='SE'&&(((S.ci||{}).ex||{}).SE||{}).stage==='Other'},null,'Write the sample type']);
+_yqON('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.cix==='stage')setTimeout(()=>{render();const o=$('#cix_stageo');if(o&&!o.value)o.focus()},0)});
 const NXSHIP=['PFRI','FRI','RFRI','TPR'],NXOTH=['PPM','PTM','SE','TR','AC','LVI','FCAP'],nxKOn=k=>TYPES[k]&&!(CFG().typesOff||[]).includes(k);
 const NXKG=[['Packed goods','Choose the order, then the items and pieces','#2f8a14','box',[['','Final or partial','The app sets it from the pieces you take'],['PFRI','Partial final','A part of the order is packed'],['FRI','Final','The whole order is packed'],['RFRI','Re-final','Again after a fail'],['TPR','Internal TPR','Our own check before the final']]],
  ['Before production','Meetings and samples','#7a4cc2','ppl',[['PPM','Pre-production meeting','Points, risks and approvals before bulk'],['PTM','Product transition meeting','Handover of a product to production'],['SE','Sample evaluation','Proto, fit, size set, PP or shipment sample']]],
