@@ -152,13 +152,15 @@ async function saveRec(db, S, kind, id, d) {
   if (kind === "po") { const r = await db.prepare("SELECT json_extract(data,'$.pack') p FROM y1_recs WHERE kind='po' AND id=?").bind(id).first(); if (r && r.p) d.pack = JSON.parse(r.p); else delete d.pack; }
   if (kind === "ins" && d.status === "Completed" && !d.deleted && !d.qr) d.qr = { tok: rnd(16), at: Date.now() }; // every completed report gets its QR
   if (kind === "ins" && d.status === "Completed" && d.result === "Pass" && !["BC", "AC"].includes(d.type) && !d.deleted && !d.rel) d.rel = await relNew(db, d.inspector || S.me.name, ""); // passed report: release note at once
+  if (kind === "ins") await caseNoV2(db, d); // case number: the server gives it once; an existing one never changes
   const s = JSON.stringify(d); if (s.length > 15e5) throw new E("This record is too big", 413);
   const r = await db.prepare("INSERT INTO y1_recs(kind,id,seq,own,by_name,data) VALUES(?1,?2,(SELECT COALESCE(MAX(seq),0)+1 FROM y1_recs),?3,?4,?5) ON CONFLICT(kind,id) DO UPDATE SET seq=excluded.seq,own=excluded.own,by_name=excluded.by_name,data=excluded.data RETURNING seq").bind(kind, id, kind === "ins" ? d.inspector || "" : kind === "acc" ? d.insp || d.name || d.user || "" : null, S.me.name, s).first();
   if (kind === "ins" && S._rfri) { try { const nid = d.id + "-R", ex = await db.prepare("SELECT id FROM y1_recs WHERE kind='ins' AND id=?").bind(nid).first(); if (!ex) { const td = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), nr = { id: nid, type: "RFRI", po: d.po, ...(d.pos ? { pos: d.pos } : {}), client: d.client, fac: d.fac, addr: d.addr, cat: d.cat, style: d.style, items: (d.items || []).map(x => ({ ...x })), date: td, status: "New", inspector: "", recv: d.recv, line: d.line, office: d.office, exec: d.exec, creator: "System", from: d.id, src: "Auto RFRI", data: { ans: {}, defs: { pack: [], work: [] }, meas: {}, scans: [], photos: {}, pics: {}, notes: {}, sign: {}, remarks: "", lv: {}, ...(d.data && d.data.pom ? { pom: d.data.pom } : {}) }, log: [["Auto-created because " + (d.no || d.id) + " failed", td]], created: Date.now() }; await putRow(db, "ins", nid, nr, "System"); d.rfri = nid; await putRow(db, "ins", d.id, d, S.me.name); const lead = (d.asg && d.asg.by) || ""; if (lead) await ntfAdd(db, lead, { t: "RFRI ready to assign", b: (d.no || d.id) + " failed · " + d.client + " · PO " + d.po + " — RFRI " + nid + " is waiting for a QA", h: "#ins-" + nid }); } } catch (e) { console.log("rfri", e && e.message); } }
   if (call && S.later) S.later(notify(db, call)); if (S.later) { if (ev) S.later(hooks(db, "inspection." + ev, insEv(d))); if (kind === "capa") S.later(hooks(db, "capa.updated", { id: d.id, inspection: d.ins, status: d.status, due: d.due || null })); if (kind === "lab") S.later(hooks(db, "lab_test.updated", { id: d.id, test: d.test, po_number: d.po || null, result: d.result || null, status: d.status })); } return { ok: true, seq: r.seq, now: Date.now() };
 }
 // ---- production offers packed goods; it becomes a new inspection waiting for Quality Management ----
-const putIns = (db, S, d) => db.prepare("INSERT INTO y1_recs(kind,id,seq,own,by_name,data) VALUES('ins',?1,(SELECT COALESCE(MAX(seq),0)+1 FROM y1_recs),?2,?3,?4) ON CONFLICT(kind,id) DO UPDATE SET seq=excluded.seq,own=excluded.own,by_name=excluded.by_name,data=excluded.data").bind(d.id, d.inspector || "", S.me.name, JSON.stringify(d)).run();
+const putIns = async (db, S, d) => { await caseNoV2(db, d); return putIns0(db, S, d); };
+const putIns0 = (db, S, d) => db.prepare("INSERT INTO y1_recs(kind,id,seq,own,by_name,data) VALUES('ins',?1,(SELECT COALESCE(MAX(seq),0)+1 FROM y1_recs),?2,?3,?4) ON CONFLICT(kind,id) DO UPDATE SET seq=excluded.seq,own=excluded.own,by_name=excluded.by_name,data=excluded.data").bind(d.id, d.inspector || "", S.me.name, JSON.stringify(d)).run();
 const pkT = t => new Date(t + 5 * 36e5).toISOString().slice(5, 16).replace(/(\d\d)-(\d\d)T/, "$2/$1 ");
 async function offer(db, S, b) {
   const d = b.data || {}, o = b.offer || {}, n = v => Math.min(1e8, Math.max(0, Math.round(+v || 0))); if (!/^INS-\d\d-[A-Z0-9]{4,30}$/.test(d.id) || !["PFRI", "FRI", "RFRI", "TPR"].includes(d.type) || !Array.isArray(d.items) || !d.data) throw new E("Not valid");
@@ -171,6 +173,24 @@ async function offer(db, S, b) {
 async function unoffer(db, S, id) { const r = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(), d = r && JSON.parse(r.data); if (!d || !d.offer || d.offer.uid !== S.u.id) throw new E("Not found", 404); if (d.status !== "New") throw new E("Quality has already taken it", 409); d.status = "Canceled"; (d.log || (d.log = [])).push(["Taken back by production", new Date().toISOString().slice(0, 10)]); await putIns(db, S, d); return { ok: true, data: d }; }
 // ---- own API: the company's Oracle / SAP program sends purchase orders here. Keys are made by the admin, only their sha256 is kept. ----
 const kvGet = async (db, k, d) => { const r = await db.prepare("SELECT v FROM y1_kv WHERE k=?").bind(k).first(); return r ? JSON.parse(r.v) : d; }, kvPut = (db, k, v) => db.prepare("INSERT INTO y1_kv(k,v) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, JSON.stringify(v));
+// ---- case number (20 Dec 2026): TYPE-CUS-unit-building-floor-MMYY-customer count-floor count, e.g. FRI-JYS-7-B-2-1226-05-20.
+// Both counts run per floor per month across all inspection types and start again each month; old case numbers stay as they were.
+const cnFl = f => { f = String(f || "").toUpperCase(); const um = f.match(/YTM\s*-?\s*(\d+)/) || f.match(/UNIT\s*(\d+)/); const u = um ? um[1] : "X"; const b = (f.match(/[-\s]([A-G])\s*$/) || f.match(/\d([A-G])\b/) || [])[1] || "X"; const l = /GROUND|MULTI/.test(f) ? "0" : /FIRST/.test(f) ? "1" : /SECOND/.test(f) ? "2" : /THIRD/.test(f) ? "3" : /FOURTH/.test(f) ? "4" : /SAMPLE/.test(f) ? "S" : "X"; return u + "-" + b + "-" + l; };
+const cnCode = (cfg, c) => { c = String(c || ""); return ((cfg && cfg.custCodes) || {})[c.toLowerCase().trim()] || c.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "XXX"; };
+async function cnNext(db, k, seed, binds) { // one atomic step per number, so two people booking at once never get the same count
+  if (!(await db.prepare("SELECT 1 x FROM y1_kv WHERE k=?").bind(k).first())) { const c = await db.prepare(seed).bind(...binds).first(); await db.prepare("INSERT INTO y1_kv(k,v) VALUES(?1,?2) ON CONFLICT(k) DO NOTHING").bind(k, String(c ? c.n : 0)).run(); }
+  const r = await db.prepare("UPDATE y1_kv SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k=? RETURNING v").bind(k).first(); return +r.v; }
+async function caseNoV2(db, d) {
+  if (!d || !d.id) return;
+  const o = await db.prepare("SELECT json_extract(data,'$.no') no, json_extract(data,'$.noV') v FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first();
+  if (o) { if (o.no) d.no = o.no; if (o.v) d.noV = o.v; else delete d.noV; return; }
+  const dt = /^\d{4}-\d\d/.test(String(d.date || "")) ? String(d.date) : new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), ym = dt.slice(0, 7), fl = cnFl(d.fac);
+  const cc = cnCode(await cfgMain(db), d.client), ty = String(d.type || "INS").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "INS", p2 = n => String(n).padStart(2, "0");
+  const seed = "SELECT COUNT(*) n FROM y1_recs WHERE kind='ins' AND substr(json_extract(data,'$.date'),1,7)=?1 AND COALESCE(json_extract(data,'$.fac'),'')=?2 AND COALESCE(json_extract(data,'$.deleted'),0)=0";
+  const fn = await cnNext(db, "cno:f:" + ym + ":" + fl, seed, [ym, d.fac || ""]);
+  const cn = await cnNext(db, "cno:c:" + ym + ":" + fl + ":" + cc, seed + " AND COALESCE(json_extract(data,'$.client'),'')=?3", [ym, d.fac || "", d.client || ""]);
+  d.no = [ty, cc, fl, dt.slice(5, 7) + dt.slice(2, 4), p2(cn), p2(fn)].join("-"); d.noV = 2;
+}
 const low = o => { const r = {}; for (const [k, v] of Object.entries(o && typeof o === "object" ? o : {})) r[k.toLowerCase().replace(/[^a-z0-9]/g, "")] = v; return r; }; // PO_Number, poNumber and po_number are the same
 function inPo(p) {
   const o = low(p), g = (...n) => { for (const k of n) if (o[k] != null && o[k] !== "") return T(o[k], 160); return ""; }, n = v => { const x = Math.round(Number(String(v == null ? 0 : v).replace(/,/g, ""))); return x > 0 && x < 1e9 ? x : 0; }, m = new Map();
