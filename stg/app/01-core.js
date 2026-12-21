@@ -400,6 +400,7 @@ function afterLogin(u){
   setTimeout(webPush, 7000); window.yqWebPush = webPush;
   try{ var rpid = (location.search.match(/[?&]rp=([A-Za-z0-9]{10,40})/) || [])[1]; if(rpid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ if(LV !== "guest") rpOpenId(rpid); }, 2500); } }catch(e){}
   try{ var qsid = (location.search.match(/[?&]qrlink=([A-Za-z0-9]{24,64})/) || [])[1]; if(qsid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ qrApprove(qsid); }, 1500); } }catch(e){}
+  try{ setTimeout(function(){ try{ if(window.YQJOINCLAIM) YQJOINCLAIM(); if(EMAIL === OWNER_EMAIL && typeof yqJoinGrant === "function"){ yqJoinGrant(); setInterval(yqJoinGrant, 18e4); } }catch(e){} }, 9000); }catch(e){}
   if(window.YQAPKGO && window.YQAPKGO(u)) return;
   var lc = null; try{ lc = JSON.parse(lsGet("yqi_lc") || "null"); }catch(e){}
   var fresh = listMyWs().then(function(r){ if(!r.first && (LV === "qa" || LV === "auth")) lsSet("yqi_lc", JSON.stringify({v: 2, lv: LV, email: EMAIL, owner: OWNER, list: r.list, at: Date.now()})); return r; });
@@ -843,7 +844,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-214330", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-220335", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
