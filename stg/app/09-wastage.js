@@ -2101,7 +2101,8 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
   var myNm = (typeof frName === "function" && frName()) || d.me.name || "";
   var me = Object.assign({}, d.me, {name: myNm}), qaNm = d.me.name, td = ymd(new Date()), T = d.types || {}, first = String(myNm || "").split(/[\s.]+/)[0] || "",
-    mine = (d.ins || []).filter(function(i){ return i.inspector === qaNm && i.status !== "New" && i.type !== "BC"; }).concat(apkQiMine()),
+    myN = [qaNm, myNm].map(function(x){ return String(x || "").trim().toLowerCase(); }).filter(Boolean),
+    mine = (d.ins || []).filter(function(i){ return myN.indexOf(String(i.inspector || "").trim().toLowerCase()) >= 0 && i.status !== "New" && i.type !== "BC"; }).concat(apkQiMine()),
     open = function(i){ return ["Assigned", "Released", "In progress"].indexOf(i.status) >= 0; }, late = function(i){ return open(i) && String(i.date || "") < td; },
     qty = function(i){ return (i.items || []).reduce(function(s, x){ return s + (+x.qty || 0); }, 0); }, dd = function(i){ return i.done ? ymd(new Date(i.done)) : i.date; },
     hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", ini = String(me.name || "?").split(/\s+/).map(function(x){ return x.charAt(0); }).join("").slice(0, 2).toUpperCase();

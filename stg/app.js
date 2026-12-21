@@ -5825,7 +5825,8 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
   var myNm = (typeof frName === "function" && frName()) || d.me.name || "";
   var me = Object.assign({}, d.me, {name: myNm}), qaNm = d.me.name, td = ymd(new Date()), T = d.types || {}, first = String(myNm || "").split(/[\s.]+/)[0] || "",
-    mine = (d.ins || []).filter(function(i){ return i.inspector === qaNm && i.status !== "New" && i.type !== "BC"; }).concat(apkQiMine()),
+    myN = [qaNm, myNm].map(function(x){ return String(x || "").trim().toLowerCase(); }).filter(Boolean),
+    mine = (d.ins || []).filter(function(i){ return myN.indexOf(String(i.inspector || "").trim().toLowerCase()) >= 0 && i.status !== "New" && i.type !== "BC"; }).concat(apkQiMine()),
     open = function(i){ return ["Assigned", "Released", "In progress"].indexOf(i.status) >= 0; }, late = function(i){ return open(i) && String(i.date || "") < td; },
     qty = function(i){ return (i.items || []).reduce(function(s, x){ return s + (+x.qty || 0); }, 0); }, dd = function(i){ return i.done ? ymd(new Date(i.done)) : i.date; },
     hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", ini = String(me.name || "?").split(/\s+/).map(function(x){ return x.charAt(0); }).join("").slice(0, 2).toUpperCase();
@@ -6926,7 +6927,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-213516", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-213837", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
