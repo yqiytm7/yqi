@@ -18,7 +18,7 @@
   // ---- push notifications (app closed) ----
   var PN = C.Plugins.PushNotifications;
   if(PN){ try{ PN.addListener("registration", function(t){ window.YQPUSHTOK = {t: t.value, k: "a"}; if(window.YQCHAT && window.YQCHAT.setToken) window.YQCHAT.setToken(t.value, "a"); });
-    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
+    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; if(d.kind === "qa"){ setTimeout(function(){ if(window.YQAPKHOME) window.YQAPKHOME(); }, 2500); return; } var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
     setTimeout(function(){ PN.checkPermissions().then(function(p){ return p.receive === "granted" ? p : PN.requestPermissions(); }).then(function(p){ if(p.receive === "granted") PN.register(); }).catch(function(){}); }, 3000); }catch(e){} }
   // ---- one-tap app update (new APK from GitHub) ----
   function updBar(v, url){ if(document.getElementById("yqApkUpd")) return; var b = document.createElement("div"); b.id = "yqApkUpd";
@@ -1741,6 +1741,11 @@ var SHCSS = "#yqSh{position:fixed;inset:0;z-index:2147483300;background:#f4f7f1;
  "#yqSh .caF label{display:block;font-size:12.5px;font-weight:700;color:#4d5e44;margin:10px 0 0}#yqSh .caF input,#yqSh .caF select,#yqSh .caF textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;border:1.5px solid #d5dfcc;border-radius:12px;padding:10px 12px;font:15px inherit;font-family:inherit;background:#fff;color:inherit}#yqSh .caG{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 10px}" +
  "#yqSh .caPre{white-space:pre-wrap;background:#fff;border-radius:14px;padding:14px;font:14px/1.5 Manrope,system-ui,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.07)}#yqSh .auR{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px}#yqSh .auH{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}#yqSh .auH span{color:#6b7a63}#yqSh .auI{font-size:13px;padding:2px 0}#yqSh .auI i{font-style:normal;font-weight:700;font-size:11px;border-radius:6px;padding:1px 6px;background:#eaf3df;color:#3d7a1f}#yqSh .auI i.delete{background:#fde3e3;color:#b52a2a}#yqSh .auI i.update{background:#e3effa;color:#1f5f99}" +
  "#yqSh.dk{background:#0f1a0e;color:#e5efdc}#yqSh.dk .caR,#yqSh.dk .auR,#yqSh.dk .caPre,#yqSh.dk .caTop button,#yqSh.dk .caGh,#yqSh.dk .caF input,#yqSh.dk .caF select,#yqSh.dk .caF textarea{background:#1a2918;color:#e5efdc;border-color:#2c4029}";
+// a form that redraws keeps the box you are typing in (no jump, the keyboard stays open)
+function yqFocKey(root){ try{ var a = document.activeElement; if(!a || !root || !root.contains(a) || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || /^(file|checkbox|radio|button|submit)$/i.test(a.type || "")) return null;
+  var at = [].slice.call(a.attributes).filter(function(x){ return /^data-/.test(x.name) || x.name === "id" || x.name === "name"; }).map(function(x){ return "[" + x.name + '="' + String(x.value).replace(/["\\]/g, "\\$&") + '"]'; }).join(""); if(!at) return null;
+  var s0 = null, e0 = null; try{ s0 = a.selectionStart; e0 = a.selectionEnd; }catch(e){} return {q: a.tagName.toLowerCase() + at, s: s0, e: e0}; }catch(e){ return null; } }
+function yqFocBack(root, k){ if(!k || !root) return; try{ var n = root.querySelector(k.q); if(!n || n === document.activeElement) return; n.focus({preventScroll: true}); if(k.s != null) try{ n.setSelectionRange(k.s, k.e); }catch(e){} }catch(e){} }
 function yqSheet(title, body, wide){ try{ var sm = $("yqSm"); if(sm && sm.classList.contains("on")){ if(sm.__close) sm.__close(); else sm.classList.remove("on"); } }catch(e){} var o = document.getElementById("yqSh"); if(!document.getElementById("yqShCss")){ var st = document.createElement("style"); st.id = "yqShCss"; st.textContent = SHCSS; document.head.appendChild(st); } if(o) o.remove(); o = document.createElement("div"); o.id = "yqSh"; if(yqDarkNow()) o.className = "dk";
   o.innerHTML = '<div class="ycpBar"><button class="ycpX" aria-label="Back">‹</button><span class="ycpLg">' + LOGO_Q + '</span><b>' + esc(title) + '</b></div><div class="ycpBody">' + body + '</div>'; document.body.appendChild(o);
   var close = function(){ o.remove(); }; o.querySelector(".ycpX").onclick = function(){ if(window.YQBACK) YQBACK.back(); else close(); }; if(window.YQBACK) YQBACK.push(function(){ if(document.getElementById("yqSh") === o){ close(); return true; } return false; }); return o; }
@@ -2402,7 +2407,7 @@ function qiForm(o, x){ sheetStep(o, function(){ if(x && (x.st === "booked" || x.
     B.querySelectorAll("[data-fl]").forEach(function(e){ v[e.dataset.fl][+e.dataset.fi].cap = e.value; }); }
   function upd(){ grab(); var c = qiCalc(v), pl = $("qiPlan"), rb = $("qiResB"); if(pl) pl.innerHTML = planH(c); if(rb) rb.innerHTML = resH(c); }
   olHook(B, function(val){ grab(); olFill(v, val).then(function(n){ if(n){ re(true); toastQ("Filled from the one-liner"); } }); }); if(!OL) olLoad();
-  function re(noGrab){ if(RND) return; if(noGrab !== true) grab(); var sy = o.querySelector(".ycpBody").scrollTop; render(); o.querySelector(".ycpBody").scrollTop = sy; }
+  function re(noGrab){ if(RND) return; if(noGrab !== true) grab(); var sy = o.querySelector(".ycpBody").scrollTop, fk = yqFocKey(B); render(); var bd = o.querySelector(".ycpBody"); bd.scrollTop = sy; yqFocBack(B, fk); if(bd.scrollTop !== sy) bd.scrollTop = sy; }
   function up(files, done){ if(!window.YQCHAT || !files.length) return; toastQ("Uploading…"); Promise.all(files.map(function(f){ var img = /^image\//.test(f.type); return Promise.all([YQCHAT.putFile(f, f.name || "file"), img ? qiThumb(f) : Promise.resolve("")]).then(function(a){ return {id: a[0].id, name: a[0].name || f.name || "file", th: a[1], img: img}; }); })).then(function(r){ done(r); re(true); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not upload", alert: 1}); }); }
   function bind(){
     B.querySelectorAll('[data-k],[data-ri],[data-ti],[data-di],[data-mi],[data-ci],[data-sexp]').forEach(function(e){ e.oninput = upd; e.onchange = upd; });
@@ -4463,7 +4468,7 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
+    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, onAssign: qaAssignNote, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
@@ -5806,13 +5811,22 @@ var APKIC = {home: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1
 function apkIc(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + APKIC[k] + '</svg>'; }
 // the phone's back button: inside an inspection one step back; on a tab, back to Home; never out of the app in the middle of an inspection
 function apkBack(){ try{ YQBACK.push(function(){ try{ if(APK.qa){ if(QA_OPT && QA_OPT.back && QA_OPT.back()){} else if(QA_OPT && QA_OPT.list) QA_OPT.list(); } else if(APK.tab !== "home"){ APK.tab = "home"; apkDraw(); } }catch(e){} apkBack(); }, "apk"); }catch(e){} }
+// YQI's own inspections (made and given on the web, done on the phone): the ones given to me
+function apkQiLoad(){ if(APK.qiBusy) return APK.qiBusy; try{ APK.qiBusy = qiLoad().then(function(L){ APK.qil = (L || []).slice(); APK.qiAt = Date.now(); APK.qiBusy = null; apkDraw(); }, function(){ APK.qiBusy = null; if(!APK.qil) APK.qil = []; apkDraw(); }); }catch(e){ APK.qil = APK.qil || []; } return APK.qiBusy; }
+function apkQiMine(){ return (APK.qil || []).filter(function(x){ return x.asg === EMAIL && x.st !== "booked"; }).map(function(x){ var op = x.st === "assigned";
+  return {id: "qi:" + x._id, qi: 1, type: (String(qiName(x.type) || "").match(/[A-Za-z0-9]+/g) || []).map(function(w){ return w.charAt(0); }).join("").toUpperCase().slice(0, 4) || String(x.type || "").toUpperCase(), tn: qiName(x.type), client: x.cust || "", cat: x.design || "", fac: [x.factory, x.line].filter(Boolean).join(" · "), po: x.po || "", style: x.ytm ? x.ytm : "", date: x.plan || x.date || "",
+    status: op ? (x.startAt ? "In progress" : "Assigned") : "Completed", result: op ? "" : (x.res || "Done"), done: op ? 0 : (x.endAt || x.at || 0), items: [{qty: +x.lot || +x.oq || 0}]}; }); }
+function apkQiOpen(id){ try{ qiView(null, id); }catch(e){ toastQ(errTxt(e)); } }
 function apkData(){ try{ return QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){ return null; } }
 function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa) apkDraw(); }
 function apkOnRender(s){ var inQa = s.scr === "run" || (!!s.hash && s.hash !== "#mobile"); if(inQa !== APK.qa) apkShowQa(inQa); else if(!inQa){ clearTimeout(APK.t); APK.t = setTimeout(apkDraw, 120); } }
 function apkGo(h){ if(!QA_OPT) return; apkShowQa(true); QA_OPT.go(h); }
-function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkData(); if(!d || !d.me){ S0.innerHTML = '<div class="apWt"><div><b>Opening your inspections…</b></div></div>'; return; }
-  var me = d.me, td = ymd(new Date()), T = d.types || {}, first = String(me.name || "").split(/\s+/)[0] || "",
-    mine = (d.ins || []).filter(function(i){ return i.inspector === me.name && i.status !== "New" && i.type !== "BC"; }),
+function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkData(); if((!d || !d.me) && !(APK.qaOff && APK.qil)){ S0.innerHTML = '<div class="apWt"><div><b>Opening your inspections…</b></div></div>'; return; }
+  if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
+  var myNm = (typeof frName === "function" && frName()) || d.me.name || "";
+  var me = Object.assign({}, d.me, {name: myNm}), qaNm = d.me.name, td = ymd(new Date()), T = d.types || {}, first = String(myNm || "").split(/[\s.]+/)[0] || "",
+    myN = [qaNm, myNm].map(function(x){ return String(x || "").trim().toLowerCase(); }).filter(Boolean),
+    mine = (d.ins || []).filter(function(i){ return myN.indexOf(String(i.inspector || "").trim().toLowerCase()) >= 0 && i.status !== "New" && i.type !== "BC"; }).concat(apkQiMine()),
     open = function(i){ return ["Assigned", "Released", "In progress"].indexOf(i.status) >= 0; }, late = function(i){ return open(i) && String(i.date || "") < td; },
     qty = function(i){ return (i.items || []).reduce(function(s, x){ return s + (+x.qty || 0); }, 0); }, dd = function(i){ return i.done ? ymd(new Date(i.done)) : i.date; },
     hr = new Date().getHours(), hi = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening", ini = String(me.name || "?").split(/\s+/).map(function(x){ return x.charAt(0); }).join("").slice(0, 2).toUpperCase();
@@ -5821,9 +5835,9 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
     done = mine.filter(function(i){ return i.status === "Completed" || i.status === "Aborted"; }).sort(function(a, b){ return (b.done || 0) - (a.done || 0) || String(b.date).localeCompare(String(a.date)); }),
     dnT = done.filter(function(i){ return i.status === "Completed" && dd(i) === td; }), flT = dnT.filter(function(i){ return i.result === "Fail"; });
   var day = new Date().toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"}),
-    head = '<div class="apH"><span class="apL">YQI</span><span class="apE' + (d.online === false || d.pending ? ' w' : '') + '"><i></i>' + (d.online === false ? 'Offline' : d.pending ? d.pending + ' to upload' : 'Online') + ' · ' + esc(day) + '</span><button class="apAv" type="button" data-ap="me" aria-label="My profile">' + (me.photo ? '<img src="' + esc(me.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : esc(ini)) + '</button></div>';
+    head = '<div class="apH"><span class="apL yqLogoBox" role="img" aria-label="YQI">YQI</span><span class="apE' + (d.online === false || d.pending ? ' w' : '') + '"><i></i>' + (d.online === false ? 'Offline' : d.pending ? d.pending + ' to upload' : 'Online') + ' · ' + esc(day) + '</span><button class="apAv" type="button" data-ap="me" aria-label="My profile">' + (me.photo ? '<img src="' + esc(me.photo) + '" alt="" style="width:100%;height:100%;object-fit:cover">' : esc(ini)) + '</button></div>';
   var card = function(i){ var L = late(i), st = L ? '<span class="apP r">Missed ' + esc(dmy(i.date)) + '</span>' : i.status === "In progress" ? '<span class="apP a">In progress</span>' : i.status === "Assigned" ? '<span class="apP g">New</span>' : '<span class="apP">' + esc(i.status) + '</span>';
-      return '<div class="apC' + (L ? ' late' : '') + '"><div class="t"><span class="apB">' + esc(i.type) + '</span>' + st + '</div><h3>' + esc(i.client || "") + (i.cat ? ' · ' + esc(i.cat) : '') + '</h3><p>' + esc((T[i.type] || {}).n || i.type) + '</p><p>' + esc([i.fac, i.style ? "Style " + i.style : "", i.po ? "PO " + i.po : ""].filter(Boolean).join(" · ")) + '</p><div class="f"><span>' + esc(dmy(i.date)) + ' · ' + qty(i).toLocaleString("en-US") + ' pcs</span><button class="apGo" type="button" data-st="' + esc(i.id) + '">' + (i.status === "In progress" ? "Continue" : "Start") + '</button></div></div>'; },
+      return '<div class="apC' + (L ? ' late' : '') + '"><div class="t"><span class="apB">' + esc(i.type) + '</span>' + st + '</div><h3>' + esc(i.client || "") + (i.cat ? ' · ' + esc(i.cat) : '') + '</h3><p>' + esc(i.tn || (T[i.type] || {}).n || i.type) + '</p><p>' + esc([i.fac, i.style ? "Style " + i.style : "", i.po ? "PO " + i.po : ""].filter(Boolean).join(" · ")) + '</p><div class="f"><span>' + esc(dmy(i.date)) + (qty(i) ? ' · ' + qty(i).toLocaleString("en-US") + ' pcs' : '') + '</span><button class="apGo" type="button" data-st="' + esc(i.id) + '">' + (i.status === "In progress" ? "Continue" : "Start") + '</button></div></div>'; },
     row = function(i){ var r = i.status === "Aborted" ? '<span class="apP">Aborted</span>' : '<span class="apP ' + (i.result === "Fail" ? 'r' : 'g') + '">' + esc(i.result || "Done") + '</span>'; return '<button class="apRw apR" type="button" data-rp="' + esc(i.id) + '" style="border:0;border-top:1px solid var(--line);background:none"><span><b>' + esc(i.type) + ' · ' + esc(i.client || "") + '</b><small>' + esc([dmy(dd(i)), i.fac].filter(Boolean).join(" · ")) + '</small></span>' + r + '</button>'; };
   var h = '';
   if(APK.tab === "home"){
@@ -5856,21 +5870,26 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   }
   var nav = '<nav class="apN" aria-label="Phone app">' + [["home", "home", "Home"], ["sum", "sum", "Summary"]].map(function(x){ return '<button type="button" data-tab="' + x[0] + '" class="' + (APK.tab === x[0] ? 'on' : '') + '"' + (APK.tab === x[0] ? ' aria-current="page"' : '') + '>' + apkIc(x[1]) + x[2] + '</button>'; }).join("") + (d.can.bc ? '<button type="button" class="sc" data-ap="#bc"><span>' + apkIc("scan") + '</span>Scan</button>' : '') + '<button type="button" data-tab="me" class="' + (APK.tab === "me" ? 'on' : '') + '"' + (APK.tab === "me" ? ' aria-current="page"' : '') + '>' + apkIc("me") + 'Profile</button></nav>';
   var y = S0.scrollTop, keep = S0.__tab === APK.tab + APK.f + APK.rng; S0.innerHTML = '<div class="apW">' + h + '</div>' + nav; S0.__tab = APK.tab + APK.f + APK.rng; S0.scrollTop = keep ? y : 0;
-  S0.querySelectorAll("[data-st]").forEach(function(b){ b.onclick = function(){ apkShowQa(true); QA_OPT.start(b.dataset.st); }; });
-  S0.querySelectorAll("[data-rp]").forEach(function(b){ b.onclick = function(){ apkGo("#report-" + b.dataset.rp); }; });
+  S0.querySelectorAll("[data-st]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.st; if(k.indexOf("qi:") === 0) return apkQiOpen(k.slice(3)); apkShowQa(true); QA_OPT.start(k); }; });
+  S0.querySelectorAll("[data-rp]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.rp; if(k.indexOf("qi:") === 0) return apkQiOpen(k.slice(3)); apkGo("#report-" + k); }; });
   S0.querySelectorAll("[data-f]").forEach(function(b){ b.onclick = function(){ APK.f = b.dataset.f; apkDraw(); }; });
   S0.querySelectorAll("[data-rg]").forEach(function(b){ b.onclick = function(){ APK.rng = b.dataset.rg; apkDraw(); }; });
   S0.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ APK.tab = b.dataset.tab; apkDraw(); }; });
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
-  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT) QA_OPT.repack(); } else apkGo(k); }; });
+  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT) QA_OPT.repack(); } else apkGo(k); }; });
 }
+// tapping a QA phone notification: back to the To do list with fresh data (never pulls someone out of a running inspection)
+window.YQAPKHOME = function(){ if(!YQAPK) return; apkQiLoad(); try{ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); }catch(e){} if(APK.qa) return; APK.tab = "home"; APK.f = "todo"; apkDraw(); };
+document.addEventListener("visibilitychange", function(){ if(YQAPK && document.visibilityState === "visible"){ apkQiLoad(); try{ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); }catch(e){} } });
+if(window.MutationObserver) new MutationObserver(function(M){ if(!YQAPK || !$("yqApk")) return; M.forEach(function(m){ [].forEach.call(m.removedNodes || [], function(n){ if(n.id === "yqSh") apkQiLoad(); }); }); }).observe(document.body || document.documentElement, {childList: true});
 window.YQAPKGO = function(u){ if(!YQAPK) return false;
   try{ gate.style.display = "none"; }catch(e){} try{ if(HOMEON) showHome(false); }catch(e){}
   if(!$("yqApkCss")){ var st = document.createElement("style"); st.id = "yqApkCss"; st.textContent = APKCSS; document.head.appendChild(st); }
   var W = $("yqApk"); if(!W){ W = document.createElement("div"); W.id = "yqApk"; document.body.appendChild(W); }
   document.body.classList.add("yqApkOn"); W.className = ""; W.innerHTML = '<div class="apS" id="yqApkS"><div class="apWt"><div><b>Opening your inspections…</b></div></div></div><div id="yqApkB"></div>';
   var fail = function(e){ var b = $("yqApkS"); if(!b) return; b.innerHTML = '<div class="apWt"><div><b>Inspections could not open</b><span></span><br><button class="apGo" type="button">Try again</button><button class="apOut" type="button" style="width:auto;padding:0 18px">Sign out</button></div></div>'; b.querySelector("span").textContent = errTxt(e); var bt = b.querySelectorAll("button"); bt[0].onclick = function(){ location.reload(); }; bt[1].onclick = function(){ AUTH.signOut().then(function(){ location.reload(); }); }; };
-  qaSso(!!yqJoinTok()).then(function(){ qaBoot(); var n = 0, t = setInterval(function(){ if(QA_HOST && QA_OPT && QA_OPT.data){ clearInterval(t); QA_HOST.classList.add("yqApkH", "apkY"); QA_OPT.onRender = apkOnRender; apkBack(); apkDraw(); } else if(++n > 300){ clearInterval(t); fail(new Error("QA did not start. Check the internet.")); } }, 100); }, fail);
+  apkQiLoad();
+  qaSso(!!yqJoinTok()).then(function(){ qaBoot(); var n = 0, t = setInterval(function(){ if(QA_HOST && QA_OPT && QA_OPT.data){ clearInterval(t); QA_HOST.classList.add("yqApkH", "apkY"); QA_OPT.onRender = apkOnRender; apkBack(); apkDraw(); } else if(++n > 300){ clearInterval(t); APK.qaOff = 1; apkDraw(); } }, 100); }, function(e){ APK.qaOff = 1; apkDraw(); });
   return true; };
 // ---------- Join links (made in Settings > People > Join links) open YQI's own sign-in; the QA role comes with the link ----------
 window.YQJOINURL = function(t){ return (window.YQSRV || location.origin) + (/\/staging/.test(location.pathname) ? "/staging" : "/") + "?join=" + t; };
@@ -5928,6 +5947,10 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
         var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
   return r; };
 
+// a QA inspection was just given to someone on this device (web): phone notification to that person's YQI app
+function qaAssignNote(L){ if(!window.YQCHAT) return; (L || []).forEach(function(i){
+  var t = "New inspection for you · " + (i.no || i.id), b = ["QA " + i.type, i.client, i.po ? "PO " + i.po : "", i.date].filter(Boolean).join(" · ") + " · open YQI to start it";
+  var n = 0; try{ if(i.email && YQCHAT.pushTo) n = YQCHAT.pushTo([i.email], t, b); if(!n && YQCHAT.pushName) YQCHAT.pushName([i.inspector], t, b); }catch(e){} }); }
 // a QA inspection just finished on this device: tell the people who act on it (phone notification) and refresh the home numbers
 function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0) > 15 * 6e4) return; QAD_AT = 0;
   var memo = {}; try{ memo = JSON.parse(localStorage.getItem("yqa_ntf") || "{}"); }catch(e){} if(memo[x.id]) return; memo[x.id] = Date.now();
@@ -6904,7 +6927,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-204325", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-214330", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
