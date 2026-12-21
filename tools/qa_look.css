@@ -150,6 +150,12 @@
 .lc9-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.lc9-ch{display:grid;justify-items:center;gap:2px;width:92px;padding:6px;border:2px solid var(--ok3);border-radius:12px;background:var(--card);text-align:center}.lc9-ch .lc9-sy{margin:0}.lc9-ch small{font-size:11px;line-height:1.2;color:var(--mute)}.lc9-ch.missing,.lc9-ch.changed{border-color:var(--bad3)}.lc9-ch.eye{border-color:var(--mute)}
 .lc9-more{margin-top:10px}.lc9-more summary{cursor:pointer;font-weight:600}.lc9-more li{margin:4px 0;font-size:14px}
 .lcd2 .lc3-sec:has(.lc3-g3),.lcd3 .lc3-sec:has(.lc3-g3),.lcd2 .lc3-lines,.lcd2 .lc3-flt,.lcd2 .lc3-leg,.lcd3 .lc3-lines,.lcd3 .lc3-flt,.lcd3 .lc3-leg,.lcd3 .lc3-two{display:none}
-/* the phone app (APK): QA alone, full screen. apkN = the YQI Inspections look (dark header, leaf logo), apkG = YQI green */
-:host(.yqApkH) .yqa{min-height:100dvh!important}:host(.yqApkH) .yqa.insp .phone.full{height:100dvh;max-width:none}:host(.yqApkH) .yqa.insp .mh{padding-top:max(10px,env(safe-area-inset-top))}
-:host(.apkN) .yqa.insp .mh,:host(.apkN) .yqa.insp .phone .sb,:host(.apkN) .yqa .nx5{background:#0C1A14!important}:host(.apkN) .yqa.insp .phone .mh img.l2{display:block}
+/* the phone app (APK): the main YQI look (ground #f2f5ee / #070b07, lime, Inter Tight). Only the inspection run, reports and scan screens show here; the list is YQI's own */
+:host(.yqApkH) .yqa{min-height:100dvh!important;--bg:light-dark(#f2f5ee,#070b07);--card:light-dark(#ffffff,#111a10);--line:light-dark(rgba(22,40,12,.11),rgba(255,255,255,.09));--ink:light-dark(#16230f,#eef5ea);--mute:light-dark(#5f6f57,#8e9c88);--sky:light-dark(#3f8a12,#b6f36a);--skyt:light-dark(#e6f3dc,#1b2a12);--navy:light-dark(#3f8a12,#b6f36a);--fd:"Inter Tight",Inter,Manrope,system-ui,sans-serif;background:var(--bg)!important}
+:host(.yqApkH) .yqa.insp .phone.full{height:100dvh;max-width:760px;background:var(--bg)}
+:host(.yqApkH) .yqa.insp .mh,:host(.yqApkH) .yqa.insp .phone .sb{background:var(--bg)!important;color:var(--ink)!important}:host(.yqApkH) .yqa.insp .mh{padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
+:host(.yqApkH) .yqa.insp .mh h2{color:var(--ink)!important;font:700 19px/1.2 var(--fd)!important}:host(.yqApkH) .yqa.insp .mh h2 small{color:var(--mute)!important}:host(.yqApkH) .yqa.insp .mh img.l2{display:none!important}
+:host(.yqApkH) .yqa.insp .mh .ib{background:var(--card)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:12px}
+:host(.yqApkH) .yqa .nx5{background:var(--bg)!important}:host(.yqApkH) .yqa .nx5 button{color:var(--mute)!important}:host(.yqApkH) .yqa .nx5 button.on,:host(.yqApkH) .yqa .nx5 button.d{color:var(--sky)!important}
+:host(.yqApkH) .yqa .btn.pri{background:var(--sky)!important;border-color:var(--sky)!important;color:light-dark(#fff,#0d2207)!important}:host(.yqApkH) .yqa .mfoot{background:var(--bg)!important}
+:host(.yqApkH) .yqa .mprog i{background:var(--sky)!important}

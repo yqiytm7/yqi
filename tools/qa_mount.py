@@ -128,6 +128,11 @@ V.login=m=>'<div class="card" style="margin:24px;text-align:center">'+(m?esc(m):
 _yqO.setToken=t=>{TOKEN=t};_yqO.go=h=>{location.hash=h};_yqO.render=()=>render();_yqO.hash=()=>_yqH;
 _yqO.reboot=async()=>{try{const b=await api('/boot');SYNC.online=true;SYNC.err='';loadData(b,true);await saveCache();startApp();flush()}catch(e){SYNC.online=false;paintSync()}};
 _yqO.stop=()=>{for(const [on,t,g,o] of _yqOFF)on.removeEventListener(t,g,o)};
+_yqO.data=()=>({me:ME,ins:INS.filter(i=>!i.deleted),roles:ROLES,online:SYNC.online,pending:SYNC.pending||0,can:{bc:!!ME&&apBC(),rp:!!ME&&apRP(),prod:!!ME&&apProd()},types:TYPES,role:ME?roleName(ME.role):''});
+_yqO.start=id=>{const i=byId(id);if(!i||!ME)return;S.m=S.m||{scr:'list',tab:'jobs',user:ME.name,range:'week'};if(['Assigned','Released'].includes(i.status)){if(!i.data.cqp)i.data.cqp=cqpLive(i);i.status='In progress';i.log.push(['Started on mobile',ds(today)])}S.run=i.id;S.step=0;S.m.scr='run';S.m.tab='jobs';trackStart(i);if(_yqH!=='#mobile')location.hash='#mobile';else render()};
+_yqO.list=()=>{if(S.m){S.m.scr='list';S.m.tab='jobs'}if(_yqH!=='#mobile')location.hash='#mobile';else render()};
+_yqO.sync=()=>{try{flush();pull()}catch(e){}};
+{const _rn0=render;render=function(){const r=_rn0.apply(this,arguments);try{if(_yqO.onRender)_yqO.onRender({hash:_yqH,scr:S.m&&S.m.scr,tab:S.m&&S.m.tab,me:!!ME})}catch(e){}return r}}
 {const _lo0=logout;logout=async function(silent){if(!silent&&_yqO.signOut){if(OUT.length&&!confirm(OUT.length+' changes are not uploaded yet. Log out anyway? They stay on this device.'))return;try{if(ME&&OUT.length)await kvSet('hold:'+ME.id,{INS,CAPAS,POS,X,OUT})}catch(e){}_yqO.signOut();return}return _lo0.apply(this,arguments)}}
 """
 
