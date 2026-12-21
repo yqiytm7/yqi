@@ -529,6 +529,7 @@ function afterLogin(u){
   setTimeout(webPush, 7000); window.yqWebPush = webPush;
   try{ var rpid = (location.search.match(/[?&]rp=([A-Za-z0-9]{10,40})/) || [])[1]; if(rpid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ if(LV !== "guest") rpOpenId(rpid); }, 2500); } }catch(e){}
   try{ var qsid = (location.search.match(/[?&]qrlink=([A-Za-z0-9]{24,64})/) || [])[1]; if(qsid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ qrApprove(qsid); }, 1500); } }catch(e){}
+  if(window.YQAPKGO && window.YQAPKGO(u)) return;
   var lc = null; try{ lc = JSON.parse(lsGet("yqi_lc") || "null"); }catch(e){}
   var fresh = listMyWs().then(function(r){ if(!r.first && (LV === "qa" || LV === "auth")) lsSet("yqi_lc", JSON.stringify({v: 2, lv: LV, email: EMAIL, owner: OWNER, list: r.list, at: Date.now()})); return r; });
   var lp = (lc && lc.v === 2 && (lc.lv === "qa" || lc.lv === "auth") && lc.email === EMAIL && lc.list && lc.list.length && Date.now() - lc.at < 6 * 3600e3) ? loadEditors().then(function(){ OWNER = EMAIL === OWNER_EMAIL; var rl = OWNER ? "owner" : ISED ? "editor" : "viewer"; return {list: lc.list.map(function(w){ return Object.assign({}, w, {role: rl}); }), cached: 1}; }) : fresh;
@@ -4446,8 +4447,8 @@ function qaLoad(){ if(window.yqQAStart) return Promise.resolve(); if(QA_JS) retu
   return QA_JS; }
 function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localStorage.getItem(k) || "null"); }catch(e){}
   var mob = qaPhone(); if(!fresh && c && c.e === EMAIL && c.t && !!c.pm === mob) return Promise.resolve(c);
-  return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
-    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} return v; }); }); }
+  return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, inv: yqJoinTok(), name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); localStorage.removeItem("yqiJoin"); if(j.joined) localStorage.setItem("yqiQaInv", EMAIL); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
   // one QA program serves two sections: which one is open is kept for the whole page, not for this sheet
   // (a new sheet used to forget it, so QA inspection opened on the Accessories page where it was left)
@@ -4456,13 +4457,13 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
 var QA_SHOW = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if(!b2 || (sec !== "qa" && sec !== "axs")) return; var go = o.__qaGoNext || ""; o.__qaGoNext = ""; if(QA_HOST.parentNode !== b2){ b2.innerHTML = ""; b2.appendChild(QA_HOST); } qiSecBar(o);
     var sw = QA_SEC !== sec; QA_SEC = sec; if(QA_OPT.section) QA_OPT.section(sec === "axs", sw, go); else if(go) QA_OPT.go(go); };
 // where QA is wanted now: its own screen, or a page inside Settings
-function qaSpot(){ var o = $("yqSh"); if(!o) return null; return o.__sec === "qa" || o.__sec === "axs" ? o.querySelector("#yqRpB") : o.__st ? o.querySelector("#stQa") : null; }
+function qaSpot(){ var ap = $("yqApkB"); if(ap) return ap; var o = $("yqSh"); if(!o) return null; return o.__sec === "qa" || o.__sec === "axs" ? o.querySelector("#yqRpB") : o.__st ? o.querySelector("#stQa") : null; }
 function qaPage(B, page){ B.innerHTML = '<div id="stQa" data-p="' + page + '"><div class="qaWait">Opening…</div></div>'; if(QA_HOST && !QA_BOOT) qaPageShow(); else qaBoot(); }
 function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.appendChild(QA_HOST); QA_SEC = "set"; QA_OPT.page(b.dataset.p); }
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, uid: v.uid, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
+    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
@@ -4472,7 +4473,7 @@ function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is cho
       leave: function(h){ qaOpen(h); }};
     window.YQREPACK = window.YQREPACK || {open: function(){ QA_OPT.repack(); }, sync: function(){}, fac: []};
     var b3 = qaSpot(); if(b3){ b3.innerHTML = ""; b3.appendChild(QA_HOST); }
-    window.yqQAStart(QA_HOST, QA_OPT); QA_BOOT = null; QA_SEC = ""; if(b3){ if(b3.id === "stQa") qaPageShow(); else QA_SHOW($("yqSh")); }
+    window.yqQAStart(QA_HOST, QA_OPT); QA_BOOT = null; QA_SEC = ""; if(b3){ if(b3.id === "yqApkB"){ QA_SEC = "qa"; if(QA_OPT.section) QA_OPT.section(false, true, "#mobile"); else QA_OPT.go("#mobile"); } else if(b3.id === "stQa") qaPageShow(); else QA_SHOW($("yqSh")); }
   }).catch(function(e){ QA_BOOT = null; QA_HOST = null; var b3 = qaSpot(); if(b3){ b3.innerHTML = '<div class="qaWait err"></div>'; b3.firstChild.textContent = e.message; } });
 }
 
@@ -5770,6 +5771,34 @@ var qiListPC0 = qiList; qiList = function(o){ var r = qiListPC0.apply(this, argu
     var top = W.querySelector(".mtHd .mtTop"), rq = o.querySelector("#yqRpB > .rqW"); if(top && rq){ var ttl = top.children[1] || null; top.insertBefore(rq, ttl ? ttl.nextSibling : null); }
     W.classList.add("pcOn"); }catch(e){ try{ console.warn("pc layout", e); }catch(e2){} } return r; };
 
+// ---------- Phone app (APK): only the QA inspection screens, like the YQI Inspections app. The web keeps everything ----------
+// on staging the browser can show it with ?apk=1 (YQI Inspections look) or ?apk=2 (YQI green look)
+var YQAPK = (function(){ var q = (location.search.match(/[?&]apk=([0-2])/) || [])[1]; try{ if(q != null){ if(q === "0") sessionStorage.removeItem("yqApk"); else sessionStorage.setItem("yqApk", q); } var C = window.Capacitor; if(C && C.isNativePlatform && C.isNativePlatform()) return sessionStorage.getItem("yqApk") || "1"; return sessionStorage.getItem("yqApk") || ""; }catch(e){ return q && q !== "0" ? q : ""; } })();
+// the phone's back button steps back inside QA (one screen at a time), never out of the app in the middle of an inspection
+function apkBack(){ try{ YQBACK.push(function(){ try{ if(QA_OPT && QA_OPT.back) QA_OPT.back(); }catch(e){} apkBack(); }, "apk"); }catch(e){} }
+window.YQAPKGO = function(u){ if(!YQAPK) return false;
+  try{ gate.style.display = "none"; }catch(e){} try{ if(HOMEON) showHome(false); }catch(e){}
+  var W = $("yqApk"); if(!W){ W = document.createElement("div"); W.id = "yqApk"; document.body.appendChild(W); }
+  if(!$("yqApkCss")){ var st = document.createElement("style"); st.id = "yqApkCss"; st.textContent = "#yqApk{position:fixed;inset:0;z-index:2147481000;overflow:auto;background:#f4f7f1}html.yqdk #yqApk{background:#0b120e}body.yqApkOn{overflow:hidden}body.yqApkOn #ycFab,body.yqApkOn #yqHome{display:none!important}#yqApk .apW{min-height:100dvh;display:grid;place-items:center;padding:24px;font:600 15px Inter,system-ui,sans-serif;color:#56654e;text-align:center}#yqApk .apW b{display:block;color:#15200f;font-size:18px;margin-bottom:8px}html.yqdk #yqApk .apW b{color:#e9f1ec}#yqApk .apW button{margin-top:16px;min-height:46px;padding:0 22px;border-radius:12px;border:1px solid #c9d6c0;background:#fff;color:#15200f;font:700 15px Inter,sans-serif;cursor:pointer}"; document.head.appendChild(st); }
+  document.body.classList.add("yqApkOn"); W.innerHTML = '<div id="yqApkB"><div class="apW">Opening inspections…</div></div>';
+  var fail = function(e){ var b = $("yqApkB"); if(!b) return; b.innerHTML = '<div class="apW"><div><b>Inspections could not open</b><span></span><br><button type="button">Try again</button> <button type="button">Sign out</button></div></div>'; b.querySelector("span").textContent = errTxt(e); var bt = b.querySelectorAll("button"); bt[0].onclick = function(){ location.reload(); }; bt[1].onclick = function(){ AUTH.signOut().then(function(){ location.reload(); }); }; };
+  qaSso(!!yqJoinTok()).then(function(){ qaBoot(); var t = setInterval(function(){ if(QA_HOST){ clearInterval(t); QA_HOST.classList.add("yqApkH", YQAPK === "2" ? "apkG" : "apkN"); apkBack(); } else if(!QA_BOOT && !QA_HOST){ clearInterval(t); } }, 120); }, fail);
+  return true; };
+// ---------- Join links (made in Settings > People > Join links) open YQI's own sign-in; the QA role comes with the link ----------
+window.YQJOINURL = function(t){ return (window.YQSRV || location.origin) + (/\/staging/.test(location.pathname) ? "/staging" : "/") + "?join=" + t; };
+function yqJoinTok(){ try{ var j = JSON.parse(localStorage.getItem("yqiJoin") || "null"); return j && j.t && Date.now() - j.at < 7 * 864e5 ? j.t : ""; }catch(e){ return ""; } }
+(function(){ var m = location.search.match(/[?&]join=([a-f0-9]{24})/); if(!m) return; try{ localStorage.setItem("yqiJoin", JSON.stringify({t: m[1], at: Date.now()})); history.replaceState(history.state, "", location.pathname + location.search.replace(/[?&]join=[a-f0-9]{24}/, "").replace(/^&/, "?") + location.hash); }catch(e){} })();
+var YQJOIN = null; function yqJoinInfo(){ var t = yqJoinTok(); if(!t) return Promise.resolve(null); if(YQJOIN && YQJOIN.t === t) return YQJOIN.p; YQJOIN = {t: t, p: fetch("/qa/api/invite/" + t).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error || "This join link is not valid any more."); return j; }); })}; return YQJOIN.p; }
+var loginScreenJ0 = loginScreen; loginScreen = function(note){ var r = loginScreenJ0.apply(this, arguments); if(!yqJoinTok()) return r;
+  yqJoinInfo().then(function(j){ var h = gate.querySelector(".lgh"); if(!h || gate.querySelector(".yqJn")) return; var d = document.createElement("div"); d.className = "sub yqJn"; d.style.cssText = "background:#e6f3dc;color:#1d5a0c;border-radius:12px;padding:10px 12px;margin-top:10px"; d.innerHTML = 'You are joining as <b></b>' + (j.field ? ' (phone)' : '') + '. Sign in, or create an account with your email, and it is ready.'; d.querySelector("b").textContent = j.name || j.role; h.appendChild(d); },
+    function(e){ var h = gate.querySelector(".lgh"); if(!h || gate.querySelector(".yqJn")) return; var d = document.createElement("div"); d.className = "sub yqJn"; d.style.cssText = "background:#fde8e8;color:#9b1c1c;border-radius:12px;padding:10px 12px;margin-top:10px"; d.textContent = e.message; h.appendChild(d); try{ localStorage.removeItem("yqiJoin"); }catch(x){} });
+  return r; };
+// someone who joined QA with a link but has no YQI access yet: their welcome page opens QA inspection
+var guestScreenJ0 = guestScreen; guestScreen = function(u){ var r = guestScreenJ0.apply(this, arguments); var mine = false; try{ mine = localStorage.getItem("yqiQaInv") === EMAIL; }catch(e){}
+  if(!yqJoinTok() && !mine) return r;
+  qaSso(!!yqJoinTok()).then(function(){ var add = function(n){ var row = gate.querySelector(".row"); if(!row){ if(n < 80) setTimeout(function(){ add(n + 1); }, 150); return; } if($("yqGqa")) return; var b = document.createElement("button"); b.id = "yqGqa"; b.textContent = "Open QA inspection"; b.onclick = function(){ gate.style.display = "none"; qaOpen(); }; row.parentNode.insertBefore(b, row); }; add(0); }).catch(function(){});
+  return r; };
+
 // ---------- QA inspections are YQI's own: home numbers, search, alerts, CAPA on a fail, repacking after a product inspection ----------
 var QAD = null, QAD_AT = 0, QAD_P = null;
 function qaIsProd(x){ return x.type !== "BC" && x.type !== "AC" && x.line !== "Accessories"; }
@@ -6787,7 +6816,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-192452", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-201822", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
