@@ -207,7 +207,7 @@ function qiForm(o, x){ sheetStep(o, function(){ if(x && (x.st === "booked" || x.
     B.querySelectorAll("[data-fl]").forEach(function(e){ v[e.dataset.fl][+e.dataset.fi].cap = e.value; }); }
   function upd(){ grab(); var c = qiCalc(v), pl = $("qiPlan"), rb = $("qiResB"); if(pl) pl.innerHTML = planH(c); if(rb) rb.innerHTML = resH(c); }
   olHook(B, function(val){ grab(); olFill(v, val).then(function(n){ if(n){ re(true); toastQ("Filled from the one-liner"); } }); }); if(!OL) olLoad();
-  function re(noGrab){ if(RND) return; if(noGrab !== true) grab(); var sy = o.querySelector(".ycpBody").scrollTop; render(); o.querySelector(".ycpBody").scrollTop = sy; }
+  function re(noGrab){ if(RND) return; if(noGrab !== true) grab(); var sy = o.querySelector(".ycpBody").scrollTop, fk = yqFocKey(B); render(); var bd = o.querySelector(".ycpBody"); bd.scrollTop = sy; yqFocBack(B, fk); if(bd.scrollTop !== sy) bd.scrollTop = sy; }
   function up(files, done){ if(!window.YQCHAT || !files.length) return; toastQ("Uploading…"); Promise.all(files.map(function(f){ var img = /^image\//.test(f.type); return Promise.all([YQCHAT.putFile(f, f.name || "file"), img ? qiThumb(f) : Promise.resolve("")]).then(function(a){ return {id: a[0].id, name: a[0].name || f.name || "file", th: a[1], img: img}; }); })).then(function(r){ done(r); re(true); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not upload", alert: 1}); }); }
   function bind(){
     B.querySelectorAll('[data-k],[data-ri],[data-ti],[data-di],[data-mi],[data-ci],[data-sexp]').forEach(function(e){ e.oninput = upd; e.onchange = upd; });
