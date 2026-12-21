@@ -19,7 +19,7 @@
   // ---- push notifications (app closed) ----
   var PN = C.Plugins.PushNotifications;
   if(PN){ try{ PN.addListener("registration", function(t){ window.YQPUSHTOK = {t: t.value, k: "a"}; if(window.YQCHAT && window.YQCHAT.setToken) window.YQCHAT.setToken(t.value, "a"); });
-    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
+    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; if(d.kind === "qa"){ setTimeout(function(){ if(window.YQAPKHOME) window.YQAPKHOME(); }, 2500); return; } var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
     setTimeout(function(){ PN.checkPermissions().then(function(p){ return p.receive === "granted" ? p : PN.requestPermissions(); }).then(function(p){ if(p.receive === "granted") PN.register(); }).catch(function(){}); }, 3000); }catch(e){} }
   // ---- one-tap app update (new APK from GitHub) ----
   function updBar(v, url){ if(document.getElementById("yqApkUpd")) return; var b = document.createElement("div"); b.id = "yqApkUpd";
@@ -838,7 +838,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-204525", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-212138", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

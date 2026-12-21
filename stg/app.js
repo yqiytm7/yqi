@@ -18,7 +18,7 @@
   // ---- push notifications (app closed) ----
   var PN = C.Plugins.PushNotifications;
   if(PN){ try{ PN.addListener("registration", function(t){ window.YQPUSHTOK = {t: t.value, k: "a"}; if(window.YQCHAT && window.YQCHAT.setToken) window.YQCHAT.setToken(t.value, "a"); });
-    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
+    PN.addListener("pushNotificationActionPerformed", function(a){ var d = (a && a.notification && a.notification.data) || {}; if(d.kind === "qa"){ setTimeout(function(){ if(window.YQAPKHOME) window.YQAPKHOME(); }, 2500); return; } var go = function(){ if(window.YQCHAT && window.YQCHAT.openChat) window.YQCHAT.openChat(d.cid || ""); }; setTimeout(go, 2500); });
     setTimeout(function(){ PN.checkPermissions().then(function(p){ return p.receive === "granted" ? p : PN.requestPermissions(); }).then(function(p){ if(p.receive === "granted") PN.register(); }).catch(function(){}); }, 3000); }catch(e){} }
   // ---- one-tap app update (new APK from GitHub) ----
   function updBar(v, url){ if(document.getElementById("yqApkUpd")) return; var b = document.createElement("div"); b.id = "yqApkUpd";
@@ -4463,7 +4463,7 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
+    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, onAssign: qaAssignNote, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
@@ -5864,6 +5864,9 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
   S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT) QA_OPT.repack(); } else apkGo(k); }; });
 }
+// tapping a QA phone notification: back to the To do list with fresh data (never pulls someone out of a running inspection)
+window.YQAPKHOME = function(){ if(!YQAPK) return; try{ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); }catch(e){} if(APK.qa) return; APK.tab = "home"; APK.f = "todo"; apkDraw(); };
+document.addEventListener("visibilitychange", function(){ if(YQAPK && document.visibilityState === "visible"){ try{ if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); }catch(e){} } });
 window.YQAPKGO = function(u){ if(!YQAPK) return false;
   try{ gate.style.display = "none"; }catch(e){} try{ if(HOMEON) showHome(false); }catch(e){}
   if(!$("yqApkCss")){ var st = document.createElement("style"); st.id = "yqApkCss"; st.textContent = APKCSS; document.head.appendChild(st); }
@@ -5928,6 +5931,10 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
         var t = F.querySelector("#yfAlT"); if(t){ var n = ev.querySelectorAll(".yf-ev").length; t.innerHTML = n + " alert" + (n === 1 ? "" : "s") + ' <span class="yf-dot" style="display:inline-block;margin-left:4px"></span>'; } } } }catch(e){}
   return r; };
 
+// a QA inspection was just given to someone on this device (web): phone notification to that person's YQI app
+function qaAssignNote(L){ if(!window.YQCHAT) return; (L || []).forEach(function(i){
+  var t = "New inspection for you · " + (i.no || i.id), b = ["QA " + i.type, i.client, i.po ? "PO " + i.po : "", i.date].filter(Boolean).join(" · ") + " · open YQI to start it";
+  var n = 0; try{ if(i.email && YQCHAT.pushTo) n = YQCHAT.pushTo([i.email], t, b); if(!n && YQCHAT.pushName) YQCHAT.pushName([i.inspector], t, b); }catch(e){} }); }
 // a QA inspection just finished on this device: tell the people who act on it (phone notification) and refresh the home numbers
 function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0) > 15 * 6e4) return; QAD_AT = 0;
   var memo = {}; try{ memo = JSON.parse(localStorage.getItem("yqa_ntf") || "{}"); }catch(e){} if(memo[x.id]) return; memo[x.id] = Date.now();
@@ -6904,7 +6911,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-204525", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-212138", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
