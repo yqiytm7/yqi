@@ -159,3 +159,4 @@
 :host(.yqApkH) .yqa .nx5{background:var(--bg)!important}:host(.yqApkH) .yqa .nx5 button{color:var(--mute)!important}:host(.yqApkH) .yqa .nx5 button.on,:host(.yqApkH) .yqa .nx5 button.d{color:var(--sky)!important}
 :host(.yqApkH) .yqa .btn.pri{background:var(--sky)!important;border-color:var(--sky)!important;color:light-dark(#fff,#0d2207)!important}:host(.yqApkH) .yqa .mfoot{background:var(--bg)!important}
 :host(.yqApkH) .yqa .mprog i{background:var(--sky)!important}
+.yqa .phx{position:relative;display:inline-block}.yqa .phxb{position:absolute;top:-8px;right:-8px;width:30px;height:30px;border-radius:50%;border:2px solid var(--card);background:var(--fail);color:#fff;font:800 13px/1 Inter,sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 2px 6px rgba(0,0,0,.25)}.yqa .phxb:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
