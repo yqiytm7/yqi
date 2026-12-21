@@ -5917,7 +5917,7 @@ function yqJoinTok(){ try{ var j = JSON.parse(localStorage.getItem("yqiJoin") ||
 (function(){ var m = location.search.match(/[?&]join=([a-f0-9]{24})/); if(!m) return; try{ localStorage.setItem("yqiJoin", JSON.stringify({t: m[1], at: Date.now()})); history.replaceState(history.state, "", location.pathname + location.search.replace(/[?&]join=[a-f0-9]{24}/, "").replace(/^&/, "?") + location.hash); }catch(e){} })();
 var YQJOIN = null; function yqJoinInfo(){ var t = yqJoinTok(); if(!t) return Promise.resolve(null); if(YQJOIN && YQJOIN.t === t) return YQJOIN.p; YQJOIN = {t: t, p: fetch("/qa/api/invite/" + t).then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error || "This join link is not valid any more."); return j; }); })}; return YQJOIN.p; }
 var loginScreenJ0 = loginScreen; loginScreen = function(note){ var r = loginScreenJ0.apply(this, arguments); if(!yqJoinTok()) return r;
-  yqJoinInfo().then(function(j){ var h = gate.querySelector(".lgh"); if(!h || gate.querySelector(".yqJn")) return; var d = document.createElement("div"); d.className = "sub yqJn"; d.style.cssText = "background:#e6f3dc;color:#1d5a0c;border-radius:12px;padding:10px 12px;margin-top:10px"; d.innerHTML = 'You are joining as <b></b>' + (j.field ? ' (phone)' : '') + '. Sign in, or create an account with your email, and it is ready.'; d.querySelector("b").textContent = j.name || j.role; h.appendChild(d); },
+  yqJoinInfo().then(function(j){ var h = gate.querySelector(".lgh"); if(!h || gate.querySelector(".yqJn")) return; var d = document.createElement("div"); d.className = "sub yqJn"; d.style.cssText = "background:#e6f3dc;color:#1d5a0c;border-radius:12px;padding:10px 12px;margin-top:10px"; d.innerHTML = 'You are joining YQI: <b></b>' + '. Sign in, or create an account with your email, and it is ready.'; d.querySelector("b").textContent = ({inspector: "Inspection only", barcode: "Barcode scanning only", yqview: "Full view"})[j.role] || j.name || j.role; h.appendChild(d); },
     function(e){ var h = gate.querySelector(".lgh"); if(!h || gate.querySelector(".yqJn")) return; var d = document.createElement("div"); d.className = "sub yqJn"; d.style.cssText = "background:#fde8e8;color:#9b1c1c;border-radius:12px;padding:10px 12px;margin-top:10px"; d.textContent = e.message; h.appendChild(d); try{ localStorage.removeItem("yqiJoin"); }catch(x){} });
   return r; };
 // someone who opened a join link: YQI notes which link (the owner's YQI then gives that access)
@@ -6978,7 +6978,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-220335", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-220702", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
