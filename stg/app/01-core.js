@@ -404,6 +404,7 @@ function afterLogin(u){
   try{ var qsid = (location.search.match(/[?&]qrlink=([A-Za-z0-9]{24,64})/) || [])[1]; if(qsid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ qrApprove(qsid); }, 1500); } }catch(e){}
   try{ setTimeout(function(){ try{ if(window.YQJOINCLAIM) YQJOINCLAIM(); if(EMAIL === OWNER_EMAIL && typeof yqJoinGrant === "function"){ yqJoinGrant(); setInterval(yqJoinGrant, 18e4); } }catch(e){} }, 9000); }catch(e){}
   if(window.YQAPKGO && window.YQAPKGO(u)) return;
+  try{ if(window.yqApkBootOff) yqApkBootOff(); }catch(e){}
   var lc = null; try{ lc = JSON.parse(lsGet("yqi_lc") || "null"); }catch(e){}
   var fresh = listMyWs().then(function(r){ if(!r.first && (LV === "qa" || LV === "auth")) lsSet("yqi_lc", JSON.stringify({v: 2, lv: LV, email: EMAIL, owner: OWNER, list: r.list, at: Date.now()})); return r; });
   var lp = (lc && lc.v === 2 && (lc.lv === "qa" || lc.lv === "auth") && lc.email === EMAIL && lc.list && lc.list.length && Date.now() - lc.at < 6 * 3600e3) ? loadEditors().then(function(){ OWNER = EMAIL === OWNER_EMAIL; var rl = OWNER ? "owner" : ISED ? "editor" : "viewer"; return {list: lc.list.map(function(w){ return Object.assign({}, w, {role: rl}); }), cached: 1}; }) : fresh;
@@ -431,7 +432,7 @@ function afterLogin(u){
   }).catch(function(e){ showGate('<h1>Could not load</h1><div class="sub">' + esc(errTxt(e)) + '</div><button id="yqO">Sign out</button>'); $("yqO").onclick = function(){ AUTH.signOut(); }; });
 }
 function lvWatch(){ var was = LV; try{ FS.collection("meta").doc("levels").onSnapshot(function(d){ var x = d.exists ? d.data() : {}; LEVELS = {m: x.m || {}, mg: x.mg || [], cu: x.cu || {}, rj: x.rj || {}, cw: x.cw || {}, du: x.du || {}, rl: x.rl || {}, hx: x.hx || {}}; if(lvOf(EMAIL) !== was){ lsSet("yqi_lc", ""); location.reload(); } }, function(){}); }catch(e){} }
-function guestScreen(u){ try{ if(HOMEON) showHome(false); }catch(e){} lvWatch();
+function guestScreen(u){ try{ if(window.yqApkBootOff) yqApkBootOff(); }catch(e){} try{ if(HOMEON) showHome(false); }catch(e){} lvWatch();
   FS.collection("people").doc(u.uid).get().then(function(d){ return d.exists ? d.data() : null; }).catch(function(){ return null; }).then(function(me){
     var e = (me && me.emp) || {}, rj = LEVELS.rj && LEVELS.rj[EMAIL] && LEVELS.rj[EMAIL] >= (e.at || 0);
     var st = (e.code || e.f) && !rj ? '<div class="sub" style="background:#fff6dc;color:#7a5600;border-radius:10px;padding:10px 12px">Your employee card is sent. Waiting for approval — this page opens by itself when it is approved.</div>' : rj ? '<div class="sub" style="background:#fde8e8;color:#9b1c1c;border-radius:10px;padding:10px 12px">Your employee card was not approved. Check your card photo and send it again.</div>' : '';
@@ -838,7 +839,7 @@ function boot(){
     if(/[?&]offline=1/.test(location.search) || window.YQNATIVE || lsGet("yqi_off") !== "0"){ try{ FS.settings({ignoreUndefinedProperties: true, merge: true, cacheSizeBytes: 60 * 1048576}); }catch(e){} try{ FS.enablePersistence({synchronizeTabs: true}).catch(function(){}); }catch(e){} }
     AUTH.onAuthStateChanged(function(u){
       if(started){ if(!u) location.reload(); return; }
-      if(!u){ lsSet("yqi_lc", ""); try{ localStorage.removeItem("yqi_frc"); }catch(e){} return loginScreen(); }
+      if(!u){ lsSet("yqi_lc", ""); try{ localStorage.removeItem("yqi_frc"); }catch(e){} try{ if(window.yqApkBootOff) yqApkBootOff(); }catch(e){} return loginScreen(); }
       if(!u.emailVerified) return verifyScreen(u);
       if(lsGet("yqi_admin") === "1"){ lsSet("yqi_admin", ""); EMAIL = String(u.email).toLowerCase(); return listMyWs().then(function(){ OWNER ? adminScreen() : afterLogin(u); }); }
       afterLogin(u); setTimeout(function(){ yqPwTempCheck(u); }, 2500); setTimeout(function(){ try{ if(window.yqApiPull) window.yqApiPull(true); }catch(e){} }, 9000);
@@ -848,7 +849,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-012743", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-021818", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

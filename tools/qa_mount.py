@@ -65,6 +65,26 @@ js = must(js, "const mine=INS.filter(i=>i.inspector===m.user&&i.status!=='New');
 js = must(js, "mine=INS.filter(i=>i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');", "mine=INS.filter(i=>!i.deleted&&i.inspector===ME.name&&i.status!=='New'&&i.type!=='BC');")
 js = must(js, "INS.filter(i=>i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length", "INS.filter(i=>!i.deleted&&i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length")
 
+# ---------- second list (22 Dec 2026)
+# remarks beside every OK / Not OK photo spot, and under each item's measurement table
+js = must(js, "${reqTag(i,k)}${RULE(k).ph!=='none'?photo(k):''}</div>`};", "${reqTag(i,k)}${RULE(k).ph!=='none'?photo(k):''}${_yqRmk(i,k)}</div>`};")
+js = must(js, "</tbody></table></div>`}).join('')}<div class=\"verdict\" style=\"margin-top:14px;background:${e.meas.res", "</tbody></table></div>${_yqRmk(i,'meas:'+it.id)}`}).join('')}<div class=\"verdict\" style=\"margin-top:14px;background:${e.meas.res")
+# measurement: actual size and size with shrinkage; before wash the readings are against the size with shrinkage
+js = must(js, "<h3 style=\"margin-top:14px\">${esc(it.id)} · ${esc(it.color)} · ${esc(it.size)}</h3><div class=\"scroll mt\">", "<h3 style=\"margin-top:14px\">${esc(it.id)} · ${esc(it.color)} · ${esc(it.size)}</h3>${_yqShrBar(i,it.id)}<div class=\"scroll mt\">")
+js = must(js, "<th class=\"num\">Std</th><th class=\"num\">Tol ±</th>", "${_yqShrTh(i,it.id)}<th class=\"num\">Tol ±</th>")
+js = must(js, "aria-label=\"${esc(p[0])} standard\"></td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[2]}\"", "aria-label=\"${esc(p[0])} actual size\"></td>${_yqShrTd(i,it.id,p)}<td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[2]}\"")
+js = must(js, "Then enter deviation from standard in inches (e.g. +0.5 or -0.25).", "Then enter the deviation in inches (e.g. +0.5 or -0.25) from the size marked ◎: the actual size for a product after wash, the size with shrinkage before wash.")
+# camera scanner: first QR or Barcode; barcode reads only on the red line, and a carton that stops on the line is read once
+js = must(js, "CS.det=new BarcodeDetector({formats:CSF.filter(f=>sup.includes(f))})", "CS.det=new BarcodeDetector({formats:csFm().filter(f=>sup.includes(f))})")
+js = must(js, "const R=await CS.det.detect(v);", "const R=csOnLine(await CS.det.detect(v),v);")
+js = must(js, "if(!last||now-last>700)", "if(!last||now-last>(CS.kind==='bc'?1200:700))")
+js = must(js, "d.id='csc';d.className='csc';", "d.id='csc';d.className='csc '+(CS.kind==='qr'?'k-qr':'k-bc');")
+js = must(js, "<div class=\"csc-frame\"></div>", "<div class=\"csc-frame\"><i class=\"csc-red\" aria-hidden=\"true\"></i></div><div class=\"csc-hint\">${CS.kind==='qr'?'Hold the QR code inside the square':'Let the barcode pass the red line. Each carton is read once.'}</div>")
+js = must(js, "+' · Barcode + QR';", "+' · '+(CS.kind==='qr'?'QR code':'Barcode');")
+# a photo taken during an inspection opens big when tapped, until the report is submitted (phone and PC)
+js = must(js, "return i&&isMobDev()&&!['Completed','Aborted'].includes(i.status)?i:null", "return i&&!['Completed','Aborted'].includes(i.status)?i:null")
+js = must(js, "<span>Draw on the photo to mark the defect</span>", "<span>Check the photo. Draw on it to mark the defect</span>")
+
 # the app is English; only the Guide has a language button (English, Roman Urdu and 19 more, texts from /api/gt)
 js = must(js, "<th>Check kiya</th>", "<th>Check</th>")
 js = must(js, "L2=a=>Array.isArray(a)?a[LG()==='ur'&&/^#guide/.test(location.hash||'')?1:0]:a;", "GTM={},gdOn=()=>S.gdl||/^#guide/.test(location.hash||''),L2=a=>{const p=Array.isArray(a),e=p?a[0]:a;if(!gdOn())return e;const l=LG();return l==='en'?e:l==='ur'?(p?a[1]:e):(GTM[l]||{})[e]||e};")

@@ -252,3 +252,23 @@
 @media(max-width:860px){.yqa .tzFlow{flex-wrap:wrap;gap:10px}.yqa .tzSt{flex:1 1 calc(50% - 10px)}.yqa .tzAr{display:none}.yqa .tzG2,.yqa .tzRc,.yqa .tzR3{grid-template-columns:minmax(0,1fr)}.yqa .tzBento{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.yqa .tzHero{grid-template-columns:minmax(0,1fr);padding:22px 18px;gap:18px;border-radius:22px}.yqa .tzGauge{justify-self:center}.yqa .tzGl{grid-template-columns:1fr 1fr}.yqa .tzFr{grid-template-columns:minmax(0,1fr) auto}.yqa .tzSb{grid-column:1/-1;order:3}.yqa .tzBig,.yqa .tzW2{grid-column:span 2}.yqa .tzB>b{font-size:32px}.yqa .tzBr b{font-size:48px}.yqa .tzRoom{padding:20px 16px;border-radius:22px}.yqa .tzK{grid-template-columns:repeat(2,minmax(0,1fr))}.yqa .tzK>div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}.yqa .tzK>div:nth-child(-n+2){border-top:0}.yqa .tzK>div:nth-child(even){border-left:1px solid rgba(255,255,255,.1)}.yqa .tzK b{font-size:30px}}
 .yqa .tzd4~.nxcs{display:none}
+/* ===== second list (22 Dec 2026) ===== */
+.yqa .yqrmb{margin:8px 0 0 6px}
+.yqa .yqrm{margin:10px 0 0}.yqa .yqrm textarea{min-height:64px}
+.yqa .yqshr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--sf)}
+.yqa .yqshrp{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;margin:0}.yqa .yqshrp input{width:78px;min-height:38px;text-align:center}
+.yqa .yqshrs{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}.yqa .yqshrs button{border:0;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;cursor:pointer;min-height:38px}.yqa .yqshrs button.on{background:var(--sky);color:var(--on)}
+.yqa .yqshr small{flex:1 1 220px;color:var(--mute);font-size:12.5px}
+.yqa th.yqtg{color:var(--sky)}.yqa td.yqsv{font-weight:700;white-space:nowrap;padding:0 10px}.yqa td.yqsv.yqtg{color:var(--sky)}
+.yqa .yqrmc h3{margin:0 0 8px}.yqa .yqrmi{padding:10px 0;border-top:1px solid var(--line)}.yqa .yqrmi:first-of-type{border-top:0}.yqa .yqrmi b{display:block;font-size:13px}.yqa .yqrmi p{margin:4px 0 0;white-space:pre-wrap}
+.yqa .yqbcr h2{margin:0}.yqa .yqbck{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}.yqa .yqbck>div{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.yqa .yqbck b{display:block;font:800 22px var(--fd)}.yqa .yqbck small{color:var(--mute);font-size:12px}.yqa .yqbck .bad b{color:var(--fail)}
+@media(max-width:700px){.yqa .yqbck{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.yqa .cskask{position:fixed;inset:0;z-index:10000;background:rgba(5,12,6,.62);display:grid;place-items:center;padding:18px}
+.yqa .cskb{width:min(420px,100%);background:var(--card);color:var(--ink);border-radius:22px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35)}.yqa .cskb h3{margin:0 0 4px;font:800 20px var(--fd)}.yqa .cskb p{margin:0 0 14px;color:var(--mute)}
+.yqa .cskg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.yqa .cskg button{display:grid;justify-items:center;gap:4px;padding:18px 10px;border:2px solid var(--line);border-radius:18px;background:var(--sf);color:var(--ink);font:inherit;cursor:pointer}.yqa .cskg button.on{border-color:var(--sky)}.yqa .cskg button b{font-size:16px}.yqa .cskg button small{color:var(--mute);font-size:12px}
+.yqa .cskb>.btn{width:100%}
+.yqa .csc.k-qr .csc-frame{left:50%;right:auto;width:min(66vw,320px);height:min(66vw,320px);top:24%;transform:translateX(-50%)}
+.yqa .csc.k-bc .csc-frame{left:6%;right:6%;top:36%;height:16%}
+.yqa .csc-red{display:none}.yqa .csc.k-bc .csc-red{display:block;position:absolute;left:4%;right:4%;top:50%;height:2px;margin-top:-1px;background:#ff3b2f;box-shadow:0 0 8px 1px rgba(255,59,47,.9)}
+.yqa .csc.f-ok.k-bc .csc-red{background:#8CC338;box-shadow:0 0 10px 2px rgba(140,195,56,.9)}
+.yqa .csc-hint{position:absolute;left:0;right:0;top:calc(36% - 34px);text-align:center;font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;pointer-events:none}.yqa .csc.k-qr .csc-hint{top:calc(24% - 34px)}

@@ -1,4 +1,4 @@
-name: YQI temporary passwords (owner requests)
+name: YQI temporary passwords and account deletes (owner requests)
 on:
   schedule:
     - cron: '*/5 * * * *'

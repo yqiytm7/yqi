@@ -26,3 +26,42 @@ for d in col.where("st", "==", "new").stream():
     except Exception as e:
         d.reference.update({"st": "err", "pw": "", "err": type(e).__name__ + ": " + str(e)[:160], "doneAt": now})
 print(f"requests: {n}, passwords set: {ok}")
+
+# Owner deletes someone's account (YQI · People, person panel · Delete account, 22 Dec 2026).
+# The app has already taken away the access; this deletes the sign-in and the person's profile (people/<uid> and what is under it).
+# Inspections, reports and chats stay as a record. The owner's own account is never deleted.
+dcol = db.collection("people").document(auth.get_user_by_email(OWNER).uid).collection("delReq")
+dn = dok = 0
+for d in dcol.where("st", "==", "new").stream():
+    dn += 1
+    x = d.to_dict() or {}
+    em = str(x.get("email", "")).strip().lower()
+    now = int(time.time() * 1000)
+    try:
+        if not em or "@" not in em:
+            raise ValueError("no email")
+        if em == OWNER:
+            raise ValueError("the owner's account cannot be deleted")
+        uids = []
+        try:
+            uids.append(auth.get_user_by_email(em).uid)
+        except auth.UserNotFoundError:
+            pass
+        for p in db.collection("people").where("email", "==", em).stream():
+            if p.id not in uids:
+                uids.append(p.id)
+        for uid in uids:
+            ref = db.collection("people").document(uid)
+            try:
+                db.recursive_delete(ref)
+            except Exception:
+                ref.delete()
+            try:
+                auth.delete_user(uid)
+            except auth.UserNotFoundError:
+                pass
+        d.reference.update({"st": "done", "doneAt": now, "n": len(uids)})
+        dok += 1
+    except Exception as e:
+        d.reference.update({"st": "err", "err": type(e).__name__ + ": " + str(e)[:160], "doneAt": now})
+print(f"delete requests: {dn}, accounts deleted: {dok}")
