@@ -6391,13 +6391,19 @@ function yqScorecard(){
     (J.ext || []).forEach(function(x){ add("e", x.customer, x.date, x.result, +x.count || 1); });
     (Q || []).forEach(function(x){ if(x.status !== "Completed" || (typeof qaIsProd === "function" && !qaIsProd(x))) return; var dt = x.done ? ymd(new Date(x.done)) : x.date; add("i", x.client, dt, x.result, 1); });
     (J.capa || []).forEach(function(x){ var c = canonC(x.customer); if(c && x.status !== "Closed") CAP[c] = (CAP[c] || 0) + 1; }); };
-  var use = function(j){ if(!j) return; var n = (j.ext || []).length + (j["int"] || []).length; if(n < NJ) return; NJ = n; J = {ext: j.ext || [], int: j["int"] || [], capa: j.capa && j.capa.length ? j.capa : J.capa}; };
+  var use = function(j){ if(!j) return; var n = (j.ext || []).length + (j["int"] || []).length; if(!n || n < NJ) return; NJ = n; J = {ext: j.ext || [], int: j["int"] || [], capa: j.capa && j.capa.length ? j.capa : J.capa}; };
   try{ use({ext: isRows("is_ext") || (HC && HC.ext) || [], int: isRows("is_int") || (HC && HC["int"]) || [], capa: CAPA || []}); }catch(e){}
-  Promise.all([depLoad(), tmo(scLimLoad(), 6000, {g: 95, y: 85, gap: 5})]).then(function(r){
-    D = r[0]; LIM = r[1] || {g: 95, y: 85, gap: 5}; build(); draw();
-    var redo = function(){ if(!W.isConnected) return; build(); var b = o.querySelector(".ycpBody"), y = b ? b.scrollTop : 0; draw(); if(b) b.scrollTop = y; };
-    if(typeof qaFetch === "function") tmo(qaFetch(), 30000, []).then(function(q){ if(q && q.length){ Q = q; redo(); } });
-    if(window.YQJDATA) Promise.resolve(window.YQJDATA()).then(function(j){ var n0 = NJ; use(j); if(NJ !== n0 || (j && j.capa && j.capa.length)) redo(); }).catch(function(){});
+  // the month totals are kept on this device, so the next time the scorecard opens at once and then brings itself up to date
+  var SCK = location.origin + "/__yqi_sc/v1/" + encodeURIComponent(EMAIL || "x"), FROMC = 0;
+  var scSave = function(){ try{ if(window.caches && NJ > 0) caches.open("yqi-sc-v1").then(function(c){ return c.put(SCK, new Response(JSON.stringify({at: Date.now(), B: B, CAP: CAP}), {headers: {"content-type": "application/json"}})); }).catch(function(){}); }catch(e){} };
+  var scRead = function(){ try{ if(!window.caches) return Promise.resolve(null); return caches.open("yqi-sc-v1").then(function(c){ return c.match(SCK); }).then(function(x){ return x ? x.json() : null; }).catch(function(){ return null; }); }catch(e){ return Promise.resolve(null); } };
+  Promise.all([depLoad(), tmo(scLimLoad(), 6000, {g: 95, y: 85, gap: 5}), tmo(scRead(), 3000, null)]).then(function(r){
+    D = r[0]; LIM = r[1] || {g: 95, y: 85, gap: 5};
+    if(NJ > 0){ build(); scSave(); } else if(r[2] && r[2].B && Date.now() - r[2].at < 30 * 864e5){ B = r[2].B; CAP = r[2].CAP || {}; NJ = 0.5; FROMC = r[2].at; }
+    draw();
+    var redo = function(){ if(!W.isConnected) return; if(NJ < 1 && FROMC) return; build(); FROMC = 0; scSave(); var b = o.querySelector(".ycpBody"), y = b ? b.scrollTop : 0; draw(); if(b) b.scrollTop = y; };
+    if(typeof qaFetch === "function") tmo(qaFetch(), 30000, []).then(function(q){ if(q && q.length){ Q = q; if(NJ >= 1) redo(); } });
+    if(window.YQJDATA) Promise.resolve(window.YQJDATA()).then(function(j){ var n0 = NJ; use(j); if(NJ >= 1 && (NJ !== n0 || FROMC || (j && j.capa && j.capa.length))){ FROMC = 0; build(); scSave(); var b = o.querySelector(".ycpBody"), y = b ? b.scrollTop : 0; draw(); if(b) b.scrollTop = y; } }).catch(function(){});
   }).catch(function(e){ W.innerHTML = '<div class="scE"></div>'; W.firstChild.textContent = "Could not load: " + errTxt(e); });
   var pct = function(p, f){ return p + f ? Math.round(p * 1000 / (p + f)) / 10 : null; };
   var cls = function(v){ return v == null ? "n" : v >= LIM.g ? "g" : v >= LIM.y ? "y" : "r"; };
@@ -6421,7 +6427,7 @@ function yqScorecard(){
         '<div class="scK"><div><span>Internal pass</span><b class="ch ' + cls(i) + '">' + show(i) + '</b></div><div><span>External pass</span><b class="ch ' + cls(e) + '">' + show(e) + '</b></div><div><span>Gap, internal minus external</span><b' + (i != null && e != null && i - e > LIM.gap ? ' style="color:var(--rT)"' : '') + '>' + (i != null && e != null ? (i - e > 0 ? "+" : "") + Math.round((i - e) * 10) / 10 : "—") + '</b></div><div><span>CAPA open</span><b>' + cap + '</b></div></div>' +
         '<div class="scWa"><span>Watch</span>' + (red.length ? red.map(function(z){ return esc(z.c) + ' ' + z.v + '%'; }).join(" · ") : "No red customer this month") + '</div>' +
         '<button type="button" data-scm="' + esc(q.id) + '">Open customers</button></div>'}; });
-    W.innerHTML = '<div class="scTop"><div><h2>Scorecard</h2><p class="scS">Each Sr Manager\'s customers from Deputation. Internal is our inspections, External is the buyer\'s and third party\'s.</p></div><div class="scBar">' + monthSel() + '</div></div>' + limBar() + '<div class="scG">' + cards.map(function(c){ return c.html; }).join("") + '</div>';
+    W.innerHTML = '<div class="scTop"><div><h2>Scorecard</h2><p class="scS">Each Sr Manager\'s customers from Deputation. Internal is our inspections, External is the buyer\'s and third party\'s.' + (FROMC ? ' Showing this device\'s copy from ' + new Date(FROMC).toLocaleString("en-GB", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}) + ', updating…' : '') + '</p></div><div class="scBar">' + monthSel() + '</div></div>' + limBar() + '<div class="scG">' + cards.map(function(c){ return c.html; }).join("") + '</div>';
     W.querySelector("#scMo").onchange = function(){ S.m = this.value; draw(); }; wireLim();
     W.querySelectorAll("[data-scm]").forEach(function(b){ b.onclick = function(){ S.mgr = b.dataset.scm; sheetStep(o, function(){ S.mgr = ""; draw(); }); draw(); try{ o.querySelector(".ycpBody").scrollTop = 0; }catch(e){} }; }); }
   function drawCust(){ var q = depGet(D, S.mgr); if(!q){ S.mgr = ""; return draw(); }
@@ -6781,7 +6787,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-192116", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-192452", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
