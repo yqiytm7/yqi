@@ -83,6 +83,8 @@ async function enter(db, u, b) {
       info.blocked = Date.now(); await db.batch([save(), db.prepare("DELETE FROM y1_sessions WHERE uid=?").bind(u.id), db.prepare("DELETE FROM y1_push WHERE uid=?").bind(u.id)]); throw new E("This ID is already used on another phone. The account is now blocked. Ask your admin to unblock it.", 403);
     }
   }
+  // a floor user (production) may be signed in on 2 computers at most; a third waits until one of them signs out (21 Dec 2026)
+  if (u.role === "production" && !mob) { const c = await db.prepare("SELECT COUNT(*) n FROM y1_sessions WHERE uid=? AND exp>?").bind(u.id, Date.now()).first(); if (c && c.n >= 2) throw new E("This floor is already signed in on 2 computers. Sign out on one of them first.", 403); }
   return session(db, u, mob);
 }
 // ---- fingerprint / face login (WebAuthn): the phone keeps the private key, the server only checks its signature ----
@@ -164,7 +166,7 @@ const putIns0 = (db, S, d) => db.prepare("INSERT INTO y1_recs(kind,id,seq,own,by
 const pkT = t => new Date(t + 5 * 36e5).toISOString().slice(5, 16).replace(/(\d\d)-(\d\d)T/, "$2/$1 ");
 async function offer(db, S, b) {
   const d = b.data || {}, o = b.offer || {}, n = v => Math.min(1e8, Math.max(0, Math.round(+v || 0))); if (!/^INS-\d\d-[A-Z0-9]{4,30}$/.test(d.id) || !["PFRI", "FRI", "RFRI", "TPR"].includes(d.type) || !Array.isArray(d.items) || !d.data) throw new E("Not valid");
-  for (const k of ["po", "client", "fac", "style", "office", "exec", "line", "no", "addr", "cat"]) d[k] = T(d[k], 160); if (!d.po || !d.client || !T(o.floor) || !n(o.qty) || !n(o.cartons) || !/^\d{4}-\d\d-\d\d$/.test(d.date)) throw new E("Fill floor, PO, customer, quantity, cartons and date"); if (JSON.stringify(d).length > 3e5) throw new E("Too big", 413);
+  for (const k of ["po", "client", "fac", "style", "office", "exec", "line", "no", "addr", "cat"]) d[k] = T(d[k], 160); if (!d.po || !d.client || !T(o.floor) || !n(o.qty) || !n(o.cartons) || !/^\d{4}-\d\d-\d\d$/.test(d.date)) throw new E("Fill floor, PO, customer, quantity, cartons and date"); if (S.u.role === "production") { const fl = T(JSON.parse(S.u.info || "{}").unit); if (fl && T(o.floor) !== fl) throw new E("You can offer inspections only for your own floor (" + fl + ")", 403); } if (JSON.stringify(d).length > 3e5) throw new E("Too big", 413);
   if (d.pos !== undefined) { if (!Array.isArray(d.pos) || d.pos.length < 2 || d.pos.length > 60) throw new E("Not valid"); d.pos = [...new Set(d.pos.map(x => T(x, 160)).filter(Boolean))]; if (d.items.some(x => !d.pos.includes(x.po))) throw new E("Not valid"); }
   for (const poNo of d.pos || [d.po]) { const own = d.pos ? d.items.filter(x => x.po === poNo) : d.items, oq = d.pos ? own.reduce((a, x) => a + n(x.avail), 0) : n(o.qty), r = await db.prepare("SELECT data FROM y1_recs WHERE kind='po' AND id=?").bind(poNo).first(), z = r && JSON.parse(r.data); if (z && z.cancel) throw new E("PO " + poNo + " is canceled", 409); const w = ["PFRI", "FRI"].includes(d.type) ? await packFree(db, z || {}) : packReady(z, packHrs(await cfgMain(db))); if (w && w.items) { const b = own.find(x => w.items[itKey(x)] != null && n(x.avail) > w.items[itKey(x)]); if (b) throw new E("Item " + b.id + ": only " + w.items[itKey(b)] + " pcs can be offered now.", 409); } if (w && oq > w.qty) throw new E((w.qty ? "Only " + w.qty + " pcs can be offered now." : w.used ? "Everything packed so far is already inspected or booked." : "This PO cannot be offered yet.") + (w.next ? " More at " + pkT(w.next) + " (" + w.hrs + " hours after packing)." : " Oracle shows " + w.total + " pcs packed."), 409); }
   if (await db.prepare("SELECT 1 k FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first()) throw new E("Try again", 409);
@@ -629,7 +631,7 @@ async function yqSso(db, req, ip) {
     else { const n0 = T(b.name || fb.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
       if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
       const info = { empid: "", unit: "", email: em, mobile: "", yqi: em, inv: 1 };
-      const nu = { id: "u" + rnd(8), username: em, name, role: iv.role, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, nu);
+      const nu = { id: "u" + rnd(8), username: em, name, role: iv.role, active: 0, pending: 1, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, nu);
       u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(nu.id).first(); await use(); } }
   if (!yrole && !(u && JSON.parse(u.info || "{}").inv)) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
   if (!u) {
@@ -638,7 +640,8 @@ async function yqSso(db, req, ip) {
     const info = { empid: "", unit: "", email: em, mobile: "", yqi: em }; if (yrole === "customer") info.brands = BR(cu);
     u = { id: "u" + rnd(8), username: em, name, role: yrole, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, u);
     u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first();
-  } else if (u.pending) await db.prepare("UPDATE y1_users SET pending=0, active=1 WHERE id=?").bind(u.id).run(), u.pending = 0, u.active = 1;
+  } else if (u.pending && yrole) await db.prepare("UPDATE y1_users SET pending=0, active=1 WHERE id=?").bind(u.id).run(), u.pending = 0, u.active = 1;
+  if (u.pending) throw new E("Your request is with the YQI owner. Your access opens after they press OK.", 403);
   if (!u.active) throw new E("Your QA account is switched off. Ask the QA admin.", 403);
   // an account YQI made (username = YQI e-mail) takes the person's YQI name while it has no inspections under its old name
   const nm = T(b.name).replace(/\s+/g, " "), inf = JSON.parse(u.info || "{}");
