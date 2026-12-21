@@ -189,3 +189,5 @@
 .yqa .nxPg{display:grid;gap:14px}.yqa .nxPg>.card{margin:0}.yqa .nxPgH{display:flex;gap:12px;justify-content:space-between;align-items:flex-end;flex-wrap:wrap}.yqa .nxPgH h1{margin:0}.yqa .nxPg h2{font-size:17px}.yqa .nxPg label{display:grid;gap:4px;font-weight:700;font-size:13px}.yqa .nxPg .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .yqa .nxPgT input{width:100%;min-width:90px;min-height:38px}.yqa .nxPgT td{padding:4px 6px}.yqa .nxPgT input.nxqi{min-width:80px;text-align:right}.yqa .nxPgE{border-color:var(--sky)!important;color:var(--sky)!important;font-weight:800}
 @media(max-width:820px){.yqa .nxPg .grid.g3{grid-template-columns:minmax(0,1fr)}}
+.yqa:not(.insp) .shell .tsHd h2{font-size:clamp(26px,3.2vw,40px)!important;line-height:1.08!important;font-family:'Inter Tight',Inter,Manrope,sans-serif!important}
+.yqa:not(.insp) .shell .nxPgH h1{font-size:24px!important}
