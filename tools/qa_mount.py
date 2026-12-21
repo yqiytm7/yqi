@@ -29,7 +29,9 @@ js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.to
 js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
 js = must(js, "TOKEN='';localStorage.removeItem('yqiTok');", "TOKEN='';")
 js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open('yqiqa',1)")
-js = must(js, "const isMobDev=()=>VAM||", "const isMobDev=()=>VAM||!!_yqO.mob;const _isMobDev0=()=>")
+js = must(js, "const isMobDev=()=>VAM||", "const isMobDev=()=>VAM||!!_yqO.mob||!!_yqO.apk;const _isMobDev0=()=>")
+# the phone app (apk) shows the phone screens to everyone, but the sign-in kind still follows the server (a manager's is a PC one)
+js = must(js, "if(TOKEN&&isMobDev()!==TOKEN.startsWith('m'))", "if(TOKEN&&(VAM||!!_yqO.mob)!==TOKEN.startsWith('m'))")
 js = must(js, "if(TOKEN&&c&&c.ME){", "if(TOKEN&&c&&c.ME&&(!_yqO.uid||c.ME.id===_yqO.uid)){")
 js = must(js, "if(!ME){document.body.classList.add('insp');if(!$('#lgw')){$('#view').innerHTML=V.login();lgInit()}return}",
           "if(!ME){_yqR.classList.add('insp');$('#view').innerHTML=V.login();_yqREL();return}")
@@ -51,6 +53,9 @@ js = must(js, "if(!h||h===bkHome()||h==='#dashboard'||h==='#mobile')return;", "i
 js = must(js, "rec.slice(0,12)", "rec.slice(0,S.axN||12)")
 # cartons of an offer are the cartons that can be opened now (available pieces / case pack), not the cartons of the whole order
 js = must(js, "cases:owCtn(x,x.qty||x.av)}", "cases:owCtn(x,x.av)||owCtn(x,x.qty),octn:owCtn(x,x.qty)}")
+# join links open YQI's own sign-in (not the old QA login at /qa/); YQI then gives the QA role from the link
+js = must(js, "const ivUrl=t=>location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;")
+js = must(js, "navigator.share({title:'YQI Inspections',text:'Create your YQI Inspections account',url:d.ivsh})", "navigator.share({title:'YQI',text:'Join YQI with this link',url:d.ivsh})")
 js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
@@ -123,6 +128,7 @@ V.login=m=>'<div class="card" style="margin:24px;text-align:center">'+(m?esc(m):
 _yqO.setToken=t=>{TOKEN=t};_yqO.go=h=>{location.hash=h};_yqO.render=()=>render();_yqO.hash=()=>_yqH;
 _yqO.reboot=async()=>{try{const b=await api('/boot');SYNC.online=true;SYNC.err='';loadData(b,true);await saveCache();startApp();flush()}catch(e){SYNC.online=false;paintSync()}};
 _yqO.stop=()=>{for(const [on,t,g,o] of _yqOFF)on.removeEventListener(t,g,o)};
+{const _lo0=logout;logout=async function(silent){if(!silent&&_yqO.signOut){if(OUT.length&&!confirm(OUT.length+' changes are not uploaded yet. Log out anyway? They stay on this device.'))return;try{if(ME&&OUT.length)await kvSet('hold:'+ME.id,{INS,CAPAS,POS,X,OUT})}catch(e){}_yqO.signOut();return}return _lo0.apply(this,arguments)}}
 """
 
 js = js.strip()

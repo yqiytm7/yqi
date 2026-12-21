@@ -150,3 +150,6 @@
 .lc9-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.lc9-ch{display:grid;justify-items:center;gap:2px;width:92px;padding:6px;border:2px solid var(--ok3);border-radius:12px;background:var(--card);text-align:center}.lc9-ch .lc9-sy{margin:0}.lc9-ch small{font-size:11px;line-height:1.2;color:var(--mute)}.lc9-ch.missing,.lc9-ch.changed{border-color:var(--bad3)}.lc9-ch.eye{border-color:var(--mute)}
 .lc9-more{margin-top:10px}.lc9-more summary{cursor:pointer;font-weight:600}.lc9-more li{margin:4px 0;font-size:14px}
 .lcd2 .lc3-sec:has(.lc3-g3),.lcd3 .lc3-sec:has(.lc3-g3),.lcd2 .lc3-lines,.lcd2 .lc3-flt,.lcd2 .lc3-leg,.lcd3 .lc3-lines,.lcd3 .lc3-flt,.lcd3 .lc3-leg,.lcd3 .lc3-two{display:none}
+/* the phone app (APK): QA alone, full screen. apkN = the YQI Inspections look (dark header, leaf logo), apkG = YQI green */
+:host(.yqApkH) .yqa{min-height:100dvh!important}:host(.yqApkH) .yqa.insp .phone.full{height:100dvh;max-width:none}:host(.yqApkH) .yqa.insp .mh{padding-top:max(10px,env(safe-area-inset-top))}
+:host(.apkN) .yqa.insp .mh,:host(.apkN) .yqa.insp .phone .sb,:host(.apkN) .yqa .nx5{background:#0C1A14!important}:host(.apkN) .yqa.insp .phone .mh img.l2{display:block}

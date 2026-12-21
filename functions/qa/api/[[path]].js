@@ -621,8 +621,17 @@ async function yqSso(db, req, ip) {
   const L = own ? null : await yqLevels(tok).catch(() => null);
   const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];
   const yrole = own ? "admin" : lv === "auth" || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
-  if (!yrole) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
   let u = await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first();
+  // a QA join link opened in YQI: the person gets the link's role (also without a YQI access level)
+  const ivt = typeof b.inv === "string" && /^[a-f0-9]{24}$/.test(b.inv) ? b.inv : "", iv = ivt && (!u || u.role === "yqview") ? await invGet(db, ivt) : null;
+  if (iv && iv.role !== "admin") { const use = async () => { iv.used = (iv.used || 0) + 1; iv.who = [...(iv.who || []), { n: T(b.name || fb.name || em, 60), at: Date.now() }].slice(-50); await kvPut(db, "inv:" + ivt, iv).run(); };
+    if (u) { const inf0 = JSON.parse(u.info || "{}"); inf0.inv = 1; await db.prepare("UPDATE y1_users SET role=?, info=? WHERE id=?").bind(iv.role, JSON.stringify(inf0), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); await use(); }
+    else { const n0 = T(b.name || fb.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
+      if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
+      const info = { empid: "", unit: "", email: em, mobile: "", yqi: em, inv: 1 };
+      const nu = { id: "u" + rnd(8), username: em, name, role: iv.role, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, nu);
+      u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(nu.id).first(); await use(); } }
+  if (!yrole && !(u && JSON.parse(u.info || "{}").inv)) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
   if (!u) {
     const n0 = T(b.name || fb.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
     if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
@@ -636,7 +645,7 @@ async function yqSso(db, req, ip) {
   if (nm && u.username === em && inf.yqi === em && lname(nm) !== u.lname && !(await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(nm)).first()) && !(await db.prepare("SELECT 1 k FROM y1_recs WHERE own=? LIMIT 1").bind(u.name).first())) {
     await db.prepare("UPDATE y1_users SET name=?, lname=? WHERE id=?").bind(nm, lname(nm), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); }
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
-  const s = await session(db, u, mob); return { token: s.token, me: s.me, mob };
+  const s = await session(db, u, mob); return { token: s.token, me: s.me, mob, joined: !!iv };
 }
 // YQI reads QA inspections for its own screens (home, search, CAPA, repacking): a small list, same rights as /boot
 async function yqIns(db, S) {
