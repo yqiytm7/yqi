@@ -5771,7 +5771,8 @@ var loginScreenF0 = loginScreen; loginScreen = function(note){ if(yqFloorTok()) 
   return r; };
 // ---------- QC and QA (21 Dec 2026): they work only in the YQI phone app. The web is not open for them ----------
 // QC = level qc; QA = level qa with no designation. Management (a designation), View only, Inspections only, Barcode only and Authorised keep the web
-function yqPhoneOnly(e){ e = String(e || EMAIL).toLowerCase(); if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return false; var l = lvOf(e); return l === "qc" || (l === "qa" && !roleOf(e)); }
+// phone-only (no web) for QC and QA: on staging only until the owner says yes for live
+function yqPhoneOnly(e){ if(!/^\/staging/.test(location.pathname)) return false; e = String(e || EMAIL).toLowerCase(); if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return false; var l = lvOf(e); return l === "qc" || (l === "qa" && !roleOf(e)); }
 function yqPhoneScreen(u){ try{ if(HOMEON) showHome(false); }catch(e){} try{ lvWatch(); }catch(e){} var qc = lvOf(EMAIL) === "qc";
   showGate('<div class="lgh" style="display:flex;flex-direction:column;align-items:center;text-align:center"><div class="lgo">' + LOGO_Q + '</div><h1>Your work is in the YQI phone app</h1><div class="sub"><b>' + esc(EMAIL) + '</b> · ' + (qc ? "QC" : "QA") + '<br>' + (qc ? "QC" : "QA") + ' inspections are done only in the YQI app on the phone. YQI on the web is not open for this account.</div></div>' +
     '<div class="row"><a href="https://github.com/yqiytm7/yqi/releases/download/app/YQI.apk" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#2a7d12;color:#fff;font-weight:700;text-decoration:none;width:100%">Download the YQI phone app</a></div><div class="row"><button class="g" id="yqO">Sign out</button></div>');
@@ -6880,7 +6881,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-235121", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-000404", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

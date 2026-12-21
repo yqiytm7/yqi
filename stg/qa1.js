@@ -4092,7 +4092,8 @@ function tsSumData(L){const sp=NXSP.find(x=>x[0]===(S.nxsp||'30'))||NXSP[2],td=d
  const late=op.filter(i=>['Assigned','Released'].includes(i.status)&&(i.date||'9')<td);
  const F=grp(flo,1),olF=(()=>{try{return _yqO.floors()||[]}catch(e){return[]}})(),allF=F.concat(olF.filter(f=>!F.some(o=>o.k===f)).map(f=>({k:f,n:0,p:0,f:0,o:0,r:0,h:[],m:0})));
  return{sp,td,D,pass,fail,rate:pc(pass,D.length),pcs:D.reduce((a,i)=>a+(availOf(i)||0),0),run:op.filter(i=>i.status==='In progress'),wait:op.filter(i=>i.status==='New'),withQa:op.filter(i=>['Assigned','Released'].includes(i.status)),late,F,allF,Q:grp(i=>i.inspector,1),C:grp(i=>i.client),days}}
-function tsSum(L){let x;try{x=tsSumData(L)}catch(e){console.warn(e);return''}const d=nxSd(),has=x.D.length>0,col=r=>r>=95?'var(--pass)':r>=85?'var(--amb)':'var(--fail)',N=nxN;
+const tsOnStg=()=>/^\/staging/.test(window.location.pathname);
+function tsSum(L){if(!tsOnStg())return'';let x;try{x=tsSumData(L)}catch(e){console.warn(e);return''}const d=nxSd(),has=x.D.length>0,col=r=>r>=95?'var(--pass)':r>=85?'var(--amb)':'var(--fail)',N=nxN;
  const tg=`<div class="tsP" role="group" aria-label="Period">${NXSP.map(p=>`<button type="button" class="${p===x.sp?'on':''}" data-nxsp="${p[0]}">${p[1]}</button>`).join('')}</div>`;
  const pick=nxStg()?`<div class="tsPick"><b>New designs for this summary. Only you see this choice, on staging:</b>${[['d1','1 · Front page'],['d2','2 · Factory map'],['d3','3 · Command center']].map(([k,l])=>`<button type="button" class="${d===k?'on':''}" data-nxsd="${k}">${l}</button>`).join('')}</div>`:'';
  const per=x.sp[0]==='td'?'today':x.sp[0]==='m'?'this month':'in the last '+x.sp[1],dt=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',year:'numeric'}).toUpperCase();
