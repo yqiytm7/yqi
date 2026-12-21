@@ -4081,7 +4081,6 @@ V.dashboard=()=>{if(can('orders')||can('assign'))nxOl();const L=nxLive(),td=ds(n
 
 /* ---------- Today: the whole picture on the front page (21 Dec 2026, second round). Three designs on staging; the owner picks one ---------- */
 const NXSP=[['td','Today',0],['7','7 days',7],['30','30 days',30],['m','This month',-1]];
-const nxStg=()=>/^\/staging/.test(window.location.pathname)&&ME&&ME.role==='admin';
 const tsUnit=f=>{const m=String(f||'').toUpperCase().match(/YTM\s*-?\s*(\d+)/);return m?'YTM-'+m[1]:'Other'};
 const tsFl=f=>{const u=tsUnit(f);return u==='Other'?String(f||'Not set'):String(f).replace(/^\s*YTM\s*-?\s*\d+\s*/i,'').trim()||String(f)};
 function tsSumData(L){const sp=NXSP.find(x=>x[0]===(S.nxsp||'30'))||NXSP[2],td=ds(new Date()),from=sp[2]<0?td.slice(0,8)+'01':sp[2]?ds(addDays(new Date(),-(sp[2]-1))):td,ok=i=>i.status==='Completed'&&insDay(i)>=from&&insDay(i)<=td;
@@ -4092,14 +4091,12 @@ function tsSumData(L){const sp=NXSP.find(x=>x[0]===(S.nxsp||'30'))||NXSP[2],td=d
  const F=grp(flo,1),olF=(()=>{try{return _yqO.floors()||[]}catch(e){return[]}})(),allF=F.concat(olF.filter(f=>!F.some(o=>o.k===f)).map(f=>({k:f,n:0,p:0,f:0,o:0,r:0,h:[],m:0})));
  return{sp,td,D,pass,fail,rate:pc(pass,D.length),pcs:D.reduce((a,i)=>a+(availOf(i)||0),0),run:op.filter(i=>i.status==='In progress'),wait:op.filter(i=>i.status==='New'),withQa:op.filter(i=>['Assigned','Released'].includes(i.status)),late,F,allF,Q:grp(i=>i.inspector,1),C:grp(i=>i.client),days}}
 const tsOnStg=()=>/^\/staging/.test(window.location.pathname);
-const TSD=[['d4','4 · Hero'],['d5','5 · Bento'],['d6','6 · Control room']];
-const tsSd=()=>{let d='d4';try{d=localStorage.getItem('yqiTodayD3')||'d4'}catch(e){}return TSD.some(x=>x[0]===d)?d:'d4'};
 const TSTC=['#2a7d12','#3b82f6','#f59e0b','#8b5cf6','#ec4899','#14b8a6','#ef4444','#64748b'];
 const tsRing=(p,sz,sw,c,bg)=>{const r=(sz-sw)/2,L=2*Math.PI*r,v=Math.max(0,Math.min(100,+p||0));return`<svg class="tzRing" viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${bg}" stroke-width="${sw}"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${(L*v/100).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg>`};
 const tsDonut=(A,sz)=>{const T=A.reduce((a,x)=>a+x[1],0)||1,r=sz/2-12,L=2*Math.PI*r;let o=0;return`<svg viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="16"/>${A.map((x,k)=>{const l=L*x[1]/T,s=`<circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${TSTC[k%TSTC.length]}" stroke-width="16" stroke-dasharray="${Math.max(0,l-2).toFixed(1)} ${L.toFixed(1)}" stroke-dashoffset="${(-o).toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/>`;o+=l;return s}).join('')}</svg>`};
-function tsSum(L,C){if(!tsOnStg())return'';let x;try{x=tsSumData(L)}catch(e){console.warn(e);return''}const d=tsSd(),has=x.D.length>0,col=r=>r>=95?'var(--pass)':r>=85?'var(--amb)':'var(--fail)',N=nxN,cv=k=>{try{return+(C||[]).find(c=>c[0]===k)[3]||0}catch(e){return 0}};
+function tsSum(L,C){if(!tsOnStg())return'';let x;try{x=tsSumData(L)}catch(e){console.warn(e);return''}const d='d4',has=x.D.length>0,col=r=>r>=95?'var(--pass)':r>=85?'var(--amb)':'var(--fail)',N=nxN,cv=k=>{try{return+(C||[]).find(c=>c[0]===k)[3]||0}catch(e){return 0}};
  const tg=`<div class="tsP" role="group" aria-label="Period">${NXSP.map(p=>`<button type="button" class="${p===x.sp?'on':''}" data-nxsp="${p[0]}">${p[1]}</button>`).join('')}</div>`;
- const pick=nxStg()?`<div class="tsPick"><b>New designs for this summary. Only you see this choice, on staging:</b>${TSD.map(([k,l])=>`<button type="button" class="${d===k?'on':''}" data-nxsd="${k}">${l}</button>`).join('')}</div>`:'';
+ const pick='';
  const per=x.sp[0]==='td'?'today':x.sp[0]==='m'?'this month':'in the last '+x.sp[1],dt=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',year:'numeric'});
  const low=x.F.filter(o=>o.n&&o.r<85),mood=!has?'No inspection finished '+per+' yet.':low.length?`${low.length} floor${low.length===1?' needs':'s need'} attention.`:x.fail?'Quality needs a look.':'Quality is on track.';
  const op=L.filter(i=>['New','Assigned','Released','In progress'].includes(i.status)),TY={};x.D.concat(op).forEach(i=>{const k=nxT(i)||i.type||'Other';TY[k]=(TY[k]||0)+1});const ty=Object.entries(TY).sort((a,b)=>b[1]-a[1]).slice(0,7);
@@ -4124,31 +4121,8 @@ function tsSum(L,C){if(!tsOnStg())return'';let x;try{x=tsSumData(L)}catch(e){con
   <div class="tzG2"><section class="card"><h3>Every floor ${per}</h3><p class="tzLg"><i class="p"></i>Passed <i class="f"></i>Failed <i class="o"></i>Open now</p>${x.F.slice(0,9).map(flRow).join('')||'<p class="muted">No floor work yet.</p>'}</section>
   <section class="card"><h3>Inspection types</h3><div class="tzDn">${tsDonut(ty,150)}<div>${tyL}</div></div><h3 style="margin-top:14px">Being checked now</h3>${lv||'<p class="muted">Nobody is checking right now.</p>'}</section></div>
   <section class="card"><h3>QA team ${per}</h3><div class="tzQg">${x.Q.slice(0,8).map(qaCard).join('')||'<p class="muted">No QA work yet.</p>'}</div></section>`}
- else if(d==='d5'){const bf=x.F.find(o=>o.n),bq=x.Q.find(o=>o.n);
-  body=`<div class="tzHd2"><div><p class="tzEye g"><i></i>Live · ${esc(dt)}</p><h2>${hl}</h2><p class="tzMood">${mood}</p></div>${tg}</div>
-  <div class="tzBento">
-  <div class="tzB tzBig"><small>Pass rate ${per}</small><div class="tzBr">${tsRing(has?x.rate:0,132,12,has?col(x.rate):'var(--line)','var(--line)')}<b>${has?x.rate+'%':'—'}</b></div><p>${N(x.pass)} passed · ${N(x.fail)} failed</p>${area('tzA5','#2a7d12')}</div>
-  <div class="tzB tzG"><span class="tzIc">${nxIc('ok')}</span><small>Done ${per}</small><b>${N(x.D.length)}</b><p>${N(x.pcs)} pcs checked</p></div>
-  <div class="tzB tzBl"><span class="tzIc">${nxIc('clk')}</span><small>Checking now</small><b>${N(x.run.length)}</b><p>${N(x.withQa.length)} more with QA</p></div>
-  <div class="tzB tzAm"><span class="tzIc">${nxIc('ppl')}</span><small>Need a QA</small><b>${N(x.wait.length)}</b><p>${N(x.late.length)} late</p></div>
-  <div class="tzB tzVi"><span class="tzIc">${nxIc('box')}</span><small>Ready to inspect</small><b>${N(cv('r'))}</b><p>orders packed</p></div>
-  <div class="tzB tzW2"><small>Done each day, last 30 days</small>${bars('tzBars')}<p class="tzLg"><i class="p"></i>Passed <i class="f"></i>Failed</p></div>
-  <div class="tzB tzTr"><small>Best floor</small><b class="tzTx">${bf?esc(tsFl(bf.k)):'—'}</b><p>${bf?esc(tsUnit(bf.k))+' · '+bf.r+'% · '+bf.n+' done':'Nothing finished yet'}</p><span class="tzCup" aria-hidden="true">🏆</span></div>
-  <div class="tzB tzTr"><small>Best QA</small><b class="tzTx">${bq?esc(bq.k):'—'}</b><p>${bq?bq.r+'% · '+bq.n+' done':'Nothing finished yet'}</p><span class="tzCup" aria-hidden="true">⭐</span></div>
-  <div class="tzB tzW2"><small>Floors</small>${x.F.slice(0,6).map(flRow).join('')||'<p class="muted">No floor work yet.</p>'}</div>
-  <div class="tzB tzW2"><small>Customers ${per}</small>${x.C.slice(0,5).map(o=>`<p class="tzCu">${nxAv(o.k)}<span>${esc(o.k)}</span><i><u style="width:${o.n/Math.max(1,...x.C.map(c=>c.n))*100}%"></u></i><b style="color:${col(o.r)}">${o.r}%</b></p>`).join('')||'<p class="muted">Nothing finished yet.</p>'}</div>
-  <div class="tzB tzW2"><small>Being checked now</small>${lv||'<p class="muted">Nobody is checking right now.</p>'}</div>
-  <div class="tzB tzW2"><small>Needs attention</small>${att}</div></div>`}
- else{
-  body=`<div class="tzRoom"><div class="tzRh"><div><p class="tzEye l"><i></i>Quality control room · ${esc(dt)}</p><h2>${hl}${has?` · <span>${x.rate}% passed</span>`:''}</h2></div>${tg}</div>
-  <div class="tzK">${[['Done',N(x.D.length),N(x.pcs)+' pcs'],['Pass rate',has?x.rate+'%':'—',N(x.pass)+' passed'],['Failed',N(x.fail),has?Math.round(x.fail/x.D.length*100)+'% of done':'none'],['Checking now',N(x.run.length),N(x.withQa.length)+' waiting with QA'],['Need a QA',N(x.wait.length),N(x.late.length)+' late'],['Ready to inspect',N(cv('r')),'orders packed']].map(([t,v,s])=>`<div><small>${t}</small><b>${v}</b><span>${s}</span></div>`).join('')}</div>
-  <div class="tzRc"><div class="tzRchart"><p class="tzRl">Inspections done each day · last 30 days</p>${area('tzA6','#b6f36a')}<div class="tzRx"><span>${esc(nxDay(x.days[0].d))}</span><span>${esc(nxDay(x.days[15].d))}</span><span>Today</span></div></div>
-  <div class="tzRside"><p class="tzRl">Inspection types</p>${ty.map(([k,v],j)=>`<p class="tzRt"><span>${esc(k)}</span><i><u style="width:${v/Math.max(1,ty[0][1])*100}%;background:${TSTC[j%TSTC.length]}"></u></i><b>${v}</b></p>`).join('')||'<p class="tzRm">No inspections yet.</p>'}</div></div>
-  <div class="tzR3"><div><p class="tzRl">Floors</p>${x.F.slice(0,7).map(o=>`<p class="tzRf"><span><b>${esc(tsFl(o.k))}</b><small>${esc(tsUnit(o.k))} · ${o.n} done · ${o.o} open</small></span><em style="color:${o.n?(o.r>=95?'#b6f36a':o.r>=85?'#fbbf24':'#f87171'):'#7d8f86'}">${o.n?o.r+'%':'—'}</em></p>`).join('')||'<p class="tzRm">No floor work yet.</p>'}</div>
-  <div><p class="tzRl">QA team</p>${x.Q.slice(0,7).map((o,k)=>`<p class="tzRf"><span><b>${k+1}. ${esc(o.k)}</b><small>${o.n} done · ${o.o} open${o.m?' · '+o.m+' min avg':''}</small></span><em style="color:${o.n?(o.r>=95?'#b6f36a':o.r>=85?'#fbbf24':'#f87171'):'#7d8f86'}">${o.n?o.r+'%':'—'}</em></p>`).join('')||'<p class="tzRm">No QA work yet.</p>'}</div>
-  <div><p class="tzRl">Live now</p>${x.run.slice(0,6).map(i=>`<a class="tzRf" href="#ins-${encodeURIComponent(i.id)}"><span><b>${esc(i.client||'—')}, ${esc(i.po||'')}</b><small>${esc(i.inspector||'')} · ${esc(i.offer&&i.offer.floor||i.fac||'')}</small></span><em>${nxProg(i)}%</em></a>`).join('')||'<p class="tzRm">Nobody is checking right now.</p>'}</div></div></div>`}
  return`<section class="tsW tzW tz${d}">${pick}${body}</section>`}
-_yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;if(b=t.closest('[data-nxsp]')){S.nxsp=b.dataset.nxsp;render()}else if(b=t.closest('[data-nxsd]')){try{localStorage.setItem('yqiTodayD3',b.dataset.nxsd)}catch(x){}render()}});
+_yqON('click',e=>{const t=e.target;if(!t.closest)return;const b=t.closest('[data-nxsp]');if(b){S.nxsp=b.dataset.nxsp;render()}});
 
 /* ---------- Inspections: a short list with the report beside it; "All columns" opens the full table ---------- */
 const _nxIns=V.inspections,NXTB=[['All',()=>1],['To assign',i=>i.status==='New'],['With QA',i=>['Assigned','Released','In progress'].includes(i.status)],['Failed',i=>i.status==='Completed'&&nxRes(i)==='Fail'],['Passed',i=>i.status==='Completed'&&nxRes(i)==='Pass'],['Closed',i=>['Aborted','Canceled','Rejected','Waived'].includes(i.status)]];
