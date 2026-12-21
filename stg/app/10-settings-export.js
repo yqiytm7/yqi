@@ -683,6 +683,7 @@ function yqScorecard(){
         FS.collection("meta").doc("scorecard").set({g: g, y: y, gap: p, at: Date.now(), by: EMAIL}).then(function(){ SCLIM = LIM = {g: g, y: y, gap: p}; try{ yqAct("update", "Scorecard", "Colour limits " + g + " / " + y + " / gap " + p, [], "sclim"); }catch(e){} toastQ("Limits saved ✓"); draw(); }).catch(function(e){ yqAsk(errTxt(e), {title: "Not saved", alert: 1}); }); }; }; };
   var monthSel = function(){ return '<select id="scMo" aria-label="Month">' + months.map(function(k){ return '<option value="' + k + '"' + (k === S.m ? " selected" : "") + '>' + mLbl(k) + '</option>'; }).join("") + '</select>'; };
   function draw(){ if(!W.isConnected) return; if(S.mgr) return drawCust();
+    if(NJ <= 0){ W.innerHTML = '<div class="scE"><b>Loading every inspection…</b><br>The first time on this device it can take up to a minute. The scorecard fills in by itself.</div>'; return; }
     var M = D.p.filter(function(q){ return q.l === 2; });
     if(!M.length){ W.innerHTML = '<div class="scE">No Sr Manager in Deputation yet. Add them in Settings › Deputation.</div>'; return; }
     var cards = M.map(function(q){ var cs = custOf(q), t = sum(cs, S.m), i = pct(t.ip, t["if"]), e = pct(t.ep, t.ef), n = t.ip + t["if"] + t.ep + t.ef, cap = cs.reduce(function(a, c){ return a + (CAP[c] || 0); }, 0), main = e != null ? e : i, k = cls(main);

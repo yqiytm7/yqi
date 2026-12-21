@@ -6412,6 +6412,7 @@ function yqScorecard(){
         FS.collection("meta").doc("scorecard").set({g: g, y: y, gap: p, at: Date.now(), by: EMAIL}).then(function(){ SCLIM = LIM = {g: g, y: y, gap: p}; try{ yqAct("update", "Scorecard", "Colour limits " + g + " / " + y + " / gap " + p, [], "sclim"); }catch(e){} toastQ("Limits saved ✓"); draw(); }).catch(function(e){ yqAsk(errTxt(e), {title: "Not saved", alert: 1}); }); }; }; };
   var monthSel = function(){ return '<select id="scMo" aria-label="Month">' + months.map(function(k){ return '<option value="' + k + '"' + (k === S.m ? " selected" : "") + '>' + mLbl(k) + '</option>'; }).join("") + '</select>'; };
   function draw(){ if(!W.isConnected) return; if(S.mgr) return drawCust();
+    if(NJ <= 0){ W.innerHTML = '<div class="scE"><b>Loading every inspection…</b><br>The first time on this device it can take up to a minute. The scorecard fills in by itself.</div>'; return; }
     var M = D.p.filter(function(q){ return q.l === 2; });
     if(!M.length){ W.innerHTML = '<div class="scE">No Sr Manager in Deputation yet. Add them in Settings › Deputation.</div>'; return; }
     var cards = M.map(function(q){ var cs = custOf(q), t = sum(cs, S.m), i = pct(t.ip, t["if"]), e = pct(t.ep, t.ef), n = t.ip + t["if"] + t.ep + t.ef, cap = cs.reduce(function(a, c){ return a + (CAP[c] || 0); }, 0), main = e != null ? e : i, k = cls(main);
@@ -6780,7 +6781,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261221-192017", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261221-192116", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
