@@ -26,6 +26,8 @@ js = scripts[1]
 
 # ---------- specific changes (on the original text)
 js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.token||''")
+# 22 Dec 2026: the QR page (qr.html) starts this with {pub: token}; the full report goes into this box, not over the whole page
+js = must(js, "const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};", "const put=h=>{_yqR.innerHTML=h+'<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>'};")
 js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
 js = must(js, "TOKEN='';localStorage.removeItem('yqiTok');", "TOKEN='';")
 js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open('yqiqa',1)")
@@ -56,7 +58,7 @@ js = must(js, "cases:owCtn(x,x.qty||x.av)}", "cases:owCtn(x,x.av)||owCtn(x,x.qty
 # join links open YQI's own sign-in (not the old QA login at /qa/); YQI then gives the QA role from the link
 js = must(js, "const ivUrl=t=>location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;")
 js = must(js, "navigator.share({title:'YQI Inspections',text:'Create your YQI Inspections account',url:d.ivsh})", "navigator.share({title:'YQI',text:'Join YQI with this link',url:d.ivsh})")
-js = must(js, "window.print()", "_yqPRINT()", 3)
+js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
 
@@ -143,7 +145,7 @@ PRE = r"""
 const _yqZ={classList:_yqR.classList,style:{},dataset:{},title:''};
 let _yqH='';const _yqHC=[];
 const location={get hash(){return _yqH},set hash(v){v=String(v==null?'':v);if(v&&v[0]!=='#')v='#'+v;if(v==='#')v='';if(v===_yqH)return;_yqH=v;setTimeout(()=>{for(const f of _yqHC){try{f()}catch(e){console.error(e)}}},0)},
- get search(){return ''},get pathname(){return '/qa/'},get origin(){return window.YQSRV||window.location.origin},get protocol(){return window.location.protocol},get host(){return this.origin.replace(/^https?:\/\//,'')},get href(){return this.origin+'/qa/'+_yqH},
+ get search(){return _yqO&&_yqO.pub?'?r='+_yqO.pub:''},get pathname(){return '/qa/'},get origin(){return window.YQSRV||window.location.origin},get protocol(){return window.location.protocol},get host(){return this.origin.replace(/^https?:\/\//,'')},get href(){return this.origin+'/qa/'+_yqH},
  reload(){if(_yqO.reload)_yqO.reload()}};
 const history={replaceState(s,t,u){u=String(u==null?'':u);const i=u.indexOf('#');_yqH=i>=0?u.slice(i):''},pushState(s,t,u){this.replaceState(s,t,u)},back(){},get state(){return null}};
 if(window.YQSRV){_yqSR.addEventListener('error',e=>{const t=e.target,s=t&&t.getAttribute&&t.getAttribute('src')||'';if(s.startsWith('/qa/'))t.setAttribute('src',window.YQSRV+s)},true);_yqSR.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/qa/"]');if(a)a.setAttribute('href',window.YQSRV+a.getAttribute('href'))},true)}

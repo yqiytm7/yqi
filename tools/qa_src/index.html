@@ -488,7 +488,7 @@ const pad=n=>String(n).padStart(2,'0');
 const today=new Date();
 const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const addD=(n)=>{const d=new Date(today);d.setDate(d.getDate()+n);return ds(d)};
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)};
+const toast=m=>{const t=$('#toast');if(!t)return;t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)};
 const ICON={
  dash:'<path d="M3 13h8V3H3zm10 8h8V11h-8zM3 21h8v-6H3zm10-18v6h8V3z"/>',
  po:'<path d="M6 2h9l5 5v15H6zM14 3v5h5M9 13h7M9 17h7"/>',
@@ -867,13 +867,35 @@ const repFull=id=>{
  <section>${H('INSPECTION DETAILS')}${X.map((x,k)=>`<div class="rsc"><h3 class="rd">${h-1}.${k+1}. ${esc(x[0]).toUpperCase()}</h3>${x[2]}</div>`).join('')}</section></div>`;
 };
 
-const repTop=i=>`<div class="top nobar"><div><h1>Inspection report</h1><p>${esc(i.id)} · ${i.date}</p></div><div class="row">${repSw()}<button class="btn" id="cpy">Copy summary</button><button class="btn pri" data-pdf="${esc(pdfName(i))}">Download PDF</button>${i.status==='Completed'&&(i.result||evalIns(i).overall)==='Pass'&&relSee()&&(relCan()||(i.rel&&!i.rel.cancel))?`<a class="btn${i.rel&&!i.rel.cancel?'':' pri'}" href="#rel-${esc(i.id)}">${i.rel&&!i.rel.cancel?'Release note '+esc(i.rel.no):'Make release note'}</a>`:''}${i.result==='Fail'&&!['inspector','customer'].includes(ME.role)?'<a class="btn red" href="#capa">Open CAPA</a>':''}</div></div>`;
+const repTop=i=>`<div class="top nobar"><div><h1>Inspection report</h1><p>${esc(i.id)} · ${i.date}</p></div><div class="row">${repSw()}<button class="btn" id="cpy">Copy summary</button><button class="btn" data-print>Print</button><button class="btn pri" data-pdf="${esc(pdfName(i))}">Download PDF</button>${i.status==='Completed'&&(i.result||evalIns(i).overall)==='Pass'&&relSee()&&(relCan()||(i.rel&&!i.rel.cancel))?`<a class="btn${i.rel&&!i.rel.cancel?'':' pri'}" href="#rel-${esc(i.id)}">${i.rel&&!i.rel.cancel?'Release note '+esc(i.rel.no):'Make release note'}</a>`:''}${i.result==='Fail'&&!['inspector','customer'].includes(ME.role)?'<a class="btn red" href="#capa">Open CAPA</a>':''}</div></div>`;
 const repSw=()=>`<label class="rsw"><input type="checkbox" data-repsw${repV()==='short'?' checked':''}><span aria-hidden="true"></span>Simplified version</label>`;
 const pdfName=i=>['YQI inspection report',i.no||i.id,i.client,i.po?'PO '+i.po:''].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,' ').slice(0,120);
-document.addEventListener('change',e=>{const c=e.target;if(c&&c.matches&&c.matches('[data-repsw]')){S.repv=c.checked?'short':'full';try{localStorage.yqiRepV=S.repv}catch(x){}render()}});
+document.addEventListener('change',e=>{const c=e.target;if(c&&c.matches&&c.matches('[data-repsw]')){S.repv=c.checked?'short':'full';try{localStorage.yqiRepV=S.repv}catch(x){}if(PUBTOK)pubPaint();else render()}});
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-pdf]');if(!b||b.disabled)return;e.preventDefault();const old=b.textContent;b.disabled=true;b.textContent='Getting photos…';
  try{await hydrate();await Promise.all([...document.querySelectorAll('img[data-pid]')].map(im=>im.complete&&im.naturalWidth?0:new Promise(r=>{im.addEventListener('load',r,{once:true});im.addEventListener('error',r,{once:true});setTimeout(r,15000)})))}catch(x){}
- b.disabled=false;b.textContent=old;const D=document,t0=D['title'];D['title']=b.dataset.pdf||t0;const back=()=>{D['title']=t0;removeEventListener('afterprint',back)};addEventListener('afterprint',back);setTimeout(back,6e4);window.print()});
+ b.textContent='Making PDF…';const host=b.closest('.pubm')||document.querySelector('.nxrep')||((document.querySelector('.rep')||{}).parentNode);
+ try{await pdfMake(host,b.dataset.pdf||'YQI inspection report');toast('PDF downloaded')}catch(x){console.warn(x);toast('The PDF could not be made. Check the internet and try again.')}
+ b.disabled=false;b.textContent=old});
+/* 22 Dec 2026: Download PDF makes a real PDF file (A4, one block after another, photos included) and saves it; Print is a separate button. */
+const PDFLIB=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+const ldJs=u=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('script'));document['head'].appendChild(s)});
+async function pdfLibs(){if(!window.html2canvas)await ldJs(PDFLIB[0]);if(!(window.jspdf&&window.jspdf.jsPDF))await ldJs(PDFLIB[1]);return[window.html2canvas,window.jspdf.jsPDF]}
+const pdfCss=()=>{let c=typeof YQACSS!=='undefined'?YQACSS:[...document['querySelectorAll']('style')].map(s=>s.textContent).join('\n');if(window.YQSRV)c=c.replace(/url\((.?)\/qa\//g,'url($1'+window.YQSRV+'/qa/');return c};
+async function pdfSave(blob,name){const N=window.YQNATIVE;if(N&&N.saveFile){const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(blob)});await N.saveFile({name,data:b64,mime:'application/pdf'});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document['body'].appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},6e4)}
+async function pdfMake(src,name){if(!src)throw new Error('nothing');const [h2c,JP]=await pdfLibs(),W=1040,f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;left:-12000px;top:0;width:'+W+'px;height:900px;border:0;visibility:hidden';document['body'].appendChild(f);
+ try{const d=f.contentDocument;d.open();d.write('<!doctype html><html><head><meta charset="utf-8"><style>'+pdfCss()+'</style><style>body{margin:0;background:#fff}.pdfv .phl,.pdfv img[data-pid]{animation:none!important}.pdfv .pubm{max-width:none;padding:0 4px}</style></head><body><div class="yqa pdfv" data-theme="light"><main class="pubm"></main></div></body></html>');d.close();
+  const m=d.querySelector('main');m.innerHTML=src.innerHTML;m.querySelectorAll('.nobar,.top,.nxrt,.pubbar,.pubdl,.bkbar,[data-pdf],[data-print],.rsw,script').forEach(x=>x.remove());
+  await Promise.all([...d.images].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,1e4)})));try{await d.fonts.ready}catch(e){}
+  const pdf=new JP({orientation:'l',unit:'pt',format:'a4'}),PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight(),M=22,CW=PW-2*M,k=CW/W,PHc=(PH-2*M-14)/k,blocks=[];
+  (function walk(el){for(const c of el.children){if(c.classList&&c.classList.contains('rep')&&c.children.length)walk(c);else blocks.push(c)}})(m);
+  let y=0,pg=1;const foot=()=>{pdf.setFontSize(8);pdf.setTextColor(120);pdf.text('YQI · '+name+' · page '+pg,M,PH-10)};
+  for(const b of blocks){if(!b.getBoundingClientRect().height)continue;const cv=await h2c(b,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false,windowWidth:W});const hp=cv.height/2;if(!hp)continue;
+   if(y>0&&y+hp>PHc&&hp<=PHc){foot();pdf.addPage();pg++;y=0}
+   let off=0;while(off<hp){const sl=Math.min(hp-off,PHc-y),c2=document.createElement('canvas');c2.width=cv.width;c2.height=Math.max(1,Math.round(sl*2));c2.getContext('2d').drawImage(cv,0,Math.round(off*2),cv.width,c2.height,0,0,cv.width,c2.height);
+    pdf.addImage(c2.toDataURL('image/jpeg',.88),'JPEG',M,M+y*k,CW,sl*k);off+=sl;y+=sl;if(off<hp-.5){foot();pdf.addPage();pg++;y=0}}
+   y+=8}
+  foot();await pdfSave(pdf.output('blob'),name.replace(/\.pdf$/i,'')+'.pdf')}finally{f.remove()}}
 const repV=()=>{if(!S.repv){try{S.repv=localStorage.yqiRepV}catch(e){}if(S.repv!=='full')S.repv='short'}return S.repv};
 V.report=id=>(repV()==='full'?repFull:repShort)(id);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-repv]');if(b){S.repv=b.dataset.repv;try{localStorage.yqiRepV=S.repv}catch(x){}render();return}
@@ -2695,6 +2717,8 @@ async function relDo(a){const id=(location.hash.match(/^#rel-(.+)$/)||[])[1];con
  try{const r=await api('/rel/'+encodeURIComponent(id),{method:'POST',body:JSON.stringify(b)});i.rel=r.rel;try{await saveCache()}catch(e){}toast(a==='make'?'Release note made':a==='erp'?'ERP numbers saved':a==='recv'?'Marked as received':'Note cancelled');render()}catch(e){toast(e.message||'Could not save')}}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rela]');if(b){e.preventDefault();relDo(b.dataset.rela)}});
 /* ----- public page: the QR opens here, no login, read only ----- */
+let PUBJ=null;function pubPaint(){if(!PUBJ)return;const {i,ban,put,shell}=PUBJ;let rep='';try{rep=dmyBan(i)+(repV()==='full'?repFull:repShort)(i.id)}catch(e){rep='<div class="card empty">The report could not be shown.</div>';console.warn(e)}
+ put(shell(`<div class="pubbar nobar">${repSw()}<span class="row"><button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-pdf="${esc(pdfName(i))}">Download PDF</button></span></div>${ban}${rep}`));try{hydrate()}catch(e){}}
 async function pubBoot(){document.documentElement.classList.add('pubv','rdy');try{const m=document.querySelector('meta[name=viewport]');if(m)m.setAttribute('content','width=1040')}catch(e){}let j,err='';
  try{const r=await fetch('/qa/api/pub/'+PUBTOK);j=await r.json().catch(()=>({}));if(!r.ok)err=j.error||'This QR is not valid'}catch(e){err='No internet. Try again.'}
  const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};
@@ -2703,10 +2727,8 @@ async function pubBoot(){document.documentElement.classList.add('pubv','rdy');tr
  X.cfg=[{...(j.cfg||{}),id:'main'}];INS=[j.ins];POS=j.po?[j.po]:[];ME={id:'',name:'',role:'public'};try{syncProgs()}catch(e){}
  const i=j.ins,R=i.rel||{},ok=j.kind==='report'||j.valid&&relOK(i);
  const ban=!ok?`<div class="pubb no"><b>NOT VALID</b><span>${R.cancel?'This release note was cancelled on '+tsFull(R.cancel.at)+(R.cancel.why?': '+esc(R.cancel.why):'')+'.':'This inspection is not a passed inspection any more.'} Do not receive goods with this paper.</span></div>`:j.kind==='note'&&R.recv?`<div class="pubb rc"><b>ALREADY RECEIVED</b><span>${tsFull(R.recv.at)}${R.recv.by?' by '+esc(R.recv.by):''}. This paper cannot be used again.</span></div>`:'';
- let rep='';try{rep=dmyBan(i)+repShort(i.id)}catch(e){rep='<div class="card empty">The report could not be shown.</div>';console.warn(e)}
- put(shell(`${ban}${rep}<div class="pubdl"><button type="button" class="btn pri" data-pdf="${esc(pdfName(i))}">Download PDF</button></div>`));
- document.title='Inspection report '+insNo(i);
- try{hydrate()}catch(e){}}
+ PUBJ={i,ban:ban||(j.kind==='note'&&ok?`<div class="pubb ok"><b>VALID RELEASE NOTE</b><span>These goods passed the inspection and can be received. The full inspection report is below.</span></div>`:''),put,shell};pubPaint();
+ document['title']='Inspection report '+insNo(i)}
 
 /* ===== v1.45 dummy reports: one passed report for each transfer inspection (PFRI, FRI, RFRI, TPR), to show the release note and QR until the ERP API is connected ===== */
 const DMY_T=['PFRI','FRI','RFRI','TPR'];
@@ -4716,6 +4738,7 @@ body .r39.rep.r39.rep h1,body .r39.rep.r39.rep h2,body .r39.rep.r39.rep h3,body 
 </style>
 <style>
 .rvs{display:inline-flex!important;width:auto}
+.pubbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:12px;position:sticky;top:0;z-index:5}.pubbar .row{display:flex;gap:8px}.pubb.ok{background:var(--passt);color:var(--pass)}
 .rsw{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;user-select:none;min-height:40px}.rsw input{position:absolute;opacity:0;width:1px;height:1px}.rsw span{width:38px;height:22px;border-radius:11px;background:var(--line,#cfd8d0);position:relative;transition:background .15s;flex:none}.rsw span::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}.rsw input:checked+span{background:#1F5A34}.rsw input:checked+span::after{transform:translateX(16px)}.rsw input:focus-visible+span{outline:2px solid #8CC338;outline-offset:2px}
 img[data-pid]:not([src]),img[data-pid].phl{color:transparent;font-size:0;min-height:90px;background:linear-gradient(90deg,#E7ECE7 25%,#F5F7F5 50%,#E7ECE7 75%) 0 0/200% 100%;animation:phsh 1.1s linear infinite;border-radius:6px}
 .thumbs img[data-pid]:not([src]),.thumbs img.phl{min-height:0}
