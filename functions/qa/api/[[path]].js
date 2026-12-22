@@ -49,8 +49,16 @@ async function session(db, u, mob) { const t = (mob ? "m" : "p") + rnd(32), now 
 async function auth(db, t) {
   if (!t || t.length > 200) return null; const h = await sha(t), u = await db.prepare("SELECT u.* FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first(); if (!u) return null;
   const mob = t[0] === "m", roles = await getRoles(db), role = mob ? NOROLE : roles[u.role] || { perms: {}, scope: "own" }; // a phone can only do its own inspections, whatever the role
-  return { h, u, mob, me: pub(u), roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
+  const names = await namesOf(db, u, roles);
+  return { h, u, mob, me: pub(u), names, roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
 }
+// 22 Dec 2026: an inspection can be given to the name that YQI shows for a person (saved at sign-in as info.yqn), which can differ from
+// the QA account's own name (for example "Hamza Khan" next to "Hamza Khan · yqi.ytm7"). That name counts as theirs too: always for the
+// owner and managers; for others only when no other active account that someone can sign in to (YQI e-mail) has that name.
+async function namesOf(db, u, roles) { const N = [u.name]; let i = {}; try { i = JSON.parse(u.info || "{}"); } catch (e) {} const y = T(i.yqn || "").replace(/\s+/g, " ");
+  if (!y || lname(y) === u.lname) return N; const r = (roles || {})[u.role] || {}, pm = r.perms || {}, office = u.role === "admin" || pm.assign === "edit" || pm.inspections === "edit";
+  if (!office) { const L = (await db.prepare("SELECT username,info FROM y1_users WHERE lname=? AND id<>? AND active=1").bind(lname(y), u.id).all()).results || []; if (L.some(x => { let f = {}; try { f = JSON.parse(x.info || "{}"); } catch (e) {} return !!(f.yqi || /@/.test(x.username || "") || f.email); })) return N; }
+  const n0 = (await db.prepare("SELECT name FROM y1_users WHERE lname=? AND active=1 LIMIT 1").bind(lname(y)).first()); N.push(n0 ? n0.name : y); return N; }
 const addUser = (db, u) => db.prepare("INSERT INTO y1_users(id,username,name,lname,role,active,pending,pw,info,created) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(u.id, u.username, u.name, lname(u.name), u.role, u.active, u.pending, u.pw, u.info, Date.now()).run();
 async function newUser(db, b, o) {
   const username = uname(b.username), name = T(b.name).replace(/\s+/g, " "); if (!name || !username) throw new E("Full name and email are needed"); if (!/^[^\s@<>"'&]+@[^\s@<>"'&]+\.[^\s@<>"'&]+$/.test(username)) throw new E("Write a correct email");
@@ -119,7 +127,7 @@ async function recs(db, S, since) {
     const cb = S.u.role === "customer" ? JSON.stringify((JSON.parse(S.u.info).brands || []).map(x => x.toLowerCase())) : null;
     const q = cb ? db.prepare("SELECT kind,data FROM y1_recs WHERE seq>?1 AND seq<=?2 AND (kind='cfg' OR (kind IN ('ins','po') AND (lower(trim(json_extract(data,'$.client'))) IN (SELECT value FROM json_each(?3)) OR lower(trim(json_extract(data,'$.recv'))) IN (SELECT value FROM json_each(?3)) OR lower(trim(json_extract(data,'$.provider'))) IN (SELECT value FROM json_each(?3))) AND json_extract(data,'$.deleted') IS NOT 1)) ORDER BY seq DESC").bind(since, top, cb)
       : all ? db.prepare("SELECT kind,data FROM y1_recs WHERE seq>?1 AND seq<=?2 AND kind IN (" + ks.map(k => "'" + k + "'").join() + ") ORDER BY seq DESC").bind(since, top)
-      : db.prepare("SELECT kind,data FROM y1_recs WHERE seq>?1 AND seq<=?2 AND (kind='cfg' OR (kind='ins' AND json_extract(data,'$.offer.uid')=?4) OR (kind IN ('ins','acc') AND own=?3) OR (kind='po' AND id IN (SELECT json_extract(data,'$.po') FROM y1_recs WHERE kind='ins' AND own=?3))) ORDER BY seq DESC").bind(since, top, S.me.name, S.u.id);
+      : db.prepare("SELECT kind,data FROM y1_recs WHERE seq>?1 AND seq<=?2 AND (kind='cfg' OR (kind='ins' AND json_extract(data,'$.offer.uid')=?4) OR (kind IN ('ins','acc') AND own IN (SELECT value FROM json_each(?3))) OR (kind='po' AND id IN (SELECT json_extract(data,'$.po') FROM y1_recs WHERE kind='ins' AND own IN (SELECT value FROM json_each(?3))))) ORDER BY seq DESC").bind(since, top, JSON.stringify(S.names || [S.me.name]), S.u.id);
     rows = (await q.all()).results;
   }
   for (const r of rows) out[r.kind].push(r.kind === "ins" && S.u.role !== "admin" && /"team"|"shadow"|"probs"|"asg"|"reopen"|alarm stopped by/.test(r.data) ? JSON.stringify(await scrubIns(JSON.parse(r.data), S, false)) : r.data); return { recs: "@recs", raw: "{" + KINDS.map(k => JSON.stringify(k) + ":[" + out[k].join() + "]").join() + "}", cursor: top, roles: S.roles, now: Date.now() };
@@ -141,12 +149,13 @@ async function purgeIns(db, S, id) {
 async function saveRec(db, S, kind, id, d) {
   if (!KINDS.includes(kind) || !id || id.length > 200 || !d || typeof d !== "object" || Array.isArray(d)) throw new E("Not valid"); if (String(kind === "po" ? d.po : d.id) !== id) throw new E("Not valid");
   const office = kind === "ins" ? S.can("inspections", "edit") || S.can("assign", "edit") : kind === "po" ? S.can("orders", "edit") || S.can("ta", "edit") : kind === "cfg" ? S.can("config", "edit") : kind === "rpt" ? S.can("analytics") : S.can(PK[kind], "edit");
-  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type) || d.inspector === S.me.name))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
+  const isMe = n => !!n && (S.names || [S.me.name]).includes(n);
+  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type) || isMe(d.inspector)))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
   let call = "", ev = "";
   if (kind === "ins") {
     const o = await db.prepare("SELECT own,data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(), old = o ? JSON.parse(o.data) : null, NID = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(), tm = old && old.bc && old.bc.team || {}, reo = !!(old && old.status === "Completed" && old.type === "BC" && d.type === "BC" && d.status === "In progress" && d.reopen && NID(d.reopen.qc) && NID(d.reopen.qc) === NID(tm.qc && tm.qc.id) && NID(d.reopen.op) === NID(tm.op && tm.op.id)), st = reo ? "In progress" : old && old.status; delete d.reopen; if (reo) { o.own = S.me.name; d.inspector = S.me.name; d.bc = old.bc; }
     // 22 Dec 2026: whoever an inspection is given to may do it, whatever their role (a sign-in that is not a phone one included)
-    const giv = !S.mob && !office && !["BC", "AC"].includes(d.type) && !!o && o.own === S.me.name && d.inspector === S.me.name, ph = S.mob || giv;
+    const giv = !S.mob && !office && !["BC", "AC"].includes(d.type) && !!o && isMe(o.own) && isMe(d.inspector), ph = S.mob || giv;
     if (!S.mob && !office && !["BC", "AC"].includes(d.type) && !giv) throw new E("This inspection is not assigned to you", 403);
     if (old && old.purged) return { ok: true, seq: ((await db.prepare("SELECT MAX(seq) m FROM y1_recs").first()) || {}).m || 0, now: Date.now(), purged: true };
     if ((["BC", "AC"].includes(d.type) || (old && ["BC", "AC"].includes(old.type))) && d.deleted && !(old && old.deleted) && S.u.role !== "admin") throw new E("Only the admin can delete a barcode report", 403);
@@ -157,12 +166,12 @@ async function saveRec(db, S, kind, id, d) {
     else if (d.deleted && d.del && !(old && old.deleted) && (old && old.status === "Completed")) throw new E("A finished report cannot be deleted", 409);
     if (ph) {
       if (S.u.role === "production") throw new E("Production can only offer inspections", 403);
-      if ((!o && !(["BC", "AC"].includes(d.type) && d.inspector === S.me.name)) || (o && o.own !== S.me.name) || d.inspector !== S.me.name) throw new E("This inspection is not assigned to you", 403);
+      if ((!o && !(["BC", "AC"].includes(d.type) && isMe(d.inspector))) || (o && !isMe(o.own)) || !isMe(d.inspector)) throw new E("This inspection is not assigned to you", 403);
       if (["Completed", "Canceled", "Rejected", "Waived"].includes(st) && d.status !== st) throw new E("This inspection is already closed", 409);
     } else {
       if (old && old.offer) { if (st === "Canceled" && d.status !== st) throw new E("Production took this offer back. Refresh the page.", 409); d.offer = { ...old.offer, why: T((d.offer || {}).why, 300) }; } else delete d.offer;
       if (!office && (!["BC", "AC"].includes(d.type) || d.inspector !== S.me.name || (o && o.own !== S.me.name))) throw new E("Your role cannot change this", 403); // accessories (barcode) inspections can be done on the PC by their own inspector
-      const selfDo = office && !["BC", "AC"].includes(d.type) && d.inspector === S.me.name && (!old || old.inspector === S.me.name); // 22 Dec 2026: the owner or a manager may do an inspection given to themselves (on the phone app their sign-in is not a phone one)
+      const selfDo = office && !["BC", "AC"].includes(d.type) && isMe(d.inspector) && (!old || isMe(old.inspector)); // 22 Dec 2026: the owner or a manager may do an inspection given to themselves (on the phone app their sign-in is not a phone one)
       if (["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type) && !selfDo) throw new E("Inspections are done on the phone only", 403);
       if (st === "Completed" && d.status !== st) throw new E("This report is already submitted. Refresh the page.", 409);
       if ((st === "In progress" && !["BC", "AC"].includes(d.type) && (!selfDo || ["New", "Assigned", "Released"].includes(d.status))) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
@@ -424,7 +433,10 @@ async function scrubIns(d, S, pub) {
 async function invGet(db, t) { if (!/^[a-f0-9]{24}$/.test(t)) return null; const iv = await kvGet(db, "inv:" + t, null); if (!iv || iv.off || iv.exp < Date.now() || (iv.max && (iv.used || 0) >= iv.max)) return null; return iv; }
 async function notify(db, name) {
   try {
-    const p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE u.name=? AND u.active=1").bind(name).first(); if (!p) return;
+    let p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE u.name=? AND u.active=1").bind(name).first();
+    // 22 Dec 2026: an inspection given to someone's YQI name reaches the phone of the account that signed in with that name, unless that exact name is someone else's own sign-in
+    if (!p) { const ex = await db.prepare("SELECT username,info FROM y1_users WHERE name=? AND active=1").bind(name).first(), xi = ex ? JSON.parse(ex.info || "{}") : {}; if (!(ex && (xi.yqi || xi.email || String(ex.username).includes("@")))) p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE json_extract(u.info,'$.yqn')=? AND u.active=1 ORDER BY p.at DESC").bind(name).first(); }
+    if (!p) return;
     const v = await vapid(db), e = o => b64(enc(JSON.stringify(o))), j = e({ typ: "JWT", alg: "ES256" }) + "." + e({ aud: new URL(p.ep).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "https://yqi-app.pages.dev" });
     const k = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]), g = b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, enc(j)));
     const r = await fetch(p.ep, { method: "POST", headers: { authorization: "vapid t=" + j + "." + g + ", k=" + v.pub, ttl: "86400", urgency: "high" } }); if (r.status === 404 || r.status === 410) await db.prepare("DELETE FROM y1_push WHERE uid=? AND ep=?").bind(p.uid, p.ep).run(); else if (!r.ok) console.log("push", r.status);
@@ -456,7 +468,7 @@ async function relAct(db, S, id, b) {
   const o = await db.prepare("SELECT own,data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(); if (!o) throw new E("Inspection not found", 404);
   const d = JSON.parse(o.data), office = S.can("inspections", "edit") || S.can("assign", "edit"), a = b && b.act; let R = d.rel || null;
   const prod = S.u.role === "production" && d.offer && d.offer.uid === S.u.id; // production that offered these goods may write the ERP transfer numbers
-  if (!office && !(o.own === S.me.name) && !(prod && a === "erp")) throw new E("Your role cannot do this", 403);
+  if (!office && !(S.names || [S.me.name]).includes(o.own) && !(prod && a === "erp")) throw new E("Your role cannot do this", 403);
   if (a === "make") {
     if (d.status !== "Completed" || d.result !== "Pass" || d.deleted) throw new E("Only a passed inspection gets a release note", 409);
     if (!R || R.cancel) R = d.rel = await relNew(db, S.me.name, d.rel && d.rel.cancel ? d.rel.no : "");
@@ -544,11 +556,11 @@ async function handle(req, env, u, ctx) {
   if (at("POST", "/me")) return J(await saveMe(db, S, await req.json()));
   if (at("GET", "/pushkey")) return J({ key: (await vapid(db)).pub });
   if (at("POST", "/push")) { const ep = String((await req.json()).endpoint || ""); let o; try { o = new URL(ep); } catch { throw new E("Not valid"); } if (!S.mob || o.protocol !== "https:" || o.port || !PUSHOK(o.hostname) || ep.length > 1000) throw new E("Not valid"); await db.batch([db.prepare("DELETE FROM y1_push WHERE ep=?").bind(ep), db.prepare("INSERT INTO y1_push(uid,ep,at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET ep=excluded.ep,at=excluded.at").bind(S.u.id, ep, Date.now())]); return J({ ok: true }); }
-  if (at("GET", "/ntf")) return J({ list: await kvGet(db, "ntf:" + S.me.name, []) }); if (at("POST", "/ntf/read")) { const L = await kvGet(db, "ntf:" + S.me.name, []); L.forEach(n => { n.r = 1; }); await kvPut(db, "ntf:" + S.me.name, L).run(); return J({ ok: true }); }
+  if (at("GET", "/ntf")) { const NL = []; for (const nn of (S.names || [S.me.name])) NL.push(...await kvGet(db, "ntf:" + nn, [])); NL.sort((a, b) => (b.at || 0) - (a.at || 0)); return J({ list: NL.slice(0, 60) }); } if (at("POST", "/ntf/read")) { for (const nn of (S.names || [S.me.name])) { const L = await kvGet(db, "ntf:" + nn, []); if (!L.length) continue; L.forEach(n => { n.r = 1; }); await kvPut(db, "ntf:" + nn, L).run(); } return J({ ok: true }); }
   if (at("GET", "/shadow")) { if (!isLead(S)) throw new E("Only leads can do shadow audits", 403); return J(await shadowFor(db, S.me.name, false)); }
   if (at("POST", "/shadow")) { if (!isLead(S)) throw new E("Only leads can do shadow audits", 403); const b = await req.json(), o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(String(b.id || "")).first(); if (!o) throw new E("Inspection not found", 404); const d = JSON.parse(o.data), A = {}; for (const k of ["sample", "dcl", "meas", "pack", "result"]) A[k] = ["Y", "N", "NA"].includes((b.ans || {})[k]) ? b.ans[k] : "NA"; d.shadow = { by: S.me.name, at: Date.now(), ans: A, agree: b.agree === "N" ? "N" : "Y", remark: String(b.remark || "").slice(0, 600) }; await putRow(db, "ins", d.id, d, S.me.name); if (d.inspector) await ntfAdd(db, d.inspector, { t: "Shadow audit done", b: S.me.name + " shadow-audited " + (d.no || d.id) + (d.shadow.agree === "N" ? " · does not agree with the result" : " · agrees"), h: "#report-" + d.id }); return J({ ok: true }); }
-  if (at("POST", "/cmt")) { const b = await req.json(), o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(String(b.id || "")).first(); if (!o) throw new E("Report not found", 404); const d = JSON.parse(o.data), text = String(b.text || "").replace(/\s+$/, "").slice(0, 1000); if (text.trim().length < 2) throw new E("Write the comment"); const isIns = d.inspector === S.me.name, cust = S.u.role === "customer" && (JSON.parse(S.u.info).brands || []).map(x => String(x).toLowerCase().trim()).includes(String(d.client || "").toLowerCase().trim()), mgr = S.u.role === "admin" || isLead(S) || ((S.roles[S.u.role] || {}).perms || {}).inspections === "edit"; if (!(isIns || cust || mgr)) throw new E("You cannot comment on this report", 403); const role = isIns ? "Inspector" : cust ? "Customer" : "QA manager"; d.cmts = [...(d.cmts || []), { by: S.me.name, role, at: Date.now(), text }].slice(-100); await putRow(db, "ins", d.id, d, S.me.name); const to = isIns ? [...new Set(d.cmts.filter(c => c.by !== S.me.name).map(c => c.by))] : d.inspector ? [d.inspector] : []; for (const n of to) await ntfAdd(db, n, { t: "New comment on " + (d.no || d.id), b: S.me.name + " (" + role + "): " + text.slice(0, 120), h: "#report-" + d.id }); return J({ ok: true, cmts: d.cmts }); }
-  if (at("GET", "/newest")) { const nl = (await kvGet(db, "ntf:" + S.me.name, [])).find(n => !n.r && Date.now() - n.at < 6e5); if (nl) return J({ title: nl.t, body: nl.b, h: nl.h }); const r = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own=? AND json_extract(data,'$.status') IN ('Assigned','Released') ORDER BY seq DESC LIMIT 1").bind(S.me.name).first(), d = r && JSON.parse(r.data); return J(d ? { id: d.id, type: d.type, client: d.client, po: d.po, fac: d.fac, date: d.date } : {}); }
+  if (at("POST", "/cmt")) { const b = await req.json(), o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(String(b.id || "")).first(); if (!o) throw new E("Report not found", 404); const d = JSON.parse(o.data), text = String(b.text || "").replace(/\s+$/, "").slice(0, 1000); if (text.trim().length < 2) throw new E("Write the comment"); const isIns = (S.names || [S.me.name]).includes(d.inspector), cust = S.u.role === "customer" && (JSON.parse(S.u.info).brands || []).map(x => String(x).toLowerCase().trim()).includes(String(d.client || "").toLowerCase().trim()), mgr = S.u.role === "admin" || isLead(S) || ((S.roles[S.u.role] || {}).perms || {}).inspections === "edit"; if (!(isIns || cust || mgr)) throw new E("You cannot comment on this report", 403); const role = isIns ? "Inspector" : cust ? "Customer" : "QA manager"; d.cmts = [...(d.cmts || []), { by: S.me.name, role, at: Date.now(), text }].slice(-100); await putRow(db, "ins", d.id, d, S.me.name); const to = isIns ? [...new Set(d.cmts.filter(c => c.by !== S.me.name).map(c => c.by))] : d.inspector ? [d.inspector] : []; for (const n of to) await ntfAdd(db, n, { t: "New comment on " + (d.no || d.id), b: S.me.name + " (" + role + "): " + text.slice(0, 120), h: "#report-" + d.id }); return J({ ok: true, cmts: d.cmts }); }
+  if (at("GET", "/newest")) { let nl = null; for (const nn of (S.names || [S.me.name])) { nl = (await kvGet(db, "ntf:" + nn, [])).find(n => !n.r && Date.now() - n.at < 6e5); if (nl) break; } if (nl) return J({ title: nl.t, body: nl.b, h: nl.h }); const r = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own IN (SELECT value FROM json_each(?)) AND json_extract(data,'$.status') IN ('Assigned','Released') ORDER BY seq DESC LIMIT 1").bind(JSON.stringify(S.names || [S.me.name])).first(), d = r && JSON.parse(r.data); return J(d ? { id: d.id, type: d.type, client: d.client, po: d.po, fac: d.fac, date: d.date } : {}); }
   if (at("GET", "/changes")) { if (S.later) S.later(tick(db)); return J(await recs(db, S, Number(u.searchParams.get("since")) || 0)); }
   if ((x = /^\/rec\/ins\/(.+)\/purge$/.exec(p)) && m === "POST") return J(await purgeIns(db, S, decodeURIComponent(x[1])));
   if ((x = /^\/rec\/(\w+)\/(.+)$/.exec(p)) && m === "PUT") return J(await saveRec(db, S, x[1], decodeURIComponent(x[2]), (await req.json()).data));
@@ -668,13 +680,14 @@ async function yqSso(db, req, ip) {
   const nm = T(b.name).replace(/\s+/g, " "), inf = JSON.parse(u.info || "{}");
   if (nm && u.username === em && inf.yqi === em && lname(nm) !== u.lname && !(await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(nm)).first()) && !(await db.prepare("SELECT 1 k FROM y1_recs WHERE own=? LIMIT 1").bind(u.name).first())) {
     await db.prepare("UPDATE y1_users SET name=?, lname=? WHERE id=?").bind(nm, lname(nm), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); }
+  { const inf2 = JSON.parse(u.info || "{}"); if (nm && inf2.yqn !== nm) { inf2.yqn = nm; await db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(inf2), u.id).run(); u.info = JSON.stringify(inf2); } } // 22 Dec 2026: the YQI name, see namesOf
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob, joined: !!iv };
 }
 // YQI reads QA inspections for its own screens (home, search, CAPA, repacking): a small list, same rights as /boot
 async function yqIns(db, S) {
   const own = S.mob || S.u.role === "customer" || (S.role.scope !== "all" && S.u.role !== "admin");
-  const q = own ? db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own=?").bind(S.me.name) : db.prepare("SELECT data FROM y1_recs WHERE kind='ins'");
+  const q = own ? db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND own IN (SELECT value FROM json_each(?))").bind(JSON.stringify(S.names || [S.me.name])) : db.prepare("SELECT data FROM y1_recs WHERE kind='ins'");
   const out = [];
   for (const r of (await q.all()).results) {
     let d; try { d = JSON.parse(r.data); } catch (e) { continue; }
