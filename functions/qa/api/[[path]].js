@@ -638,7 +638,8 @@ async function yqSso(db, req, ip) {
   const b = await req.json().catch(() => ({})), em = fb.email, own = em === YQ_OWNER;
   const L = own ? null : await yqLevels(tok).catch(() => null);
   const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];
-  const yrole = own ? "admin" : lv === "auth" || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
+  const rl = String((((L && L.rl) || {})[em]) || ""); // 22 Dec 2026: QA (phone app) and Inspections only are inspectors, Barcode only is barcode (was View only)
+  const yrole = own ? "admin" : lv === "auth" || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv === "qa" ? (!rl || rl === "insp" ? "inspector" : rl === "bc" ? "barcode" : "yqview") : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
   let u = await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first();
   // a QA join link opened in YQI: the person gets the link's role (also without a YQI access level)
   const ivt = typeof b.inv === "string" && /^[a-f0-9]{24}$/.test(b.inv) ? b.inv : "", iv = ivt && (!u || u.role === "yqview") ? await invGet(db, ivt) : null;

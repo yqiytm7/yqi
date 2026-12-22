@@ -6354,7 +6354,23 @@ function qaApi(path, opt, again){ opt = opt || {}; return qaSso(!!again).then(fu
 function qaUsers(force){ return QAU && !force ? Promise.resolve(QAU) : qaApi("/users").then(function(L){ QAU = L; return L; }); }
 function qaUserOf(em){ em = String(em || "").toLowerCase(); var h = function(k){ return (QAU || []).filter(function(u){ return String(u[k] || "").toLowerCase() === em; })[0]; }; return em ? h("yqi") || h("username") || h("email") : null; }
 // same rule as the server (yqSso): the access in YQI gives the work in QA inspection
-function qaMapLv(L, em){ var l = (L.m || {})[em] || "", d = (L.du || {})[em] || []; return l === "auth" || d.indexOf("lead") >= 0 || d.indexOf("somos") >= 0 ? "planner" : l === "qc" ? "inspector" : l && l !== "guest" ? "yqview" : (L.cu || {})[em] ? "customer" : ""; }
+// 22 Dec 2026: QA (phone app) and Inspections only are inspectors, Barcode only is barcode. Before, every "qa" level became
+// View only, so a QA's phone showed only barcode scanning and an inspection assigned on the web never appeared there.
+function qaMapLv(L, em){ var l = (L.m || {})[em] || "", d = (L.du || {})[em] || [], r = (L.rl || {})[em] || "";
+  if(l === "auth" || d.indexOf("lead") >= 0 || d.indexOf("somos") >= 0) return "planner";
+  if(l === "qc") return "inspector";
+  if(l === "qa") return !r || r === "insp" ? "inspector" : r === "bc" ? "barcode" : "yqview";
+  return l && l !== "guest" ? "yqview" : (L.cu || {})[em] ? "customer" : ""; }
+// owner's PC, once per opening: a QA account that the old rule left on View only gets the work its access gives (only View only is
+// changed, and only to QA or Barcode only; any other choice made in QA inspection stays)
+var QAFIX = 0;
+function qaRoleFix(){ if(!OWNER || QAFIX) return; QAFIX = 1;
+  qaUsers(true).then(function(){ var E = {}; [LEVELS.m, LEVELS.du].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); });
+    return Object.keys(E).filter(function(em){ return em !== OWNER_EMAIL; }).reduce(function(p, em){ return p.then(function(n){ var u = qaUserOf(em), r = qaMapLv(LEVELS, em);
+      if(!u || u.role !== "yqview" || (r !== "inspector" && r !== "barcode")) return n;
+      return qaApi("/users/" + u.id, {method: "PUT", body: {role: r}}).then(function(){ u.role = r; return n + 1; }, function(){ return n; }); }); }, Promise.resolve(0)); })
+  .then(function(n){ if(n) toastQ(n + (n === 1 ? " person" : " people") + " now get their assigned inspections in the phone app"); }, function(){ QAFIX = 0; }); }
+var loadEditorsQa0 = loadEditors; loadEditors = function(){ return loadEditorsQa0.apply(this, arguments).then(function(r){ if(OWNER) setTimeout(qaRoleFix, 5000); return r; }); };
 var QARN = {admin: "Admin", planner: "Quality management", inspector: "QA", yqview: "View only", production: "Production", customer: "Customer", barcode: "Barcode only", prodinsp: "Product inspector", accinsp: "Accessories inspector"};
 function qaRoleSync(old){ var E = {}; [old.m, LEVELS.m, old.du, LEVELS.du, old.cu, LEVELS.cu].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); }); var C = Object.keys(E).filter(function(e){ return e !== OWNER_EMAIL && qaMapLv(old, e) !== qaMapLv(LEVELS, e); }); if(!C.length) return Promise.resolve(0);
   return qaUsers(true).then(function(){ return C.reduce(function(p, em){ return p.then(function(n){ var u = qaUserOf(em), r = qaMapLv(LEVELS, em); if(!u || u.role === "admin" || u.role === "production") return n; var b = r ? {role: r, active: true} : {active: false}; return qaApi("/users/" + u.id, {method: "PUT", body: b}).then(function(){ if(r) u.role = r; u.active = !!r; return n + 1; }); }); }, Promise.resolve(0)); }); }
@@ -6916,7 +6932,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-151944", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-163422", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
