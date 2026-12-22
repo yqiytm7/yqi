@@ -55,7 +55,9 @@ async function auth(db, t) {
 // 22 Dec 2026: an inspection can be given to the name that YQI shows for a person (saved at sign-in as info.yqn), which can differ from
 // the QA account's own name (for example "Hamza Khan" next to "Hamza Khan · yqi.ytm7"). That name counts as theirs too: always for the
 // owner and managers; for others only when no other active account that someone can sign in to (YQI e-mail) has that name.
-async function namesOf(db, u, roles) { const N = [u.name]; let i = {}; try { i = JSON.parse(u.info || "{}"); } catch (e) {} const y = T(i.yqn || "").replace(/\s+/g, " ");
+async function namesOf(db, u, roles) { const N = [u.name]; let i = {}; try { i = JSON.parse(u.info || "{}"); } catch (e) {} let y = T(i.yqn || "").replace(/\s+/g, " ");
+  // a sign-in made before the YQI name was saved: the name given at sign-up was "<YQI name> · <e-mail start>", so the YQI name is the part before " · "
+  if (!y) { const mm = /^(.+) · ([^·]+)$/.exec(u.name || ""), es = String(i.yqi || i.email || u.username || "").split("@")[0]; if (mm && es && T(mm[2]) === T(es)) y = T(mm[1]); }
   if (!y || lname(y) === u.lname) return N; const r = (roles || {})[u.role] || {}, pm = r.perms || {}, office = u.role === "admin" || pm.assign === "edit" || pm.inspections === "edit";
   if (!office) { const L = (await db.prepare("SELECT username,info FROM y1_users WHERE lname=? AND id<>? AND active=1").bind(lname(y), u.id).all()).results || []; if (L.some(x => { let f = {}; try { f = JSON.parse(x.info || "{}"); } catch (e) {} return !!(f.yqi || /@/.test(x.username || "") || f.email); })) return N; }
   const n0 = (await db.prepare("SELECT name FROM y1_users WHERE lname=? AND active=1 LIMIT 1").bind(lname(y)).first()); N.push(n0 ? n0.name : y); return N; }
@@ -435,7 +437,7 @@ async function notify(db, name) {
   try {
     let p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE u.name=? AND u.active=1").bind(name).first();
     // 22 Dec 2026: an inspection given to someone's YQI name reaches the phone of the account that signed in with that name, unless that exact name is someone else's own sign-in
-    if (!p) { const ex = await db.prepare("SELECT username,info FROM y1_users WHERE name=? AND active=1").bind(name).first(), xi = ex ? JSON.parse(ex.info || "{}") : {}; if (!(ex && (xi.yqi || xi.email || String(ex.username).includes("@")))) p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE json_extract(u.info,'$.yqn')=? AND u.active=1 ORDER BY p.at DESC").bind(name).first(); }
+    if (!p) { const ex = await db.prepare("SELECT username,info FROM y1_users WHERE name=? AND active=1").bind(name).first(), xi = ex ? JSON.parse(ex.info || "{}") : {}; if (!(ex && (xi.yqi || xi.email || String(ex.username).includes("@")))) p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE (json_extract(u.info,'$.yqn')=? OR u.name LIKE ? ESCAPE '!') AND u.active=1 ORDER BY p.at DESC").bind(name, name.replace(/[!%_]/g, "!$&") + " · %").first(); }
     if (!p) return;
     const v = await vapid(db), e = o => b64(enc(JSON.stringify(o))), j = e({ typ: "JWT", alg: "ES256" }) + "." + e({ aud: new URL(p.ep).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "https://yqi-app.pages.dev" });
     const k = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]), g = b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, enc(j)));

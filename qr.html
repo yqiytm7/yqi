@@ -49,13 +49,16 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
 .wait{text-align:center;padding:40px 20px;color:var(--mut)}
 @media(max-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:minmax(0,1fr)}.res{justify-self:start}}
 @media print{.band{padding-bottom:18px}main{margin-top:12px}.act{display:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}}
+main#m.full{max-width:1180px}
+.qafull{display:block;min-height:60vh}
 </style>
 </head>
 <body>
 <header class="band"><div class="in"><img src="icon-192.png" alt="YQI"><div><b>YQI</b><small>Yunus Quality Intelligence</small></div></div></header>
+<script>var QAJS = "qa1.js?v=20261222-191300";</script>
 <main id="m"><div class="card wait">Opening the report…</div></main>
 <script>
-(function(){
+window.qrSimple = function(){
   var SRV = /\.github\.io$/.test(location.hostname) ? "https://yqi-app.pages.dev" : "";
   var q = location.search.match(/[?&](?:t|r)=([a-f0-9]{32})/), tok = q ? q[1] : "", M = document.getElementById("m");
   var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
@@ -90,6 +93,22 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;
     document.getElementById("pr").onclick = function(){ window.print(); };
     M.addEventListener("click", function(e){ var im = e.target.closest && e.target.closest(".ph img"); if(!im) return; var b = document.createElement("div"); b.className = "big"; b.innerHTML = '<img alt="Photo" src="' + im.src + '">'; b.onclick = function(){ b.remove(); }; document.body.appendChild(b); });
   }).catch(function(e){ fail(navigator.onLine ? (e && e.message || "This QR is not valid") : "No internet. Try again."); });
+};
+</script>
+<script>
+/* 22 Dec 2026: every QR (report or release note) opens the full YQI report with photos, the Simplified version switch, Print and Download PDF.
+   The short card below is kept only for when the full report cannot load. */
+(function(){
+  var q = location.search.match(/[?&](?:t|r)=([a-f0-9]{32})/), tok = q ? q[1] : "", M = document.getElementById("m");
+  if(!tok) return window.qrSimple();
+  if(/\.github\.io$/.test(location.hostname)){ window.YQSRV = "https://yqi-app.pages.dev"; var f0 = window.fetch.bind(window); window.fetch = function(u, o){ if(typeof u === "string" && u.indexOf("/qa/api") === 0) u = window.YQSRV + u; return f0(u, o); }; }
+  var done = false, simple = function(){ if(done) return; done = true; window.qrSimple(); };
+  var s = document.createElement("script"); s.src = QAJS; s.onerror = simple;
+  s.onload = function(){ try{ if(!window.yqQAStart) return simple(); var h = document.createElement("div"); h.className = "qafull"; M.innerHTML = ""; M.appendChild(h); M.classList.add("full"); done = true;
+    window.yqQAStart(h, {pub: tok, token: "", mob: false, apk: false, uid: "", drop: [], relogin: function(){}, reload: function(){ location.reload(); }, repack: function(){}, appSettings: function(){}, leave: function(){}});
+    setTimeout(function(){ var sr = h.shadowRoot; if(!sr || !sr.querySelector(".pubm")){ done = false; simple(); } }, 20000);
+  }catch(e){ console.warn(e); done = false; simple(); } };
+  document.head.appendChild(s);
 })();
 </script>
 </body>
