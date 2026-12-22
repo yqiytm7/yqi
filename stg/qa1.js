@@ -2187,7 +2187,7 @@ const QR=(()=>{const EC=[10,16,26,18,24,16,18,22,22,26],NB=[1,1,1,2,2,4,4,4,5,5]
  function svg(text,px){const M=make(text),N=M.length;let d='';M.forEach((r,y)=>r.forEach((c,x)=>{if(c)d+=`M${x+4},${y+4}h1v1h-1z`}));return`<svg class="qrc" viewBox="0 0 ${N+8} ${N+8}" width="${px||160}" height="${px||160}" role="img" aria-label="QR code" shape-rendering="crispEdges"><rect width="${N+8}" height="${N+8}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
  return{make,svg}})();
 const PUBTOK=(()=>{try{const t=new URLSearchParams(location.search).get('r')||'';return /^[a-f0-9]{32}$/.test(t)?t:''}catch(e){return''}})();
-const relUrl=R=>location.origin+'/qa/?r='+R.tok;
+const relUrl=R=>location.origin+'/qr?t='+R.tok;
 const relOK=i=>!!(i&&i.rel&&!i.rel.cancel&&i.status==='Completed'&&!i.deleted&&(i.result||evalIns(i).overall)==='Pass');
 const relCan=()=>!!ME&&!['customer','production','public'].includes(ME.role);
 const relSee=()=>!!ME&&!['customer','public'].includes(ME.role);
@@ -2284,7 +2284,7 @@ const _render46=render;render=function(){_render46();try{addBack()}catch(e){}};
 
 /* ===== v1.47 every completed report carries a QR: anyone scans it and sees the report, with Download PDF ===== */
 const qrOf=i=>i&&i.status==='Completed'&&!i.deleted&&i.qr&&i.qr.tok?i.qr.tok:'';
-const qrBox=(i,sz)=>{const t=qrOf(i);return t?`<div class="qrb">${QR.svg(location.origin+'/qa/?r='+t,sz)}<small>Scan for<br>digital report</small></div>`:''};
+const qrBox=(i,sz)=>{const t=qrOf(i);return t?`<div class="qrb">${QR.svg(location.origin+'/qr?t='+t,sz)}<small>Scan for<br>digital report</small></div>`:''};
 const qrStamp=(i,res,day)=>{const ok=res==='Pass';return`<div class="qst ${ok?'ok':'no'}"><b>${ok?'PASS':'FAIL'}</b><small>${ok?'PASSED':'FAILED'} BY QA${day?' · '+esc(day):''}</small></div>`};
 const QRASK={};
 async function qrNeed(i){if(!i||qrOf(i)||i.status!=='Completed'||i.deleted||PUBTOK||QRASK[i.id]||!TOKEN)return;QRASK[i.id]=1;try{const r=await api('/qr/'+encodeURIComponent(i.id),{method:'POST',body:'{}'});if(r.qr){i.qr=r.qr;try{await saveCache()}catch(e){}render()}}catch(e){}}

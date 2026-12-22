@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e240e">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>YQI · Inspection report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@700;800&display=swap">
+<style>
+/* YQI's own page for the QR code printed on an inspection report or a release note (22 Dec 2026) */
+:root{--bg:#f2f5ee;--card:#fff;--ink:#16230f;--mut:#5f6f57;--line:rgba(22,40,12,.12);--green:#2a7d12;--greent:#e6f3dc;--red:#c4302b;--redt:#fdeaea;--amb:#8a5200;--ambt:#fdf3e2;--band:#0e240e;--lime:#b6f36a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Manrope,"Segoe UI",Roboto,Arial,sans-serif}
+.band{background:linear-gradient(135deg,#1d3a1f,var(--band));color:#eef5ea;padding:18px 20px 64px}
+.band .in{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.band img{width:44px;height:44px;border-radius:12px;background:#fff}
+.band b{display:block;font:800 18px "Inter Tight",Inter,sans-serif;letter-spacing:-.01em}
+.band small{color:#b9cdb0;font-size:13px}
+main{max-width:860px;margin:-46px auto 40px;padding:0 16px;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;box-shadow:0 10px 26px -20px rgba(20,40,10,.35)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.hero h1{margin:0;font:800 24px/1.2 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.hero p{margin:4px 0 0;color:var(--mut)}
+.res{min-width:120px;text-align:center;border-radius:16px;padding:12px 16px;font:800 26px "Inter Tight",Inter,sans-serif}
+.res small{display:block;font:600 12px Inter,sans-serif;opacity:.8}
+.res.pass{background:var(--greent);color:var(--green)}.res.fail{background:var(--redt);color:var(--red)}.res.oth{background:#eef1ea;color:var(--mut)}
+.ban{border-radius:16px;padding:14px 18px;font-weight:600}
+.ban b{display:block;font:800 18px "Inter Tight",Inter,sans-serif}
+.ban.no{background:var(--redt);color:var(--red);border:1px solid rgba(196,48,43,.25)}
+.ban.rc{background:var(--ambt);color:var(--amb);border:1px solid rgba(138,82,0,.25)}
+.ban.ok{background:var(--greent);color:var(--green);border:1px solid rgba(42,125,18,.25)}
+h2{margin:0 0 10px;font:800 16px "Inter Tight",Inter,sans-serif}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.facts div{border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.facts small{display:block;color:var(--mut);font-size:12px}.facts b{display:block;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-size:12px;font-weight:600;border-top:0}td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.df{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}.df:first-of-type{border-top:0}
+.lv{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}.lv.C{background:var(--redt);color:var(--red)}.lv.M{background:var(--ambt);color:var(--amb)}.lv.m{background:#eef1ea;color:var(--mut)}
+.df small{display:block;color:var(--mut)}
+.ph{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ph img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;background:#eef1ea}
+.rm{white-space:pre-wrap;margin:0}
+.act{display:flex;justify-content:flex-end}
+.btn{border:0;border-radius:12px;padding:11px 18px;font:800 14px Inter,sans-serif;cursor:pointer;background:var(--green);color:#fff}
+.mut{color:var(--mut)}
+.big{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:9;cursor:zoom-out}.big img{max-width:96vw;max-height:92vh;border-radius:8px}
+.wait{text-align:center;padding:40px 20px;color:var(--mut)}
+@media(max-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:minmax(0,1fr)}.res{justify-self:start}}
+@media print{.band{padding-bottom:18px}main{margin-top:12px}.act{display:none}.card{box-shadow:none;break-inside:avoid}body{background:#fff}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in"><img src="icon-192.png" alt="YQI"><div><b>YQI</b><small>Yunus Quality Intelligence</small></div></div></header>
+<main id="m"><div class="card wait">Opening the report…</div></main>
+<script>
+(function(){
+  var SRV = /\.github\.io$/.test(location.hostname) ? "https://yqi-app.pages.dev" : "";
+  var q = location.search.match(/[?&](?:t|r)=([a-f0-9]{32})/), tok = q ? q[1] : "", M = document.getElementById("m");
+  var esc = function(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+  var T = {PFRI:"Partial Final Random Inspection",FRI:"Final Random Inspection",RFRI:"Re-Final Inspection",TPR:"Internal TPR",LVI:"Load Verification Inspection",SE:"Sample Evaluation",PPM:"Pre-Production Meeting",TR:"1st Bulk Output - Trial Run",AC:"Assembly Changeover",PTM:"Product Transition Meeting",FCAP:"Failures CAP",BC:"Barcode Inspection"};
+  var LV = {C:"Critical",M:"Major",m:"Minor"};
+  var day = function(t){ if(!t) return ""; var d = new Date(typeof t === "number" ? t : String(t).length <= 10 ? t + "T12:00" : t); return isNaN(d) ? String(t) : d.toLocaleDateString("en-GB", {day:"2-digit", month:"short", year:"numeric"}); };
+  var when = function(t){ var d = new Date(t); return isNaN(d) ? "" : d.toLocaleString("en-GB", {day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"}); };
+  var num = function(n){ return (+n || 0).toLocaleString("en-US"); };
+  var fail = function(t){ M.innerHTML = '<div class="card wait"><h2>QR not valid</h2><p>' + esc(t) + '</p></div>'; document.title = "YQI · QR not valid"; };
+  if(!tok) return fail("This QR code has no report in it.");
+  fetch(SRV + "/qa/api/pub/" + tok).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || "This QR is not valid"); return j; }); }).then(function(j){
+    var i = j.ins || {}, R = i.rel || {}, D = i.data || {}, note = j.kind === "note", ok = j.kind === "report" || j.valid, res = i.status === "Completed" ? (i.result || "") : i.status || "";
+    var ban = !ok ? '<div class="ban no"><b>NOT VALID</b>' + (R.cancel ? 'This release note was cancelled on ' + esc(when(R.cancel.at)) + (R.cancel.why ? ': ' + esc(R.cancel.why) : '') + '.' : 'This inspection is not a passed inspection any more.') + ' Do not receive goods with this paper.</div>'
+      : note && R.recv ? '<div class="ban rc"><b>ALREADY RECEIVED</b>' + esc(when(R.recv.at)) + (R.recv.by ? ' by ' + esc(R.recv.by) : '') + '. This paper cannot be used again.</div>'
+      : note ? '<div class="ban ok"><b>VALID RELEASE NOTE</b>These goods passed the inspection and can be received.</div>' : '';
+    var items = (i.items || []).map(function(x){ return '<tr><td><b>' + esc(x.id) + '</b>' + (x.style ? '<br><span class="mut">' + esc(x.style) + '</span>' : '') + '</td><td>' + esc([x.color, x.size].filter(Boolean).join(", ")) + '</td><td class="n">' + num(x.avail != null ? x.avail : x.qty) + '</td></tr>'; }).join("");
+    var pcs = (i.items || []).reduce(function(a, x){ return a + (+(x.avail != null ? x.avail : x.qty) || 0); }, 0);
+    var pic = function(id){ return '<img loading="lazy" src="' + SRV + '/qa/api/pub/' + tok + '/ph/' + encodeURIComponent(id) + '" alt="Defect photo">'; };
+    var defs = []; Object.keys(D.defs || {}).forEach(function(k){ (D.defs[k] || []).forEach(function(d){ defs.push(d); }); });
+    var dh = defs.map(function(d){ var P = ((D.pics || {})[d.uid] || []).slice(0, 6); return '<div class="df"><span class="lv ' + esc(d.lvl) + '">' + esc(LV[d.lvl] || d.lvl || "") + '</span><div><b>' + esc(d.name || d.code || "") + '</b><small>' + esc([d.code, d.item ? "item " + d.item : "", d.cat].filter(Boolean).join(" · ")) + '</small>' + (P.length ? '<div class="ph">' + P.map(pic).join("") + '</div>' : '') + '</div><b>× ' + num(d.qty) + '</b></div>'; }).join("");
+    var rm = []; if(D.remarks) rm.push(["Inspection remarks", D.remarks]); Object.keys(D.notes || {}).forEach(function(k){ if(k.indexOf("rm:") === 0 && String(D.notes[k] || "").trim()) rm.push([k.indexOf("rm:meas:") === 0 ? "Measurements · " + k.slice(8) : "Checklist remark", D.notes[k]]); });
+    var facts = [["PO", i.po], ["Customer", i.client], ["Style", i.style], ["Product", i.cat], ["Floor", i.fac || (i.offer && i.offer.floor)], ["Inspector", i.inspector], ["Inspected", day(i.done || i.date)], ["Pieces", pcs ? num(pcs) : ""], ["Report no.", i.no || i.id]].filter(function(f){ return f[1]; });
+    var rk = /pass/i.test(res) ? "pass" : /fail/i.test(res) ? "fail" : "oth";
+    M.innerHTML = ban +
+      '<section class="card hero"><div><h1>' + esc(i.client || "Inspection") + (i.po ? ', PO ' + esc(i.po) : '') + '</h1><p>' + esc((note ? "Release note · " : "Inspection report · ") + (T[i.type] || i.type || "")) + '</p></div><div class="res ' + rk + '">' + esc(String(res).toUpperCase() || "—") + '<small>Result</small></div></section>' +
+      '<section class="card"><h2>Details</h2><div class="facts">' + facts.map(function(f){ return '<div><small>' + esc(f[0]) + '</small><b>' + esc(f[1]) + '</b></div>'; }).join("") + '</div></section>' +
+      (items ? '<section class="card"><h2>Items</h2><div class="scroll"><table><thead><tr><th>Item</th><th>Colour, size</th><th class="n">Pieces</th></tr></thead><tbody>' + items + '</tbody></table></div></section>' : '') +
+      '<section class="card"><h2>Defects</h2>' + (dh || '<p class="mut" style="margin:0">No defects found.</p>') + '</section>' +
+      (rm.length ? '<section class="card"><h2>Remarks</h2>' + rm.map(function(r){ return '<div class="df" style="grid-template-columns:minmax(0,1fr)"><div><b>' + esc(r[0]) + '</b><p class="rm">' + esc(r[1]) + '</p></div></div>'; }).join("") + '</section>' : '') +
+      '<div class="act"><button type="button" class="btn" id="pr">Print or PDF</button></div>';
+    document.title = "YQI · " + (note ? "Release note " : "Inspection report ") + (i.no || i.id || "");
+    document.getElementById("pr").onclick = function(){ window.print(); };
+    M.addEventListener("click", function(e){ var im = e.target.closest && e.target.closest(".ph img"); if(!im) return; var b = document.createElement("div"); b.className = "big"; b.innerHTML = '<img alt="Photo" src="' + im.src + '">'; b.onclick = function(){ b.remove(); }; document.body.appendChild(b); });
+  }).catch(function(e){ fail(navigator.onLine ? (e && e.message || "This QR is not valid") : "No internet. Try again."); });
+})();
+</script>
+</body>
+</html>

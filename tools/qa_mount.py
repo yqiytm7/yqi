@@ -90,6 +90,9 @@ i0 = js.index("function ntfPaint(){"); i1 = js.index("b.classList.toggle('has',!
 js = js[:i0] + "function ntfPaint(){try{if(_yqO.onNtf)_yqO.onNtf(ME?ntfUnread():0)}catch(e){}}" + js[i1:]
 js = must(js, '<footer class="lg-ft"><a href="https://yqi-inspections.pages.dev">YQI-INSPECTIONS.PAGES.DEV</a><span>Version ${VER}</span></footer>', '<footer class="lg-ft"><span>YQI · Version ${VER}</span></footer>')
 js = must(js, "YQI Inspections · Version", "YQI · Version")
+# QR codes on reports and release notes open YQI's own page (qr.html), not the old app
+js = must(js, "const relUrl=R=>location.origin+'/qa/?r='+R.tok;", "const relUrl=R=>location.origin+'/qr?t='+R.tok;")
+js = must(js, "QR.svg(location.origin+'/qa/?r='+t,sz)", "QR.svg(location.origin+'/qr?t='+t,sz)")
 js = must(js, "send purchase orders and packing to YQI Inspections.", "send purchase orders and packing to YQI.")
 js = must(js, "rp:{name:'YQI Inspections'", "rp:{name:'YQI'")
 js = must(js, 'href="/qa/developers"', 'href="/developers"', 2)
