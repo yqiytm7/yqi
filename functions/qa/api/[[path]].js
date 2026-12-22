@@ -445,7 +445,7 @@ async function notify(db, name) {
   } catch (e) { console.log("push", e && e.message); }
 }
 // ---- users ----
-const usersList = async db => (await db.prepare("SELECT * FROM y1_users ORDER BY lname").all()).results.map(u => { const o = pub(u); delete o.photo; return o; });
+const usersList = async db => (await db.prepare("SELECT * FROM y1_users ORDER BY lname").all()).results.filter(u => { try { return !JSON.parse(u.info || "{}").gone; } catch (e) { return true; } }).map(u => { const o = pub(u); delete o.photo; return o; });
 async function editUser(db, S, id, b) {
   const u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(id).first(); if (!u) throw new E("User not found", 404); const adm = S.u.role === "admin"; if (u.role === "admin" && !adm) throw new E("Only an admin can change an admin", 403);
   const info = JSON.parse(u.info), q = [], self = u.id === S.u.id, kill = () => q.push(db.prepare("DELETE FROM y1_sessions WHERE uid=? AND h<>?").bind(id, S.h), db.prepare("DELETE FROM y1_push WHERE uid=?").bind(id));
@@ -453,10 +453,11 @@ async function editUser(db, S, id, b) {
   if (b.password != null) { delete info.resetReq; delete info.resetNote; q.push(db.prepare("DELETE FROM y1_keys WHERE uid=?").bind(id), db.prepare("UPDATE y1_users SET pw=? WHERE id=?").bind(await mkpw(b.password), id)); kill(); }
   if (b.freePhone) { delete info.blocked; delete info.dev; q.push(db.prepare("DELETE FROM y1_keys WHERE uid=?").bind(id), db.prepare("DELETE FROM y1_sessions WHERE uid=? AND h<>?").bind(id, S.h), db.prepare("DELETE FROM y1_push WHERE uid=?").bind(id)); }
   if (b.dismissReset) { delete info.resetReq; delete info.resetNote; }
+  if (b.gone) { if (!adm) throw new E("Only the owner can delete an account", 403); if (self) throw new E("You cannot delete yourself"); info.gone = Date.now(); q.push(db.prepare("UPDATE y1_users SET active=0, pending=0 WHERE id=?").bind(id)); kill(); }
   if (b.active != null) { if (self && !b.active) throw new E("You cannot disable yourself"); q.push(db.prepare("UPDATE y1_users SET active=?, pending=CASE WHEN ?=1 THEN 0 ELSE pending END WHERE id=?").bind(b.active ? 1 : 0, b.active ? 1 : 0, id)); if (!b.active) kill(); }
   if (b.role != null) { if (!S.roles[b.role] || (b.role === "admin" && !adm)) throw new E("This role cannot be given", 403); if (self) throw new E("You cannot change your own role"); q.push(db.prepare("UPDATE y1_users SET role=? WHERE id=?").bind(b.role, id)); }
   if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); } if (b.profile.brands != null) { info.brands = BR(b.profile.brands); kill(); } }
-  if (b.profile || b.freePhone || b.dismissReset || b.password != null) q.push(db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(info), id)); if (q.length) await db.batch(q); return { ok: true };
+  if (b.profile || b.freePhone || b.dismissReset || b.gone || b.password != null) q.push(db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(info), id)); if (q.length) await db.batch(q); return { ok: true };
 }
 async function saveRoles(db, S, r) {
   if (S.u.role !== "admin") throw new E("Only an admin can change roles", 403); const out = {}; for (const [k, v] of Object.entries(r || {}).slice(0, 40)) { if (!/^[\w-]{1,40}$/.test(k) || k === "admin" || k === "production" || k === "customer" || k === "__proto__" || !v) continue; out[k] = { name: T(v.name, 60) || k, field: !!v.field, scope: v.scope === "all" ? "all" : "own", perms: Object.fromEntries(AREAS.map(a => [a, ["view", "edit"].includes((v.perms || {})[a]) ? v.perms[a] : "none"])) }; }
@@ -571,6 +572,11 @@ async function handle(req, env, u, ctx) {
   if (at("POST", "/password")) { const b = await req.json(); await slow(db, "pw:" + S.u.id, 10, 6e5); if (!(await okpw(b.old, S.u.pw))) throw new E("Old password is wrong", 403); await db.batch([db.prepare("UPDATE y1_users SET pw=? WHERE id=?").bind(await mkpw(b.password), S.u.id), db.prepare("DELETE FROM y1_keys WHERE uid=?").bind(S.u.id), db.prepare("DELETE FROM y1_sessions WHERE uid=? AND h<>?").bind(S.u.id, S.h)]); return J({ ok: true }); }
   if (at("PUT", "/roles")) return J(await saveRoles(db, S, (await req.json()).roles));
   if (at("GET", "/users")) { if (!S.can("users")) throw new E("Your role cannot see users", 403); return J(await usersList(db)); }
+  if (at("POST", "/users/yqi")) { if (S.u.role !== "admin") throw new E("Only the owner can do this", 403); const b = await req.json(), em = String(b.email || "").trim().toLowerCase(), role = String(b.role || "");
+    if (!/^[^\s@<>"'&]+@[^\s@<>"'&]+\.[^\s@<>"'&]+$/.test(em) || !S.roles[role] || role === "admin") throw new E("Not valid");
+    const ex = await db.prepare("SELECT id FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 LIMIT 1").bind(em).first(); if (ex) return J({ ok: true, id: ex.id, had: 1 });
+    const n0 = T(b.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0; if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
+    const u = { id: "u" + rnd(8), username: em, name, role, active: 1, pending: 0, pw: await mkpw(rnd(24), 1), info: JSON.stringify({ empid: "", unit: "", email: em, mobile: "", yqi: em }) }; await addUser(db, u); return J({ ok: true, id: u.id }); }
   if (p === "/users" || p.startsWith("/users/")) { if (!S.can("users", "edit")) throw new E("Your role cannot change users", 403); const b = await req.json(); if (at("POST", "/users")) { if (!S.roles[b.role] || (b.role === "admin" && S.u.role !== "admin")) throw new E("This role cannot be given", 403); await newUser(db, b, { role: b.role, min: 4 }); return J({ ok: true }); } if (m === "PUT") return J(await editUser(db, S, p.slice(7), b)); }
   throw new E("Not found", 404);
 }
@@ -658,7 +664,7 @@ async function yqSso(db, req, ip) {
   const L = own ? null : await yqLevels(tok).catch(() => null);
   const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];
   const rl = String((((L && L.rl) || {})[em]) || ""); // 22 Dec 2026: QA (phone app) and Inspections only are inspectors, Barcode only is barcode (was View only)
-  const yrole = own ? "admin" : lv === "auth" || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv === "qa" ? (!rl || rl === "insp" ? "inspector" : rl === "bc" ? "barcode" : "yqview") : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
+  const yrole = own ? "admin" : lv === "auth" || ["am", "dm", "mgr", "head", "srm", "dgm", "gm", "sgm"].includes(rl) || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv === "qa" ? (!rl || rl === "insp" ? "inspector" : rl === "bc" ? "barcode" : "yqview") : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
   let u = await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first();
   // a QA join link opened in YQI: the person gets the link's role (also without a YQI access level)
   const ivt = typeof b.inv === "string" && /^[a-f0-9]{24}$/.test(b.inv) ? b.inv : "", iv = ivt && (!u || u.role === "yqview") ? await invGet(db, ivt) : null;

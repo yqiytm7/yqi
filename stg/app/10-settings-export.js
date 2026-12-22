@@ -581,7 +581,7 @@ function qaUserOf(em){ em = String(em || "").toLowerCase(); var h = function(k){
 // 22 Dec 2026: QA (phone app) and Inspections only are inspectors, Barcode only is barcode. Before, every "qa" level became
 // View only, so a QA's phone showed only barcode scanning and an inspection assigned on the web never appeared there.
 function qaMapLv(L, em){ var l = (L.m || {})[em] || "", d = (L.du || {})[em] || [], r = (L.rl || {})[em] || "";
-  if(l === "auth" || d.indexOf("lead") >= 0 || d.indexOf("somos") >= 0) return "planner";
+  if(l === "auth" || RANK[r] || r === "head" || (L.mg || []).indexOf(em) >= 0 || d.indexOf("lead") >= 0 || d.indexOf("somos") >= 0) return "planner"; /* 23 Dec 2026: all Management create, assign and perform */
   if(l === "qc") return "inspector";
   if(l === "qa") return !r || r === "insp" ? "inspector" : r === "bc" ? "barcode" : "yqview";
   return l && l !== "guest" ? "yqview" : (L.cu || {})[em] ? "customer" : ""; }
@@ -589,11 +589,20 @@ function qaMapLv(L, em){ var l = (L.m || {})[em] || "", d = (L.du || {})[em] || 
 // changed, and only to QA or Barcode only; any other choice made in QA inspection stays)
 var QAFIX = 0;
 function qaRoleFix(){ if(!OWNER || QAFIX) return; QAFIX = 1;
-  qaUsers(true).then(function(){ var E = {}; [LEVELS.m, LEVELS.du].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); });
+  // 23 Dec 2026: Management always has edit (everything except owner work); everyone with a QA kind gets a QA account at once,
+  // so they can be given inspections before they open QA themselves; View only left by the old rule gets the work its access gives
+  var isMg = function(L, em){ var r = (L.rl || {})[em] || ""; return RANK[r] || r === "head" || (L.mg || []).indexOf(em) >= 0; };
+  var needEd = Object.keys(LEVELS.m || {}).filter(function(em){ return em !== OWNER_EMAIL && isMg(LEVELS, em) && LEVELS.m[em] !== "auth"; });
+  var p0 = needEd.length ? saveLevels(function(L){ needEd.forEach(function(em){ L.m[em] = "auth"; }); }).catch(function(){}) : Promise.resolve();
+  var NM = {}; var p1 = FS.collection("people").get().then(function(q){ q.docs.forEach(function(d){ var x = d.data() || {}; if(x.email) NM[String(x.email).toLowerCase()] = x.name || ""; }); }).catch(function(){});
+  Promise.all([p0, p1, qaUsers(true)]).then(function(){ var E = {}; [LEVELS.m, LEVELS.du].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); });
     return Object.keys(E).filter(function(em){ return em !== OWNER_EMAIL; }).reduce(function(p, em){ return p.then(function(n){ var u = qaUserOf(em), r = qaMapLv(LEVELS, em);
-      if(!u || u.role !== "yqview" || (r !== "inspector" && r !== "barcode")) return n;
+      if(!r || r === "customer") return n;
+      if(!u) return qaApi("/users/yqi", {method: "POST", body: {email: em, name: NM[em] || em.split("@")[0], role: r}}).then(function(){ return n + 1; }, function(){ return n; });
+      if(u.role === r || u.role === "admin" || u.role === "production" || u.role === "customer") return n;
+      if(!(u.role === "yqview" || (r === "planner" && (u.role === "inspector" || u.role === "barcode")))) return n;
       return qaApi("/users/" + u.id, {method: "PUT", body: {role: r}}).then(function(){ u.role = r; return n + 1; }, function(){ return n; }); }); }, Promise.resolve(0)); })
-  .then(function(n){ if(n) toastQ(n + (n === 1 ? " person" : " people") + " now get their assigned inspections in the phone app"); }, function(){ QAFIX = 0; }); }
+  .then(function(n){ if(n){ toastQ(n + (n === 1 ? " person" : " people") + " can now be given inspections"); qaUsers(true); } }, function(){ QAFIX = 0; }); }
 var loadEditorsQa0 = loadEditors; loadEditors = function(){ return loadEditorsQa0.apply(this, arguments).then(function(r){ if(OWNER) setTimeout(qaRoleFix, 5000); return r; }); };
 var QARN = {admin: "Admin", planner: "Quality management", inspector: "QA", yqview: "View only", production: "Production", customer: "Customer", barcode: "Barcode only", prodinsp: "Product inspector", accinsp: "Accessories inspector"};
 function qaRoleSync(old){ var E = {}; [old.m, LEVELS.m, old.du, LEVELS.du, old.cu, LEVELS.cu].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); }); var C = Object.keys(E).filter(function(e){ return e !== OWNER_EMAIL && qaMapLv(old, e) !== qaMapLv(LEVELS, e); }); if(!C.length) return Promise.resolve(0);
