@@ -2252,8 +2252,14 @@ function rpList(o, mine){ var L = RPL || [], F = o.__f || "all", B = o.querySele
   if($("yqRpX")) $("yqRpX").onclick = function(){ var cols = ["at", "email", "dqa", "ytm", "cust", "factory", "type", "idate", "po", "design", "oq", "ofq", "cartons", "remarks", "rdate", "st", "due", "reason"], q = function(v){ v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     yqAoaDl("YQI-repacking-" + rpToday(), [["Created", "By", "DQA", "YTM", "Customer", "Factory", "Type", "Inspection date", "PO", "Design", "Order qty", "Offered qty", "Cartons", "Remarks", "Repack date", "Status", "Due", "Reason"]].concat(L.map(function(x){ return cols.map(function(c){ return c === "at" && x.at ? new Date(x.at).toISOString().slice(0, 16).replace("T", " ") : c === "st" ? rpState(x) : x[c]; }); })), "Repacking"); };
 }
+// 22 Dec 2026: a repacking report is made only after these inspections (Hamza: FRI, Re-FRI and Pre-final). Older reports stay as they are.
+var RP_INSP = [["FRI", "FRI · Final Random Inspection"], ["RFRI", "Re-FRI · Re-Final Inspection"], ["PFRI", "Pre-final · Partial Final Random Inspection"]];
+function rpInspOk(t){ t = String(t || "").toUpperCase(); return t === "FRI" || t === "RFRI" || t === "PFRI"; } window.yqRpInspOk = rpInspOk;
+function rpInspName(t){ var m = RP_INSP.filter(function(r){ return r[0] === String(t || "").toUpperCase(); })[0]; return m ? m[1].split(" · ")[0] : ""; }
+function rpInspOf(txt){ txt = String(txt || ""); return /\b(re[\s-]?fri|rfri|re[\s-]?final)\b/i.test(txt) ? "RFRI" : /\b(pfri|pre[\s-]?final|partial[\s-]final)\b/i.test(txt) ? "PFRI" : /\b(fri|final random)\b/i.test(txt) ? "FRI" : ""; }
 function rpForm(o, x, mine){ var v = x || {type: "External", idate: rpToday(), dqa: "", st: "pend"}, ro = x && x.st === "done" && x.email !== EMAIL && !ISED, cs = RP_CUST.slice(); (window.YQCUST || []).forEach(function(c){ if(cs.indexOf(c) < 0) cs.push(c); });
   var fld = function(k, lbl, type, opts, req){ var val = esc(v[k] == null ? "" : v[k]), r = req ? ' <i style="color:#c8373d">*</i>' : '';
+    if(type === "insp") return '<label>' + lbl + r + '<select data-k="' + k + '"' + (ro ? " disabled" : "") + '><option value="">Choose…</option>' + RP_INSP.map(function(op){ return '<option value="' + op[0] + '"' + (op[0] === v[k] ? " selected" : "") + '>' + esc(op[1]) + '</option>'; }).join("") + '</select></label>';
     if(type === "sel") return '<label>' + lbl + r + '<select data-k="' + k + '"' + (ro ? " disabled" : "") + '>' + opts.map(function(op){ return '<option' + (op === v[k] ? " selected" : "") + '>' + esc(op) + '</option>'; }).join("") + '</select></label>';
     if(type === "ta") return '<label>' + lbl + r + '<textarea data-k="' + k + '" rows="3"' + (ro ? " readonly" : "") + '>' + val + '</textarea></label>';
     return '<label>' + lbl + r + '<input data-k="' + k + '" type="' + (type || "text") + '" value="' + val + '"' + (ro ? " readonly" : "") + (k === "cust" ? ' list="yqRpCl"' : k === "factory" ? ' list="yqRpFl"' : '') + (type === "number" ? ' min="0" inputmode="numeric"' : '') + '></label>'; };
@@ -2262,6 +2268,7 @@ function rpForm(o, x, mine){ var v = x || {type: "External", idate: rpToday(), d
   var fileBox = function(k){ return '<div class="rpF"><b>' + FL[k][0] + '</b> <small>(up to ' + FL[k][1] + ')</small><div class="rpFs" id="yqRpF_' + k + '">' + files[k].map(function(f, i){ return '<span class="rpChip" data-fk="' + k + '" data-fi="' + i + '">📎 ' + esc(f.name || "file") + (ro ? '' : ' <a data-fx="' + k + ':' + i + '">✕</a>') + '</span>'; }).join("") + '</div>' + (ro || files[k].length >= FL[k][1] ? '' : '<label class="rpAdd">+ Add<input type="file" data-fa="' + k + '" accept="image/*,application/pdf,.xlsx,.xls,.csv,video/*"' + (FL[k][1] > 1 ? " multiple" : "") + ' hidden></label>') + '</div>'; };
   function render(){
     var h = '<div class="caF"><div class="ycpSub" style="margin-bottom:6px">QA department · repacking status' + (x && x.email ? ' · by ' + esc(x.email) : '') + '</div><div class="caG">' + fld("dqa", "DQA name", "", null, 1) + fld("ytm", "YTM#") + fld("cust", "Customer name", "", null, 1) + fld("factory", "Factory", "", null, 1) + '</div>' +
+      (v.st === "done" && !v.insp ? '' : '<div class="caG">' + fld("insp", "Inspection (repacking is only for these)", "insp", null, 1) + '</div>') +
       '<div class="caG">' + fld("type", "Packing inspection type", "sel", ["Internal", "External"], 1) + fld("idate", "Packing inspection date", "date") + fld("po", "Customer PO") + fld("design", "Design") + '</div>' +
       '<div class="caG">' + fld("oq", "Order quantity", "number") + fld("ofq", "Offered quantity", "number") + fld("cartons", "Cartons opened in inspection", "number") + fld("rdate", "Date of repacking", "date", null, 1) + '</div>' +
       fld("remarks", "Conclusion remarks at repacking inspection", "ta") + fileBox("pl") + fileBox("ev") + fileBox("all") +
@@ -2277,7 +2284,7 @@ function rpForm(o, x, mine){ var v = x || {type: "External", idate: rpToday(), d
     B.querySelectorAll("[data-fx]").forEach(function(a){ a.onclick = function(e){ e.stopPropagation(); var p = a.dataset.fx.split(":"); files[p[0]].splice(+p[1], 1); render(); }; });
     B.querySelectorAll("[data-fk]").forEach(function(c){ c.onclick = function(){ var f = files[c.dataset.fk][+c.dataset.fi]; if(f && window.YQCHAT) YQCHAT.fileUrl(f.id).then(function(u){ window.open(u, "_blank"); }).catch(function(){}); }; });
     if($("yqRpC")) $("yqRpC").onclick = function(){ rpLoad(mine).then(function(){ rpList(o, mine); }); };
-    if($("yqRpS")) $("yqRpS").onclick = function(){ var d = collect(B), miss = [["dqa", "DQA name"], ["ytm", "YTM#"], ["cust", "Customer name"], ["factory", "Factory"], ["rdate", "Date of repacking"]].filter(function(m){ return !d[m[0]]; }).map(function(m){ return m[1]; });
+    if($("yqRpS")) $("yqRpS").onclick = function(){ var d = collect(B), miss = [["dqa", "DQA name"], ["ytm", "YTM#"], ["cust", "Customer name"], ["factory", "Factory"], ["rdate", "Date of repacking"]].concat(x && x.st === "done" && !x.insp ? [] : [["insp", "Inspection (FRI, Re-FRI or Pre-final)"]]).filter(function(m){ return !d[m[0]]; }).map(function(m){ return m[1]; });
       if(miss.length) return yqAsk(miss.join(", "), {title: "Please fill", alert: 1});
       d.pl = files.pl; d.ev = files.ev; d.all = files.all; rpPreview(o, x, d, mine); };
     if($("yqRpL")) $("yqRpL").onclick = function(){ var d = collect(B); rpLater(x, d).then(function(ok){ if(ok) rpLoad(mine).then(function(){ rpList(o, mine); }); }); };
@@ -5825,6 +5832,8 @@ var guestScreenJ0 = guestScreen; guestScreen = function(u){ var r = guestScreenJ
 // ---------- QA inspections are YQI's own: home numbers, search, alerts, CAPA on a fail, repacking after a product inspection ----------
 var QAD = null, QAD_AT = 0, QAD_P = null;
 function qaIsProd(x){ return x.type !== "BC" && x.type !== "AC" && x.line !== "Accessories"; }
+// 22 Dec 2026: repacking is asked for only after FRI, Re-FRI (RFRI) and Pre-final (PFRI) inspections
+function qaIsRp(x){ return !!x && qaIsProd(x) && (window.yqRpInspOk ? window.yqRpInspOk(x.type) : ["FRI", "RFRI", "PFRI"].indexOf(String(x.type || "").toUpperCase()) >= 0); }
 function qaFetch(force){ if(window.__qaNo) return Promise.resolve(QAD || []); if(!force && QAD && Date.now() - QAD_AT < 120000) return Promise.resolve(QAD); if(QAD_P) return QAD_P;
   var get = function(fresh){ return qaSso(fresh).then(function(v){ return fetch("/qa/api/yq/ins", {headers: {authorization: "Bearer " + v.t}}); }).then(function(r){ if(r.status === 401 && !fresh) return get(true); if(!r.ok) throw new Error("QA " + r.status); return r.json(); }); };
   QAD_P = get(false).then(function(j){ QAD = (j && j.list) || []; QAD_AT = Date.now(); QAD_P = null; return QAD; })
@@ -5837,13 +5846,13 @@ var qiNameQa0 = qiName; qiName = function(t){ t = String(t || ""); return t.inde
 function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; o.__ld = qiLoad(); o.__ld.then(function(){ o.__ld = null; }, function(){ o.__ld = null; }); qiList(o); }
 var qiViewQa0 = qiView; qiView = function(tab, id){ if(typeof id === "string" && id.indexOf("qa:") === 0) return qaOpen("#report-" + id.slice(3)); return qiViewQa0.apply(this, arguments); };
 // repacking: the QA inspection fills the report's first part; the report remembers which inspection it is for
-function qaRepack(x){ rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
+function qaRepack(x){ if(!qaIsRp(x)) return yqAsk("A repacking report is made only after FRI, Re-FRI and Pre-final inspections.", {title: "No repacking for " + (x && x.type || "this inspection"), alert: 1}); rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
   rpLoad().then(function(){ var ex = (RPL || []).filter(function(r){ return r.qaIns === x.id; })[0];
-    rpForm(o, ex || {type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
+    rpForm(o, ex || {insp: String(x.type || "").toUpperCase(), type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
   .catch(function(e){ o.querySelector("#yqRpB").textContent = errTxt(e); }); }
 var rpSaveQa0 = rpSave; rpSave = function(x, d){ if(x && x.qaIns && d && !d.qaIns){ d.qaIns = x.qaIns; d.qaNo = x.qaNo || ""; } return rpSaveQa0.apply(this, arguments); };
 function qaRpDue(){ var rp = FRD.rp || [], me = String(frName() || "").toLowerCase(), wk = Date.now() - 30 * 864e5;
-  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsProd(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
+  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsRp(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
 // CAPA: every failed QA inspection gets one in YQI's CAPA tracker (made once, by someone who can write CAPA)
 var QA_CPDONE = {};
 function qaCapaAuto(){ if(!FS || !lockOk() || !QAD) return; var wk = Date.now() - 60 * 864e5;
@@ -5875,7 +5884,7 @@ function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0)
   var boss = [OWNER_EMAIL].concat(Object.keys(LEVELS.m || {}).filter(function(e){ return LEVELS.m[e] === "auth" || ((LEVELS.du || {})[e] || []).indexOf("lead") >= 0; }));
   var who = [x.client, x.po, x.style].filter(Boolean).join(" · ");
   if(x.result === "Fail") YQCHAT.pushTo(boss, "Inspection FAIL · " + (x.no || x.id), "QA " + x.type + " · " + who + " · CAPA in YQI's CAPA tracker");
-  if(qaIsProd(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
+  if(qaIsRp(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
 }
 window.yqQAList = function(){ return qaFetch(false).then(function(L){ return (L || []).slice(); }); };
 // Quality Metro + YTM health & record: QA product inspections count as the "Internal inspection" stop of their YTMs (PO → YTM from the one-liner)
@@ -5913,7 +5922,7 @@ function rpHtml(x, U){ var e = function(v){ return esc(v == null || v === "" ? "
   var evH = ev(x.pl, "Packing list") + ev(x.ev, "During repacking") + ev(x.all, "All cartons after repacking");
   return '<div class="rr"><div class="rrH"><div><b>YQI</b><small>Yunus Quality Intelligence</small></div><div class="rrT"><div>REPACKING REPORT</div><span>' + rpNo(x) + ' · ' + esc(dmy(ymd(new Date(x.done || Date.now())))) + '</span></div></div>' +
     '<div class="rrBand"><div class="rrCu">' + (lg ? '<img src="' + esc(lg) + '" alt="">' : '<i>' + esc((x.cust || "?").charAt(0)) + '</i>') + '<div><b>' + e(x.cust) + '</b><small>Customer</small></div></div><div class="rrSt' + (done ? '' : ' due') + '">' + (done ? "✓ REPACKED" : "PREVIEW") + '</div></div>' +
-    '<div class="rrG"><div><small>YTM#</small><b>' + e(x.ytm) + '</b></div><div><small>Customer PO</small><b>' + e(x.po) + '</b></div><div><small>Design</small><b>' + e(x.design) + '</b></div><div><small>Factory</small><b>' + e(x.factory) + '</b></div><div><small>Inspection</small><b>' + e(x.type) + (x.idate ? " · " + esc(dmy(x.idate)) : "") + '</b></div><div><small>Repacking date</small><b>' + (x.rdate ? esc(dmy(x.rdate)) : "—") + '</b></div></div>' +
+    '<div class="rrG"><div><small>YTM#</small><b>' + e(x.ytm) + '</b></div><div><small>Customer PO</small><b>' + e(x.po) + '</b></div><div><small>Design</small><b>' + e(x.design) + '</b></div><div><small>Factory</small><b>' + e(x.factory) + '</b></div><div><small>Inspection</small><b>' + (x.insp ? esc(rpInspName(x.insp)) + ' · ' : '') + e(x.type) + (x.idate ? " · " + esc(dmy(x.idate)) : "") + '</b></div><div><small>Repacking date</small><b>' + (x.rdate ? esc(dmy(x.rdate)) : "—") + '</b></div></div>' +
     '<div class="rrK"><div><b>' + n(x.oq) + '</b><small>Order qty</small></div><div><b>' + n(x.ofq) + '</b><small>Offered qty</small>' + (pct ? '<em>' + pct + '</em>' : '') + '</div><div><b>' + n(x.cartons) + '</b><small>Cartons opened</small></div><div><b>' + (gap || "—") + '</b><small>Inspection → repacking</small></div></div>' +
     '<div class="rrS">Conclusion remarks</div><div class="rrR">' + e(x.remarks) + '</div>' +
     (evH ? '<div class="rrS">Evidence</div><div class="rrE">' + evH + '</div>' : '') +
@@ -5948,9 +5957,9 @@ function rpLater(x, d){ return new Promise(function(res){ var v = document.creat
   $("yqRlS").onclick = function(){ var r = $("yqRlR").value.trim(), dd = $("yqRlD").value; if(!r || !dd) return; d.st = "due"; d.due = dd; d.reason = r; d.upd = Date.now(); rpSave(x, d).then(function(){ v.remove(); res(true); }).catch(function(e){ v.remove(); yqAsk(errTxt(e), {title: "Not saved", alert: 1}); res(false); }); }; }); }
 // called by chat after someone posts in the Internal / External Inspection group
 window.yqRepackAfter = function(o){ if(!FS) return; FS.collection("meta").doc("flags").get().then(function(d){ FLAGS = d.exists ? d.data() : {}; if(FLAGS.repack) rpAfter(o); }).catch(function(){}); };
-function rpAfter(o){ var t = String(o.t || ""), ytm = ((t.match(/\bYTM\s*[-#:]?\s*([A-Z0-9-]{3,})/i) || [])[1] || "").toUpperCase();
+function rpAfter(o){ var t = String(o.t || ""), insp = rpInspOf(t); if(!insp) return; var ytm = ((t.match(/\bYTM\s*[-#:]?\s*([A-Z0-9-]{3,})/i) || [])[1] || "").toUpperCase();
   var cs = RP_CUST.concat(window.YQCUST || []), cust = cs.filter(function(c){ return c.length > 2 && t.toLowerCase().indexOf(c.toLowerCase()) >= 0; })[0] || "";
-  var d = {st: "pend", email: EMAIL, at: Date.now(), ytm: ytm, cust: cust, type: o.gid === "grp_insp_int" ? "Internal" : "External", idate: rpToday(), gid: o.gid, src: t.slice(0, 300)};
+  var d = {st: "pend", email: EMAIL, at: Date.now(), ytm: ytm, cust: cust, insp: insp, type: o.gid === "grp_insp_int" ? "Internal" : "External", idate: rpToday(), gid: o.gid, src: t.slice(0, 300)};
   RPCOL().add(d).then(function(ref){ d._id = ref.id;
     yqAsk("Make the repacking report for " + (ytm ? "YTM " + ytm : "this inspection") + (cust ? " (" + cust + ")" : "") + ".", {title: "Repacking report is due", ok: "Fill now", cancel: "Not today"}).then(function(y){
       if(y){ rpCss(); var sh = yqSheet("Repacking", '<div id="yqRpB"></div>', 1); rpForm(sh, d, true); } else rpLater(d, {}).then(function(){}); }); }).catch(function(){}); }
@@ -6952,7 +6961,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-191300", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-201529", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
