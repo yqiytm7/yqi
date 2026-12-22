@@ -5742,7 +5742,7 @@ function apkGuide(){ var lg = lsGet("yqa_gl") === "ur" ? "ur" : "en", o = yqShee
   draw(); }
 function apkData(){ try{ return QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){ return null; } }
 function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa){ if(QA_SEC === "axs" && QA_OPT && QA_OPT.section){ QA_SEC = "qa"; try{ QA_OPT.section(false, true, "#mobile"); }catch(e){} } apkDraw(); } }
-function apkOnRender(s){ var inQa = s.scr === "run" || (!!s.hash && s.hash !== "#mobile"); if(inQa !== APK.qa) apkShowQa(inQa); else if(!inQa){ clearTimeout(APK.t); APK.t = setTimeout(apkDraw, 120); } }
+function apkOnRender(s){ var inQa = s.scr === "run" || (!!s.hash && s.hash !== "#mobile"); if(s.route === "mobile" && s.scr !== "run" && s.scr !== "job" && s.scr !== "done") inQa = false; /* the old QA phone home (list, calendar, missed offers) never shows: YQI's own phone home instead */ if(inQa !== APK.qa) apkShowQa(inQa); else if(!inQa){ clearTimeout(APK.t); APK.t = setTimeout(apkDraw, 120); } }
 function apkGo(h){ if(!QA_OPT) return toastQ("QA is still opening, try again in a moment"); apkShowQa(true); var ax = /^#axs/.test(h); if(QA_OPT.section && (ax || QA_SEC === "axs")){ QA_SEC = ax ? "axs" : "qa"; QA_OPT.section(ax, true, h); } else QA_OPT.go(h); }
 function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkData(); if((!d || !d.me) && !(APK.qaOff && APK.qil)){ S0.innerHTML = '<div class="apWt"><div><b>Opening your inspections…</b></div></div>'; return; }
   if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
@@ -5807,7 +5807,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   S0.querySelectorAll("[data-f]").forEach(function(b){ b.onclick = function(){ APK.f = b.dataset.f; apkDraw(); }; });
   S0.querySelectorAll("[data-dr]").forEach(function(b){ b.onchange = function(){ APK[b.dataset.dr] = b.value; apkDraw(); }; });
   S0.querySelectorAll("[data-rg]").forEach(function(b){ b.onclick = function(){ APK.rng = b.dataset.rg; if(APK.rng === "cus" && !APK.df && !APK.dt){ var t = new Date(); APK.dt = ymd(t); APK.df = ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 6)); } apkDraw(); }; });
-  S0.querySelectorAll("[data-nh]").forEach(function(b){ b.onclick = function(){ var h = b.dataset.nh; if(h && h.charAt(0) === "#" && h !== "#ntf") apkGo(h); }; });
+  S0.querySelectorAll("[data-nh]").forEach(function(b){ b.onclick = function(){ var h = b.dataset.nh; if(!h || h.charAt(0) !== "#" || h === "#ntf") return; if(/^#ins-/.test(h)) h = "#report-" + h.slice(5); apkGo(h); }; });
   S0.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ APK.tab = b.dataset.tab; if(APK.tab === "ntf" && QA_OPT){ try{ QA_OPT.ntfLoad(true); setTimeout(function(){ if(QA_OPT.ntfRead) QA_OPT.ntfRead(); }, 2500); }catch(e){} } apkDraw(); }; });
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
   S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT && QA_OPT.repack) QA_OPT.repack(); else toastQ("QA is still opening, try again in a moment"); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide();
@@ -7248,7 +7248,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-000033", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-000709", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
