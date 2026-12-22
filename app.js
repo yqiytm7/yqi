@@ -6374,6 +6374,22 @@ function qaRoleFix(){ if(!OWNER || QAFIX) return; QAFIX = 1;
       return qaApi("/users/" + u.id, {method: "PUT", body: {role: r}}).then(function(){ u.role = r; return n + 1; }, function(){ return n; }); }); }, Promise.resolve(0)); })
   .then(function(n){ if(n) toastQ(n + (n === 1 ? " person" : " people") + " now get their assigned inspections in the phone app"); }, function(){ QAFIX = 0; }); }
 var loadEditorsQa0 = loadEditors; loadEditors = function(){ return loadEditorsQa0.apply(this, arguments).then(function(r){ if(OWNER) setTimeout(qaRoleFix, 5000); return r; }); };
+// ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
+// Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same
+// heading) gets its old position back, so the screen no longer jumps to the start. A new screen (other heading) starts at the top.
+(function(){ if(window.yqKeepScroll) return;
+  function pathOf(el, root){ var p = []; while(el && el !== root){ var par = el.parentNode; if(!par) return null; var i = 0, s = el; while((s = s.previousElementSibling)) i++; p.unshift(el.tagName + "." + i); el = par; if(el !== root && el.nodeType !== 1) return null; } return el === root ? p.join("/") : null; }
+  function byPath(root, path){ var el = root, P = path.split("/"); for(var k = 0; k < P.length; k++){ var d = P[k].lastIndexOf("."), tg = P[k].slice(0, d), ix = +P[k].slice(d + 1); el = el.children ? el.children[ix] : null; if(!el || el.tagName !== tg) return null; } return el; }
+  function hd(el, q){ var h = null; try{ h = el.querySelector(q); }catch(e){} return h ? String(h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : ""; }
+  // the box's own first heading and the heading of the screen around it: another screen has other headings
+  function sig(el){ var up = "", a = el.parentNode; while(a && a.nodeType === 1 && !up){ up = hd(a, "h1,h2"); a = a.parentNode; } return (location.hash || "") + "|" + hd(el, "h1,h2,h3,th,legend") + "|" + up; }
+  window.yqKeepScroll = function(root){ if(!root || root.__yks) return; root.__yks = 1; var M = new Map();
+    root.addEventListener("scroll", function(e){ var el = e.target; if(!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return; var p = pathOf(el, root); if(!p) return;
+      M.delete(p); M.set(p, {el: el, x: el.scrollLeft, y: el.scrollTop, s: sig(el)}); if(M.size > 40) M.delete(M.keys().next().value); }, true);
+    new MutationObserver(function(){ M.forEach(function(r, p){ if(r.el.isConnected) return; var n = byPath(root, p); if(!n || n === r.el) return; if(sig(n) !== r.s){ M.delete(p); return; }
+      if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
+  try{ window.yqKeepScroll(document); }catch(e){}
+})();
 var QARN = {admin: "Admin", planner: "Quality management", inspector: "QA", yqview: "View only", production: "Production", customer: "Customer", barcode: "Barcode only", prodinsp: "Product inspector", accinsp: "Accessories inspector"};
 function qaRoleSync(old){ var E = {}; [old.m, LEVELS.m, old.du, LEVELS.du, old.cu, LEVELS.cu].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); }); var C = Object.keys(E).filter(function(e){ return e !== OWNER_EMAIL && qaMapLv(old, e) !== qaMapLv(LEVELS, e); }); if(!C.length) return Promise.resolve(0);
   return qaUsers(true).then(function(){ return C.reduce(function(p, em){ return p.then(function(n){ var u = qaUserOf(em), r = qaMapLv(LEVELS, em); if(!u || u.role === "admin" || u.role === "production") return n; var b = r ? {role: r, active: true} : {active: false}; return qaApi("/users/" + u.id, {method: "PUT", body: b}).then(function(){ if(r) u.role = r; u.active = !!r; return n + 1; }); }); }, Promise.resolve(0)); }); }
@@ -6935,7 +6951,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-172816", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-174456", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
