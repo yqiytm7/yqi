@@ -85,6 +85,21 @@ js = must(js, "+' · Barcode + QR';", "+' · '+(CS.kind==='qr'?'QR code':'Barcod
 js = must(js, "return i&&isMobDev()&&!['Completed','Aborted'].includes(i.status)?i:null", "return i&&!['Completed','Aborted'].includes(i.status)?i:null")
 js = must(js, "<span>Draw on the photo to mark the defect</span>", "<span>Check the photo. Draw on it to mark the defect</span>")
 
+# ---------- no link to the old YQI Inspections app (22 Dec 2026): its bell, brand, logos and addresses are gone; messages show in YQI's own design
+i0 = js.index("function ntfPaint(){"); i1 = js.index("b.classList.toggle('has',!!n)}", i0) + len("b.classList.toggle('has',!!n)}")
+js = js[:i0] + "function ntfPaint(){try{if(_yqO.onNtf)_yqO.onNtf(ME?ntfUnread():0)}catch(e){}}" + js[i1:]
+js = must(js, '<footer class="lg-ft"><a href="https://yqi-inspections.pages.dev">YQI-INSPECTIONS.PAGES.DEV</a><span>Version ${VER}</span></footer>', '<footer class="lg-ft"><span>YQI · Version ${VER}</span></footer>')
+js = must(js, "YQI Inspections · Version", "YQI · Version")
+js = must(js, "send purchase orders and packing to YQI Inspections.", "send purchase orders and packing to YQI.")
+js = must(js, "rp:{name:'YQI Inspections'", "rp:{name:'YQI'")
+js = must(js, 'href="/qa/developers"', 'href="/developers"', 2)
+js = must(js, "location.origin+'/qa/developers'", "window.location.origin+'/developers'")
+js = must(js, "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):'';")
+js = must(js, "lk=`${location.origin}/qa/#report-${i.id}`", "lk=`${window.location.origin}/`")
+js = must(js, '<span class="rlg"><img src="/qa/icon-l2-96.png" width="52" height="52" alt="">YQI Inspections</span>', '<span class="rlg"><img src="icon-192.png" width="52" height="52" alt="">YQI</span>')
+js = must(js, '<img src="/qa/icon-l2-96.png" width="46" height="46" alt="YQI Inspections">', '<img src="icon-192.png" width="46" height="46" alt="YQI">')
+js = js.replace('src="/qa/icon-l2-96.png"', 'src="icon-192.png"').replace('src="/qa/mark-dark.png"', 'src="icon-192.png"')
+
 # the app is English; only the Guide has a language button (English, Roman Urdu and 19 more, texts from /api/gt)
 js = must(js, "<th>Check kiya</th>", "<th>Check</th>")
 js = must(js, "L2=a=>Array.isArray(a)?a[LG()==='ur'&&/^#guide/.test(location.hash||'')?1:0]:a;", "GTM={},gdOn=()=>S.gdl||/^#guide/.test(location.hash||''),L2=a=>{const p=Array.isArray(a),e=p?a[0]:a;if(!gdOn())return e;const l=LG();return l==='en'?e:l==='ur'?(p?a[1]:e):(GTM[l]||{})[e]||e};")
@@ -180,6 +195,7 @@ css, kf = qa_css.scope(css_src)
 # YQI's type: Manrope everywhere (QA used Fraunces / Instrument Sans for headings)
 css = re.sub(r'"?Fraunces"?(,\s*Georgia)?(,\s*serif)?', "Manrope,system-ui,sans-serif", css)
 css = re.sub(r'"Instrument Sans"', "Manrope", css)
+css = css.replace("url(/qa/mark-light.png)", "url(icon-192.png)").replace("url(/qa/mark-dark.png)", "url(icon-192.png)").replace("url(/qa/icon-l2-96.png)", "url(icon-192.png)")
 css = css.replace("background-image:radial-gradient(900px 500px at 100% -10%,", "background-image:none;--qa-bg0:radial-gradient(900px 500px at 100% -10%,")
 # the keyframe names are global: rename where the app sets them from script too
 for k in kf:
@@ -204,7 +220,7 @@ for x, y in ((".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Manro
 HOSTCSS = ".yqa-host{display:block}.yqa-host.yqa-fs{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;overflow:auto!important;z-index:99998;background:#f4f7f1}.yqa-host:fullscreen{overflow:auto}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
 FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap"
 
-out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py from the QA app (yqi-inspections) — do not edit here. */\n"
+out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py — do not edit here. */\n"
        "(function(){\n"
        "var YQACSS=" + json.dumps(css + EXTRA + LOOKCSS) + ";\nvar HOSTCSS=" + json.dumps(HOSTCSS) + ";\nvar SHELL=" + json.dumps(SHELL) + ";\nvar FONTS=" + json.dumps(FONTS) + ";\n"
        "window.yqQAStart=function(_yqH0,_yqO){\n"
