@@ -2189,7 +2189,7 @@ function peopleAdmin(into){ if(!OWNER) return; if(!into || !into.querySelector) 
   // the same name in YQI without a QA account: offered for joining, the owner decides
   function twin(x){ var T = PROW.filter(function(y){ return y.em && !y.u && nmK(y.n) === nmK(x.n); }); return T.length === 1 ? T[0].em : ""; }
   // the work in QA inspection follows the access; for inspectors the owner chooses which inspections reach the phone
-  function qaRows2(u, k){ var typ = [["inspector", "Product + Accessories"], ["prodinsp", "Product only"], ["accinsp", "Accessories only"]], qk = (k === "qa" || k === "qc" || k === "insp") && typ.some(function(t){ return t[0] === u.role; });
+  function qaRows2(u, k){ if(k === "loose") return qaUserRows(u).replace(/^<div class="sC">|<\/div>$/g, ""); var typ = [["inspector", "Product + Accessories"], ["prodinsp", "Product only"], ["accinsp", "Accessories only"]], qk = (k === "qa" || k === "qc" || k === "insp") && typ.some(function(t){ return t[0] === u.role; });
     return (u.role === "admin" ? stRow("Work in QA inspection", "Admin: everything", "") : qk ? stRow("Inspection type", "Which inspections reach this person's phone", '<select data-qr aria-label="Inspection type">' + typ.map(function(t){ return '<option value="' + t[0] + '"' + (t[0] === u.role ? " selected" : "") + '>' + t[1] + '</option>'; }).join("") + '</select>') : stRow("Work in QA inspection", "Follows the access by itself", '<b class="pa2I">' + esc(QARN[u.role] || u.role) + '</b>')) +
       stRow("Phone", u.blocked ? "Blocked: tried to open QA on another phone" : u.phone ? "1 phone is in use" : "No phone yet", u.phone || u.blocked ? '<button class="sB" type="button" data-qf>' + (u.blocked ? "Unblock" : "Allow a new phone") + '</button>' : '') +
       (u.role === "admin" ? '' : stRow("QA inspection", u.active ? "This person can open it" : "Switched off", '<button class="sw ' + (u.active ? 'on' : '') + '" type="button" role="switch" aria-checked="' + !!u.active + '" aria-label="QA inspection on or off" data-qc></button>')); }
@@ -7248,7 +7248,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-235535", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-000033", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
