@@ -4486,7 +4486,7 @@ function qaLoad(){ if(window.yqQAStart) return Promise.resolve(); if(QA_JS) retu
     var s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = function(){ QA_JS = null; no(new Error("QA could not load. Check the internet and try again.")); }; document.head.appendChild(s); });
   return QA_JS; }
 function qaSso(fresh){ var k = "yqa_tok", c = null; try{ c = JSON.parse(localStorage.getItem(k) || "null"); }catch(e){}
-  var mob = qaPhone(); if(!fresh && c && c.e === EMAIL && c.t && !!c.pm === mob) return Promise.resolve(c);
+  var mob = qaPhone(); if(!fresh && c && c.e === EMAIL && c.t && !!c.pm === mob && !(mob && !c.mob)) return Promise.resolve(c); // 22 Dec 2026: a phone never keeps a PC sign-in (left from when the person was View only), so a QA can save on the phone
   return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob, inv: yqJoinTok(), name: typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : ""})}); })
     .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("QA is not reachable (" + r.status + ")")); var v = {e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ localStorage.setItem(k, JSON.stringify(v)); localStorage.removeItem("yqiJoin"); if(j.joined) localStorage.setItem("yqiQaInv", EMAIL); }catch(e){} return v; }); }); }
 function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.querySelector("#yqRpB"); if(!B) return;
@@ -7154,7 +7154,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-162205", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-170807", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
