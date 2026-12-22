@@ -515,7 +515,8 @@ const kvGet=k=>idb('kv','get',k),kvSet=(k,v)=>idb('kv','put',v,k);
 let OUT=[];async function outLoad(){OUT=(await kvGet('outbox'))||[];SYNC.pending=OUT.length}
 async function outAdd(k){if(!OUT.includes(k))OUT.push(k);SYNC.pending=OUT.length;await kvSet('outbox',OUT)}
 async function outDel(k){OUT=OUT.filter(x=>x!==k);SYNC.pending=OUT.length;await kvSet('outbox',OUT)}
-async function api(path,opt={}){const r=await fetch('/qa/api'+path,{...opt,headers:{'content-type':'application/json',...(TOKEN?{authorization:'Bearer '+TOKEN}:{}),...(opt.headers||{})}});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||('Error '+r.status));e.status=r.status;throw e}return j}
+const _yqTO=ms=>{try{return typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(ms):undefined}catch(e){return undefined}};
+async function api(path,opt={}){const r=await fetch('/qa/api'+path,{signal:_yqTO(9e4),...opt,headers:{'content-type':'application/json',...(TOKEN?{authorization:'Bearer '+TOKEN}:{}),...(opt.headers||{})}});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||('Error '+r.status));e.status=r.status;throw e}return j}
 async function photoURL(id){if(PUBTOK)return'/qa/api/pub/'+PUBTOK+'/ph/'+id;if(PHURL[id])return PHURL[id];try{const p=await idb('photos','get',id);if(p&&p.blob)return PHURL[id]=URL.createObjectURL(p.blob)}catch{}if(!TOKEN)return'';try{const r=await fetch('/qa/api/photo/'+id,{headers:{authorization:'Bearer '+TOKEN}});if(r.ok)return PHURL[id]=URL.createObjectURL(await r.blob())}catch{}return''}
 /* Photo shrink: any phone camera (12–200 MP) -> ~40–90 KB, still sharp enough to read labels and see defects.
    Long side 1280 px, WebP (JPEG where the phone can't make WebP), quality stepped down until under the target. */
@@ -543,7 +544,7 @@ let _pt;function persistSoon(){if(!ME)return;clearTimeout(_pt);_pt=setTimeout(pe
 async function persistNow(){if(!ME||VAS)return;let ch=0;for(const [k,id,x] of recList()){const key=k+':'+id,j=JSON.stringify(x);if(SNAP[key]!==j){if(!canWriteKind(k)){SNAP[key]=j;if(Date.now()-_roToast>4000){_roToast=Date.now();toast('View only — your role cannot change this')}continue}SNAP[key]=j;await outAdd(key);ch++}}await saveCache();if(ch||OUT.length)flush();paintSync()}
 async function saveCache(){if(VAS)return;await kvSet('cache',{ME,USERS,INS,CAPAS,POS,X,CURSOR,ROLES})}
 async function flush(){if(SYNC.busy||!TOKEN||VAS)return;SYNC.busy=true;try{for(const key of [...OUT]){const [k,...rest]=key.split(':');const id=rest.join(':');
-  if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});if(r.status===401){(SYNC.err='login',_yqREL());break}if(!r.ok&&r.status<500){if(!_bad[id]){_bad[id]=1;toast('A photo was not accepted. It stays on this phone.')}continue}if(!r.ok)throw new Error('server');await outDel(key);const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
+  if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',signal:_yqTO(12e4),headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});if(r.status===401){(SYNC.err='login',_yqREL());break}if(!r.ok&&r.status<500){if(!_bad[id]){_bad[id]=1;toast('A photo was not accepted. It stays on this phone.')}continue}if(!r.ok)throw new Error('server');await outDel(key);const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
   const x=findRec(k,id);if(!x){await outDel(key);continue}
   if(k==='ins'&&x.status==='In progress'&&inspUI()&&Date.now()-(_sent[id]||0)<6e4)continue;
   const _j=JSON.stringify(x);try{await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j)await outDel(key)}catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){if(k==='ins'&&(x=>x&&['In progress','Completed','Aborted'].includes(x.status))(findRec(k,id))){if(typeof OUTE==='object')OUTE[key]='Not accepted: '+e.message;if(!_bad['ins:'+id]){_bad['ins:'+id]=1;toast('Not uploaded: '+e.message+'. The inspection stays on this phone and is sent again.')}continue}await outDel(key);toast('Not saved: '+e.message);continue}throw e}}
@@ -3672,7 +3673,7 @@ const _outDel82=outDel;outDel=async function(k){if(OUTT[k]){delete OUTT[k];kvSet
 flush=async function(){if(SYNC.busy||!TOKEN)return;SYNC.busy=true;let net=false,ok=0;
  for(const key of [...OUT]){const [k,...rest]=key.split(':');const id=rest.join(':');
   try{
-   if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});
+   if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',signal:_yqTO(12e4),headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});
     if(r.status===401){(SYNC.err='login',_yqREL());break}if(!r.ok){OUTE[key]=(r.status<500?'Photo not accepted':'Server error')+' ('+r.status+')';continue}
     await outDel(key);ok++;const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
    const x=findRec(k,id);if(!x){await outDel(key);continue}
@@ -4716,6 +4717,9 @@ _yqO.resume=()=>{if(!ME)return false;const o=rsGet(),i=o.cur&&byId(o.cur);if(!rs
  const r=_sk0.apply(this,arguments);if(L.length&&S.run+'|'+S.step===k0)for(const [n,y] of L)if(n.scrollTop!==y)n.scrollTop=y;return r}}
 /* the same for the QA screens, which live in their own box (22 Dec 2026) */
 try{if(window.yqKeepScroll)window.yqKeepScroll(_yqSR)}catch(e){}
+/* uploads (22 Dec 2026): "Upload and refresh" and the "to upload" line start a fresh upload even if an earlier one hangs; the line opens the list of what waits and why */
+_yqO.sync=()=>{try{SYNC.busy=false;SYNC.force=true;flush();pull()}catch(e){}};
+_yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything is uploaded')}}catch(e){}};
 boot();
 
 };

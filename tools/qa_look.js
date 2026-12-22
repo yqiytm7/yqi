@@ -822,3 +822,6 @@ _yqO.resume=()=>{if(!ME)return false;const o=rsGet(),i=o.cur&&byId(o.cur);if(!rs
  const r=_sk0.apply(this,arguments);if(L.length&&S.run+'|'+S.step===k0)for(const [n,y] of L)if(n.scrollTop!==y)n.scrollTop=y;return r}}
 /* the same for the QA screens, which live in their own box (22 Dec 2026) */
 try{if(window.yqKeepScroll)window.yqKeepScroll(_yqSR)}catch(e){}
+/* uploads (22 Dec 2026): "Upload and refresh" and the "to upload" line start a fresh upload even if an earlier one hangs; the line opens the list of what waits and why */
+_yqO.sync=()=>{try{SYNC.busy=false;SYNC.force=true;flush();pull()}catch(e){}};
+_yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything is uploaded')}}catch(e){}};
