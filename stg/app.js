@@ -6156,7 +6156,7 @@ var JNTOLD = 0; function yqJoinGrant(){ if(!OWNER || !FS) return; jnWaiting().th
 // ---------- Users: one sign-in for each production floor (21 Dec 2026). User name + password, no email. The owner sets each password here ----------
 function flSlug(f){ return String(f || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "floor"; }
 function stFloors(B){ var F = null, U = null, err = "", op = "", DOM = window.YQFL_DOM || "floors.yqi";
-  var bt = function(a, l, p, x){ return '<button type="button" ' + a + ' style="min-height:40px;border-radius:12px;padding:0 14px;font:700 13.5px Inter,sans-serif;cursor:pointer;border:1px solid ' + (p ? 'var(--g);background:var(--g);color:var(--gt)' : 'var(--bd);background:var(--pn);color:' + (x ? 'var(--r)' : 'var(--tx)')) + '">' + l + '</button>'; };
+  var bt = function(a, l, p, x){ return '<button ' + (/type=/.test(a) ? '' : 'type="button" ') + a + ' style="min-height:40px;border-radius:12px;padding:0 14px;font:700 13.5px Inter,sans-serif;cursor:pointer;border:1px solid ' + (p ? 'var(--g);background:var(--g);color:var(--gt)' : 'var(--bd);background:var(--pn);color:' + (x ? 'var(--r)' : 'var(--tx)')) + '">' + l + '</button>'; };
   var floors = function(){ var n = 0; return new Promise(function(ok){ qaBoot(); var t = setInterval(function(){ var f = window.QA_OPT_FL ? QA_OPT_FL() : null; if(f || ++n > 400){ clearInterval(t); ok(f || []); } }, 150); }); };
   var load = function(){ return Promise.all([qaUsers(true), F ? F : floors()]).then(function(r){ U = r[0] || []; F = r[1]; err = ""; }, function(e){ err = errTxt(e); U = U || []; F = F || []; }).then(draw); };
   var userOf = function(f){ return (U || []).filter(function(u){ return u.role === "production" && String(u.unit || "") === f; })[0]; };
@@ -6908,7 +6908,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-112753", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-123945", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
