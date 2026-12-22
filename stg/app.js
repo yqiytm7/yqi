@@ -6575,6 +6575,225 @@ function yqScorecard(){
     W.querySelector("#scMo").onchange = function(){ S.m = this.value; draw(); }; wireLim(); }
 }
 window.yqScorecard = yqScorecard;
+// ---------- Login page designs (staging, 22 Dec 2026): 3 new looks to pick from. Same buttons, same sign-in code; only the look changes ----------
+var YLD_CSS = `
+#yqiGate.yl{overflow:auto!important;align-items:flex-start;padding:24px 24px 64px}
+#yqiGate.yl .fl{display:none}
+#yqiGate.yl .bx{margin:auto;max-height:none;overflow:visible;padding:0;animation:yqUp .6s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yl .ldF{padding:34px 40px 22px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#yqiGate.yl .ldF .foot{margin-top:18px}
+#yqiGate.yl .lg label{font:700 12px Manrope,system-ui,sans-serif;color:#45573a;margin:14px 0 6px;letter-spacing:.1px}
+#yqiGate.yl .lg .fld input{padding:14px 14px 14px 44px;border-radius:14px;font-size:14.5px}
+#yqiGate.yl .lg .fld>i{left:15px}
+#yqiGate.yl .lg #yqIn{padding:15px;border-radius:14px;font-size:15.5px;letter-spacing:.2px;margin-top:20px}
+#yqiGate.yl .lg #yqFin{width:100%;padding:15px;border-radius:14px;font-size:15.5px;background:linear-gradient(135deg,#4c8a2a,#2F5A1A)}
+#yqiGate.yl .lg .r2{margin-top:2px}#yqiGate.yl .lg .r2 button{text-decoration:none;font-weight:700}#yqiGate.yl .lg .r2 button:hover{text-decoration:underline}
+#yqiGate.yl .lg #yqGg{border-radius:14px!important;padding:12px!important}
+#yqiGate.yl .lg #yqUp{border-radius:14px}
+#yqiGate.yl .ldPick{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;display:flex;gap:4px;align-items:center;background:rgba(10,22,14,.88);color:#cfe8b0;border-radius:999px;padding:5px 6px 5px 12px;font:700 11.5px Manrope,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#yqiGate.yl .ldPick button{margin:0;padding:5px 11px;border-radius:999px;background:transparent;color:#cfe8b0;font:700 11.5px Manrope,system-ui,sans-serif}
+#yqiGate.yl .ldPick button.on{background:#CBEA7A;color:#0e240e}
+
+/* ===== 1 · Inspection lens: split card, dark lens art on the left ===== */
+#yqiGate.yl1{background:radial-gradient(900px 520px at 15% 10%,#e6f2da,transparent 60%),radial-gradient(800px 500px at 90% 95%,#dfeed2,transparent 60%),#f3f6ee}
+#yqiGate.yl1 .bx{max-width:1040px;display:grid;grid-template-columns:1.05fr 1fr;border-radius:28px;overflow:hidden;box-shadow:0 40px 90px rgba(28,61,20,.22),0 0 0 1px rgba(28,61,20,.06)}
+#yqiGate.yl1 .ldArt{position:relative;min-height:600px;background:radial-gradient(420px 320px at 50% 42%,rgba(125,184,46,.28),transparent 70%),linear-gradient(165deg,#10301a,#071a0e 80%);overflow:hidden;color:#fff;display:flex;flex-direction:column}
+#yqiGate.yl1 .ldArt:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 22px);pointer-events:none}
+#yqiGate.yl1 .ldTop{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:26px 30px 0}
+#yqiGate.yl1 .ldTop img{height:30px;width:auto}
+#yqiGate.yl1 .ldTop span{font:700 11px "IBM Plex Mono",monospace;letter-spacing:2px;color:#a9d47a;opacity:.85}
+#yqiGate.yl1 .ldIl{position:relative;z-index:2;flex:1;display:grid;place-items:center;padding:10px 20px}
+#yqiGate.yl1 .ldIl svg{width:min(100%,380px);height:auto;overflow:visible}
+#yqiGate.yl1 .ldScan{animation:ldScan 3.2s ease-in-out infinite}
+@keyframes ldScan{0%,100%{transform:translateY(-78px)}50%{transform:translateY(78px)}}
+#yqiGate.yl1 .ldBadge{transform-origin:262px 262px;animation:ldPop 3.2s ease-in-out infinite}
+@keyframes ldPop{0%,40%{transform:scale(.6);opacity:0}55%,90%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+#yqiGate.yl1 .ldLens{animation:ldDrift 7s ease-in-out infinite}
+@keyframes ldDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-8px)}}
+#yqiGate.yl1 .ldCap{position:relative;z-index:2;padding:0 30px 30px}
+#yqiGate.yl1 .ldCap h2{font:800 30px/1.15 Manrope,system-ui,sans-serif;margin:0;letter-spacing:-.6px;color:#fff}
+#yqiGate.yl1 .ldCap h2 em{font-style:normal;color:#b9e36a}
+#yqiGate.yl1 .ldCap p{margin:8px 0 16px;color:#b8cfb0;font-size:13.5px;line-height:1.5;max-width:380px}
+#yqiGate.yl1 .ldChain{display:flex;flex-wrap:wrap;gap:6px}
+#yqiGate.yl1 .ldChain b{font:700 11px Manrope,sans-serif;color:#dff1c8;background:rgba(185,227,106,.1);border:1px solid rgba(185,227,106,.25);border-radius:999px;padding:5px 10px}
+#yqiGate.yl1 .ldF{background:#fff}
+#yqiGate.yl1 .lgh{align-items:flex-start!important;text-align:left!important;margin-bottom:6px}
+#yqiGate.yl1 .lgh .lgo{display:none}
+#yqiGate.yl1 .lgh h1{font:800 30px Manrope,system-ui,sans-serif!important;color:#0f2a12!important;letter-spacing:-.8px!important;margin:0 0 6px!important}
+#yqiGate.yl1 .lgh .sub{font-size:13.5px;color:#6b7a60}
+#yqiGate.yl1 .lg .fld input{background:#f4f8ef;border-color:#e1ead6}
+#yqiGate.yl1 .lg #yqIn,#yqiGate.yl1 .lg #yqFin{background:linear-gradient(100deg,#0b2410,#24501a 55%,#0b2410);background-size:200% 100%;box-shadow:0 14px 28px rgba(15,42,18,.28);animation:ldSh 4s linear infinite}
+@keyframes ldSh{to{background-position:-200% 0}}
+#yqiGate.yl1 .lg .su-new{margin-top:18px}
+#yqiGate.yl1 .ldMore{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#yqiGate.yl1 .ldMore button{margin:0!important;width:auto!important;border-radius:12px;padding:11px 8px!important;font-size:12.5px!important;background:#f1f6ea!important;color:#2F5A1A!important;display:flex;align-items:center;justify-content:center;gap:6px}
+#yqiGate.yl1 .ldMore button svg{width:16px;height:16px}
+
+/* ===== 2 · Team: login on one side, the YQI team at work on the other ===== */
+#yqiGate.yl2{background:linear-gradient(135deg,#0c2312,#173f1c 55%,#0c2312)}
+#yqiGate.yl2:before{content:'';position:fixed;inset:0;background:radial-gradient(600px 400px at 80% 20%,rgba(185,227,106,.16),transparent 60%),radial-gradient(500px 400px at 10% 90%,rgba(125,184,46,.14),transparent 60%);pointer-events:none}
+#yqiGate.yl2 .bx{max-width:1080px;display:grid;grid-template-columns:420px 1fr;background:transparent;box-shadow:none;gap:0;border-radius:30px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.5)}
+#yqiGate.yl2 .ldF{order:1;background:#fff;padding:36px 36px 22px}
+#yqiGate.yl2 .ldArt{order:2;position:relative;min-height:620px;background:linear-gradient(170deg,#f2f8ea,#e2efd3);overflow:hidden;display:flex;flex-direction:column}
+#yqiGate.yl2 .ldHd{padding:30px 34px 0;position:relative;z-index:2}
+#yqiGate.yl2 .ldHd small{font:800 11px Manrope,sans-serif;letter-spacing:2.2px;color:#5BA32A;text-transform:uppercase}
+#yqiGate.yl2 .ldHd h2{font:800 32px/1.12 Manrope,system-ui,sans-serif;color:#13321a;margin:8px 0 6px;letter-spacing:-.8px}
+#yqiGate.yl2 .ldHd p{margin:0;color:#56704a;font-size:13.5px;max-width:420px;line-height:1.5}
+#yqiGate.yl2 .ldIl{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 16px}
+#yqiGate.yl2 .ldIl svg{width:min(100%,560px);height:auto;display:block}
+#yqiGate.yl2 .ldC{position:absolute;z-index:3;background:#fff;border-radius:14px;padding:9px 12px;font:700 12px Manrope,sans-serif;color:#1d3a17;box-shadow:0 12px 30px rgba(28,61,20,.16);display:flex;align-items:center;gap:8px;animation:ldFloat 5s ease-in-out infinite}
+#yqiGate.yl2 .ldC i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:13px;background:#eaf5dc;color:#2f7a14}
+#yqiGate.yl2 .ldC small{display:block;font-weight:600;color:#7a8a70;font-size:10.5px}
+#yqiGate.yl2 .ldC1{top:150px;right:28px}
+#yqiGate.yl2 .ldC2{top:250px;left:24px;animation-delay:-1.7s}
+#yqiGate.yl2 .ldC3{top:330px;right:46px;animation-delay:-3.2s}
+@keyframes ldFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+#yqiGate.yl2 .ldWave{transform-origin:center;animation:ldWv 2.4s ease-in-out infinite}
+@keyframes ldWv{0%,100%{transform:rotate(0)}50%{transform:rotate(-6deg)}}
+#yqiGate.yl2 .ldBar{transform-box:fill-box;transform-origin:bottom;animation:ldGrow 2.8s ease-in-out infinite alternate}
+@keyframes ldGrow{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+#yqiGate.yl2 .lgh{align-items:flex-start!important;text-align:left!important}
+#yqiGate.yl2 .lgh .lgo{width:54px;height:54px;box-shadow:0 8px 18px rgba(47,90,26,.2),0 0 0 5px #f1f7ea}
+#yqiGate.yl2 .lgh .lgo img,#yqiGate.yl2 .lgh .lgo svg{width:38px}
+#yqiGate.yl2 .lgh h1{font:800 27px Manrope,system-ui,sans-serif!important;letter-spacing:-.6px!important;margin:16px 0 4px!important}
+
+/* ===== 3 · Quality line: full screen, glass card, the inspection line running behind ===== */
+#yqiGate.yl3{background:radial-gradient(900px 600px at 20% 30%,#1f5a1f,transparent 65%),radial-gradient(700px 500px at 85% 80%,#2c5d12,transparent 60%),linear-gradient(160deg,#071a0c,#0d2a12)}
+#yqiGate.yl3 .ldBg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#yqiGate.yl3 .ldBg svg{width:100%;height:100%}
+#yqiGate.yl3 .bx{max-width:1120px;background:transparent;box-shadow:none;display:grid;grid-template-columns:1fr 430px;gap:56px;align-items:center;border-radius:0;animation:none}
+#yqiGate.yl3 .ldArt{color:#fff;padding:10px 0;animation:yqUp .7s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yl3 .ldArt img{height:46px;width:auto;display:block}
+#yqiGate.yl3 .ldArt small{display:inline-block;margin-top:26px;font:700 11px "IBM Plex Mono",monospace;letter-spacing:2px;color:#b9e36a;background:rgba(185,227,106,.1);border:1px solid rgba(185,227,106,.3);border-radius:999px;padding:6px 12px}
+#yqiGate.yl3 .ldArt h2{font:800 54px/1.04 Manrope,system-ui,sans-serif;letter-spacing:-1.8px;margin:18px 0 14px}
+#yqiGate.yl3 .ldArt h2 em{font-style:normal;background:linear-gradient(90deg,#b9e36a,#7DB82E);-webkit-background-clip:text;background-clip:text;color:transparent}
+#yqiGate.yl3 .ldArt p{color:#bfd4b6;font-size:15px;line-height:1.6;max-width:470px;margin:0}
+#yqiGate.yl3 .ldSt{display:flex;gap:28px;margin-top:30px}
+#yqiGate.yl3 .ldSt div{font:600 12px Manrope,sans-serif;color:#9fbd92}
+#yqiGate.yl3 .ldSt b{display:block;font:800 22px Manrope,sans-serif;color:#fff;margin-bottom:2px}
+#yqiGate.yl3 .ldF{background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:28px;padding:32px 30px 20px;box-shadow:0 40px 100px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.5) inset;animation:yqUp .7s .1s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yl3 .lgh .lgo{width:60px;height:60px}
+#yqiGate.yl3 .lgh .lgo img,#yqiGate.yl3 .lgh .lgo svg{width:42px}
+#yqiGate.yl3 .lgh h1{font:800 24px Manrope,system-ui,sans-serif!important;letter-spacing:-.5px!important}
+#yqiGate.yl3 .lg #yqIn,#yqiGate.yl3 .lg #yqFin{background:linear-gradient(135deg,#5BA32A,#2F5A1A);box-shadow:0 14px 28px rgba(47,90,26,.35)}
+#yqiGate.yl3 .ldOr{display:flex;align-items:center;gap:10px;margin:18px 0 10px;color:#8a9880;font:600 12px Manrope,sans-serif}
+#yqiGate.yl3 .ldOr:before,#yqiGate.yl3 .ldOr:after{content:'';flex:1;height:1px;background:#e2ead9}
+#yqiGate.yl3 .ldTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+#yqiGate.yl3 .ldTiles button{margin:0!important;width:auto!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px!important;padding:13px 6px!important;border-radius:14px!important;background:#f5f9f0!important;color:#1d3a17!important;border:1.5px solid #e1ead6!important;font:700 12px Manrope,sans-serif!important;transition:border-color .2s,transform .15s}
+#yqiGate.yl3 .ldTiles button:hover{border-color:#7DB82E!important;transform:translateY(-2px)}
+#yqiGate.yl3 .ldTiles button svg{width:22px!important;height:22px!important}
+#yqiGate.yl3 .lg .su-new{display:none}
+#yqiGate.yl3 .lg #yqUp{background:none;border:0;color:#2F5A1A;padding:6px;margin-top:12px;font-size:13.5px;text-decoration:none}
+#yqiGate.yl3 .lg #yqUp:before{content:'New to YQI? ';font-weight:600;color:#6b7a60}
+#yqiGate.yl3 .lg #yqUp:hover{text-decoration:underline}
+#yqiGate.yl3 .ldF .foot{color:#8a967f}
+#yqiGate.yl3 .ldTrain{filter:drop-shadow(0 0 8px #CBEA7A)}
+
+/* ===== phone and small screens ===== */
+@media(max-width:860px){
+ #yqiGate.yl{padding:0 0 56px;align-items:flex-start}
+ #yqiGate.yl .bx{margin:0}
+ #yqiGate.yl .bx{grid-template-columns:1fr!important;max-width:none;width:100%;min-height:100%;border-radius:0!important;box-shadow:none!important;gap:0!important}
+ #yqiGate.yl .ldF{padding:24px 22px 18px}
+ #yqiGate.yl1 .ldArt{min-height:0}
+ #yqiGate.yl1 .ldTop{padding:18px 20px 0}
+ #yqiGate.yl1 .ldIl{padding:0 20px;max-height:190px}
+ #yqiGate.yl1 .ldIl svg{width:190px}
+ #yqiGate.yl1 .ldCap{padding:0 20px 20px}
+ #yqiGate.yl1 .ldCap h2{font-size:22px}
+ #yqiGate.yl1 .ldCap p,#yqiGate.yl1 .ldChain{display:none}
+ #yqiGate.yl1 .lgh h1{font-size:24px!important}
+ #yqiGate.yl1 .ldF{border-radius:24px 24px 0 0;margin-top:-20px;position:relative;z-index:3}
+ #yqiGate.yl2 .ldArt{order:0;min-height:0}
+ #yqiGate.yl2 .ldHd{padding:18px 20px 0}
+ #yqiGate.yl2 .ldHd h2{font-size:21px;margin:4px 0 0}
+ #yqiGate.yl2 .ldHd p,#yqiGate.yl2 .ldC2,#yqiGate.yl2 .ldC3{display:none}
+ #yqiGate.yl2 .ldC1{top:auto;bottom:22px;right:12px;padding:7px 10px;font-size:11px}
+ #yqiGate.yl2 .ldIl svg{width:min(100%,360px)}
+ #yqiGate.yl2 .ldF{order:1;border-radius:24px 24px 0 0;margin-top:-18px;position:relative;z-index:3;padding:22px 22px 18px}
+ #yqiGate.yl3 .bx{background:transparent}
+ #yqiGate.yl3 .ldArt{padding:26px 22px 8px}
+ #yqiGate.yl3 .ldArt img{height:34px}
+ #yqiGate.yl3 .ldArt small{margin-top:16px}
+ #yqiGate.yl3 .ldArt h2{font-size:32px;letter-spacing:-1px;margin:12px 0 0}
+ #yqiGate.yl3 .ldArt p,#yqiGate.yl3 .ldSt{display:none}
+ #yqiGate.yl3 .ldF{margin:16px 14px 60px;border-radius:24px;padding:24px 20px 18px}
+}
+`;
+var YLD_LENS = '<svg viewBox="0 0 400 400" aria-hidden="true"><defs>' +
+  '<pattern id="ldW1" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#2a5a24"/><rect y="2" width="7" height="3" rx="1.5" fill="#3f7a2c"/><rect x="7" y="9" width="7" height="3" rx="1.5" fill="#3f7a2c"/><rect x="9" y="0" width="3" height="7" rx="1.5" fill="#34692a"/><rect x="2" y="7" width="3" height="7" rx="1.5" fill="#34692a"/></pattern>' +
+  '<pattern id="ldW2" width="34" height="34" patternUnits="userSpaceOnUse"><rect width="34" height="34" fill="#e9f4dc"/><rect y="5" width="17" height="7" rx="3.5" fill="#c8e2a8"/><rect x="17" y="22" width="17" height="7" rx="3.5" fill="#c8e2a8"/><rect x="22" y="0" width="7" height="17" rx="3.5" fill="#b4d78c"/><rect x="5" y="17" width="7" height="17" rx="3.5" fill="#b4d78c"/></pattern>' +
+  '<clipPath id="ldClip"><circle cx="200" cy="190" r="92"/></clipPath><linearGradient id="ldSc" x1="0" x2="1"><stop offset="0" stop-color="#CBEA7A" stop-opacity="0"/><stop offset=".5" stop-color="#CBEA7A"/><stop offset="1" stop-color="#CBEA7A" stop-opacity="0"/></linearGradient>' +
+  '<radialGradient id="ldGl"><stop offset="0" stop-color="#b9e36a" stop-opacity=".45"/><stop offset="1" stop-color="#b9e36a" stop-opacity="0"/></radialGradient></defs>' +
+  '<g transform="rotate(-8 200 200)"><rect x="70" y="80" width="260" height="230" rx="18" fill="url(#ldW1)"/><rect x="70" y="80" width="260" height="230" rx="18" fill="none" stroke="#5c9a3a" stroke-opacity=".5" stroke-dasharray="4 6"/><path d="M70 270 q30 18 60 0 t60 0 t60 0 t80 0 v22 a18 18 0 0 1 -18 18 h-224 a18 18 0 0 1 -18 -18z" fill="#244f20"/></g>' +
+  '<circle cx="200" cy="190" r="150" fill="url(#ldGl)"/>' +
+  '<g class="ldLens"><g clip-path="url(#ldClip)"><rect x="100" y="90" width="200" height="200" fill="url(#ldW2)"/><g class="ldScan"><rect x="100" y="187" width="200" height="6" fill="url(#ldSc)"/><rect x="100" y="140" width="200" height="50" fill="#CBEA7A" opacity=".08"/></g></g>' +
+  '<circle cx="200" cy="190" r="92" fill="none" stroke="#eaf6d8" stroke-width="13"/><circle cx="200" cy="190" r="100" fill="none" stroke="#7DB82E" stroke-width="2" opacity=".6"/>' +
+  '<path d="M262 256 l58 58" stroke="#eaf6d8" stroke-width="22" stroke-linecap="round"/><path d="M276 270 l42 42" stroke="#9fcd5a" stroke-width="10" stroke-linecap="round"/>' +
+  '<g class="ldBadge"><circle cx="262" cy="262" r="1" fill="none"/><circle cx="248" cy="132" r="25" fill="#5BA32A" stroke="#fff" stroke-width="4"/><path d="M237 132 l8 8 l15 -16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></g>' +
+  '<g fill="#CBEA7A"><circle cx="70" cy="70" r="2.5" opacity=".7"/><circle cx="340" cy="110" r="2" opacity=".6"/><circle cx="330" cy="330" r="3" opacity=".5"/><circle cx="58" cy="300" r="2" opacity=".6"/></g></svg>';
+// four people around one table, working on YQI (no faces drawn: simple figures)
+function yldPerson(x, y, skin, hair, shirt, opt){ opt = opt || {}; var s = '<g transform="translate(' + x + ' ' + y + ')">' +
+  '<path d="M-46 92 C-46 46 -30 30 0 30 C30 30 46 46 46 92 Z" fill="' + shirt + '"/>' + '<path d="M-12 30 L0 46 L12 30" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="-8" y="10" width="16" height="22" rx="7" fill="' + skin + '"/><circle cx="0" cy="0" r="22" fill="' + skin + '"/>' + (opt.scarf ? '<path d="M-26 2 C-26 -30 26 -30 26 2 C26 22 18 34 0 36 C-18 34 -26 22 -26 2 Z M-17 4 C-17 18 -10 26 0 26 C10 26 17 18 17 4 C17 -10 10 -16 0 -16 C-10 -16 -17 -10 -17 4Z" fill="' + hair + '" fill-rule="evenodd"/>' : '<path d="' + (opt.hp || 'M-22 -2 C-24 -24 22 -28 23 -4 C14 -12 -6 -14 -22 -2Z') + '" fill="' + hair + '"/>') + '</g>'; return s; }
+var YLD_TEAM = '<svg viewBox="0 0 560 400" aria-hidden="true">' +
+  '<ellipse cx="280" cy="392" rx="260" ry="16" fill="#cfe3bb"/>' +
+  // big screen with the YQI chart
+  '<g transform="translate(170 18)"><rect width="220" height="146" rx="14" fill="#0f2a14"/><rect x="8" y="8" width="204" height="116" rx="8" fill="#163a1c"/>' +
+  '<text x="20" y="30" fill="#CBEA7A" font-family="Manrope,sans-serif" font-weight="800" font-size="12">YQI · Today</text><text x="20" y="46" fill="#8fb47c" font-family="Manrope,sans-serif" font-size="9">Inspections by floor</text>' +
+  '<g fill="#7DB82E"><rect class="ldBar" x="24" y="70" width="18" height="44" rx="3"/><rect class="ldBar" x="50" y="58" width="18" height="56" rx="3" style="animation-delay:-.6s"/><rect class="ldBar" x="76" y="78" width="18" height="36" rx="3" style="animation-delay:-1.2s"/><rect class="ldBar" x="102" y="62" width="18" height="52" rx="3" fill="#b9e36a" style="animation-delay:-1.8s"/></g>' +
+  '<circle cx="168" cy="84" r="26" fill="none" stroke="#2c5a27" stroke-width="9"/><circle cx="168" cy="84" r="26" fill="none" stroke="#b9e36a" stroke-width="9" stroke-dasharray="130 200" transform="rotate(-90 168 84)" stroke-linecap="round"/><text x="168" y="88" text-anchor="middle" fill="#fff" font-family="Manrope,sans-serif" font-weight="800" font-size="11">Pass</text>' +
+  '<rect x="96" y="146" width="28" height="26" fill="#0f2a14"/><rect x="70" y="170" width="80" height="8" rx="4" fill="#0f2a14"/></g>' +
+  // people behind the table
+  '<g class="ldWave" style="transform-origin:120px 200px">' + yldPerson(120, 200, "#c58c62", "#2b1d14", "#3D6B22") + '<path d="M150 236 L176 178" stroke="#c58c62" stroke-width="12" stroke-linecap="round"/><circle cx="178" cy="174" r="7" fill="#c58c62"/></g>' +
+  yldPerson(232, 214, "#8d5a3b", "#3a2a20", "#5BA32A", {scarf: 1}) +
+  yldPerson(340, 214, "#e0ac7e", "#1d1712", "#2F5A1A", {hp: "M-23 0 C-26 -26 20 -30 24 -6 C24 -14 10 -20 -2 -16 C-10 -14 -18 -8 -23 0Z"}) +
+  yldPerson(448, 200, "#a8714a", "#140f0b", "#7DB82E", {hp: "M-22 -4 C-20 -26 20 -26 22 -4 L22 4 C14 -8 -14 -8 -22 4Z"}) +
+  // table and what is on it
+  '<path d="M40 300 L520 300 L500 330 L60 330 Z" fill="#fff"/><rect x="60" y="330" width="440" height="10" fill="#e3eed6"/><rect x="88" y="340" width="12" height="46" fill="#cbdcb8"/><rect x="460" y="340" width="12" height="46" fill="#cbdcb8"/>' +
+  '<g transform="translate(196 252)"><path d="M0 48 L10 0 L86 0 L96 48 Z" fill="#dbe8cc"/><path d="M6 44 L14 6 L82 6 L90 44 Z" fill="#163a1c"/><rect x="24" y="16" width="36" height="5" rx="2" fill="#7DB82E"/><rect x="24" y="26" width="48" height="5" rx="2" fill="#4c7d36"/><rect x="-8" y="48" width="112" height="6" rx="3" fill="#c6d8b2"/></g>' +
+  '<g transform="translate(322 262) rotate(-6)"><rect width="74" height="38" rx="6" fill="#eef7e4" stroke="#9fcd5a" stroke-width="2"/><path d="M8 10 h58 M8 19 h58 M8 28 h40" stroke="#b4d78c" stroke-width="3" stroke-dasharray="6 4"/><circle cx="62" cy="28" r="8" fill="#5BA32A"/><path d="M58 28 l3 3 l6 -6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>' +
+  '<g transform="translate(420 262)"><rect width="46" height="34" rx="6" fill="#0f2a14"/><rect x="4" y="4" width="38" height="26" rx="3" fill="#CBEA7A" opacity=".85"/><path d="M10 22 l7 -7 l6 5 l10 -10" stroke="#163a1c" stroke-width="2.5" fill="none"/></g>' +
+  '<g transform="translate(96 268)"><rect width="56" height="30" rx="4" fill="#fff" stroke="#cfe0bd" stroke-width="2"/><rect x="18" y="-6" width="20" height="10" rx="3" fill="#7DB82E"/><path d="M8 12 h40 M8 20 h28" stroke="#cfe0bd" stroke-width="3"/></g>' +
+  '</svg>';
+var YLD_LINE = '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ldLg" x1="0" x2="1"><stop offset="0" stop-color="#7DB82E" stop-opacity="0"/><stop offset=".15" stop-color="#7DB82E" stop-opacity=".55"/><stop offset=".85" stop-color="#b9e36a" stop-opacity=".55"/><stop offset="1" stop-color="#b9e36a" stop-opacity="0"/></linearGradient>' +
+  '<pattern id="ldDots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" opacity=".06"/></pattern></defs><rect width="1440" height="900" fill="url(#ldDots)"/>' +
+  '<path id="ldPath" d="M-40 760 C200 700 260 560 420 600 S700 760 860 640 S1100 380 1260 420 S1420 300 1500 260" fill="none" stroke="url(#ldLg)" stroke-width="3"/>' +
+  '<path d="M-40 800 C220 740 300 620 460 650 S760 800 900 690 S1140 440 1300 470 S1440 360 1500 330" fill="none" stroke="#7DB82E" stroke-opacity=".12" stroke-width="2" stroke-dasharray="2 10"/>' +
+  [[120, 727, "Cutting"], [420, 600, "Wash"], [640, 690, "Stitching"], [860, 640, "End-line"], [1080, 470, "Packing"], [1290, 410, "Release"]].map(function(p){ return '<g><circle cx="' + p[0] + '" cy="' + p[1] + '" r="11" fill="#0d2a12" stroke="#b9e36a" stroke-width="3"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#b9e36a"/><text x="' + p[0] + '" y="' + (p[1] - 22) + '" text-anchor="middle" fill="#cfe8b0" opacity=".75" font-family="Manrope,sans-serif" font-weight="700" font-size="13">' + p[2] + '</text></g>'; }).join("") +
+  '<circle class="ldTrain" r="7" fill="#CBEA7A"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#ldPath"/></animateMotion></circle>' +
+  '<circle r="5" fill="#fff" opacity=".8"><animateMotion dur="9s" begin="-4.5s" repeatCount="indefinite"><mpath href="#ldPath"/></animateMotion></circle></svg>';
+var YLD_ICO = {g: '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.8c-.5-1.5-.8-3.1-.8-4.8s.3-3.3.8-4.8l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.7 10.8l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>',
+  fl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l5 3V10l5 3V7l8 4v10z"/><path d="M7 21v-3M12 21v-3M17 21v-3"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>'};
+function yldOn(){ return /staging/.test(location.pathname) && !window.YQNATIVE; }
+function yldD(){ var q = /[?&]ld=([0-3])/.exec(location.search); if(q){ lsSet("yqi_ld", q[1]); return +q[1]; } var v = lsGet("yqi_ld"); return v === null || v === undefined || v === "" ? 1 : +v; }
+function yldShell(){ var bx = gate.querySelector(".bx"), lg = bx && bx.querySelector(":scope > .lg"); gate.classList.remove("yl", "yl1", "yl2", "yl3");
+  var old = gate.querySelector(".ldBg"); if(old) old.remove(); old = gate.querySelector(".ldPick"); if(old) old.remove();
+  if(!lg || !yldOn()) return; var d = yldD();
+  if(!document.getElementById("yqLdCss")){ var s = document.createElement("style"); s.id = "yqLdCss"; s.textContent = YLD_CSS; document.head.appendChild(s); }
+  var pk = document.createElement("div"); pk.className = "ldPick"; pk.innerHTML = 'Design <button data-d="0">Now</button><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>';
+  pk.querySelectorAll("button").forEach(function(b){ if(+b.dataset.d === d) b.className = "on"; b.onclick = function(){ lsSet("yqi_ld", b.dataset.d); location.replace(location.pathname + location.search.replace(/([?&])ld=\d&?/, "$1").replace(/[?&]$/, "") + location.hash); }; });
+  gate.appendChild(pk); if(!d) return;
+  gate.classList.add("yl", "yl" + d);
+  var F = document.createElement("div"); F.className = "ldF"; while(bx.firstChild) F.appendChild(bx.firstChild); bx.appendChild(F);
+  var A = document.createElement("div"); A.className = "ldArt";
+  if(d === 1) A.innerHTML = '<div class="ldTop"><img src="' + YQ_WHITE + '" alt="YQI"><span>QUALITY · INSPECTED</span></div><div class="ldIl">' + YLD_LENS + '</div><div class="ldCap"><h2>Every piece,<br><em>checked right.</em></h2><p>Yunus Quality Intelligence: inspections, reports and the quality of every floor in one place.</p><div class="ldChain"><b>Cutting</b><b>Stitching</b><b>End-line</b><b>Packing</b><b>Release</b></div></div>';
+  if(d === 2) A.innerHTML = '<div class="ldHd"><small>The YQI team</small><h2>Built by our team,<br>for every floor.</h2><p>Four people working on YQI so every inspection, report and decision is in one place.</p></div><div class="ldIl">' + YLD_TEAM + '</div>' +
+    '<div class="ldC ldC1"><i>✓</i><div>Inspection passed<small>Packing inline</small></div></div><div class="ldC ldC2"><i>✍</i><div>Report signed<small>Final inspection</small></div></div><div class="ldC ldC3"><i>◎</i><div>OQL target 1.5%<small>Every floor</small></div></div>';
+  if(d === 3){ A.innerHTML = '<img src="' + YQ_WHITE + '" alt="YQI"><small>YUNUS QUALITY INTELLIGENCE</small><h2>Every stitch,<br><em>on the line.</em></h2><p>From cutting to release, every inspection, report and floor in one place.</p><div class="ldSt"><div><b>6</b>stages tracked</div><div><b>1.5%</b>OQL target</div><div><b>1</b>app for all floors</div></div>';
+    var bg = document.createElement("div"); bg.className = "ldBg"; bg.innerHTML = YLD_LINE; gate.insertBefore(bg, gate.firstChild); }
+  bx.insertBefore(A, F); }
+var showGateLd0 = showGate; showGate = function(html){ var r = showGateLd0.apply(this, arguments); try{ yldShell(); }catch(e){} return r; };
+// buttons after the email form: same buttons (same ids, same actions), only grouped
+function yldGroup(){ var d = gate.classList.contains("yl1") ? 1 : gate.classList.contains("yl3") ? 3 : 0, lg = gate.querySelector(".lg"); if(!d || !lg || !$("yqIn")) return;
+  var b = [$("yqGg"), $("yqFlIn"), $("yqQrIn")].filter(Boolean); if(!b.length) return;
+  if(d === 1){ var m = document.createElement("div"); m.className = "ldMore"; [$("yqFlIn"), $("yqQrIn")].filter(Boolean).forEach(function(x){ m.appendChild(x); });
+    if($("yqFlIn")) $("yqFlIn").innerHTML = YLD_ICO.fl + "Floor sign-in"; if($("yqQrIn")) $("yqQrIn").innerHTML = YLD_ICO.qr + "Phone QR log in"; if(m.firstChild) lg.insertBefore(m, $("yqMsg")); return; }
+  var or = document.createElement("div"); or.className = "ldOr"; or.textContent = "or sign in with"; var t = document.createElement("div"); t.className = "ldTiles";
+  b.forEach(function(x){ t.appendChild(x); }); if($("yqGg")) $("yqGg").innerHTML = YLD_ICO.g + "Google"; if($("yqFlIn")) $("yqFlIn").innerHTML = YLD_ICO.fl + "Floor user"; if($("yqQrIn")) $("yqQrIn").innerHTML = YLD_ICO.qr + "Phone QR";
+  var r = lg.querySelector(".row"); lg.insertBefore(or, r.nextSibling); lg.insertBefore(t, or.nextSibling); }
+var loginScreenLd0 = loginScreen; loginScreen = function(){ var r = loginScreenLd0.apply(this, arguments); try{ yldGroup(); }catch(e){} return r; };
 // ---------- Offline: what you save without internet stays on this phone and uploads by itself ----------
 var OBK = "yqi_outbox", OBRUN = 0;
 function obGet(){ try{ return JSON.parse(localStorage.getItem(OBK) || "[]") || []; }catch(e){ return []; } }
@@ -6916,7 +7135,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-151944", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-153330", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
