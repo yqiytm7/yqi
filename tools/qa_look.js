@@ -796,3 +796,22 @@ _yqON('click',e=>{if(!(location.hash||'').startsWith('#create'))return;const b=e
  h=h.replace(/<br><span class="ci-src ol">One Liner<\/span>/g,m=>{const x=ol[k++],l=x?ciWLab(ciWashOf(x.con)):'';return m+(l?` <span class="ci-src ${l==='Unwash'?'mn':'ol'}">${esc(l)}</span>`:'')});return h}}
 /* on Create: wash and shrinkage go with every item */
 {const _cc2=ciCreate;ciCreate=function(){const c=ciState(),W=ciWash(c),its=ciMsItems(c).map(x=>x.id),n0=INS[0];_cc2();const n=INS[0];if(n&&n!==n0){n.data.wash={on:!!W.on,src:W.lab||'',sub:(W.r&&W.r.sub)||''};if(W.on&&+W.p>0){const d=n.data.shr||(n.data.shr={});its.forEach(id=>{d[id]={p:String(+W.p),w:W.w==='after'?'after':'before'}})}persistSoon()}}}
+
+/* ---------- phone (22 Dec 2026): Start asks first; an inspection left open opens again at the same step ----------
+   Answers, photos and the finished report are kept on the phone (outbox) and go up by themselves when the net is back. */
+const rsK=()=>'yqaRun:'+((ME&&ME.id)||'');
+const rsGet=()=>{try{return JSON.parse(localStorage.getItem(rsK())||'{}')||{}}catch(e){return{}}};
+let RS_RUN=0;
+function rsSave(){try{if(!ME||_yqH!=='#mobile'||!S.m)return;const o=rsGet();if(S.m.scr==='run'&&S.run){RS_RUN=1;o.cur=S.run;o.st=o.st||{};o.st[S.run]=S.step||0}else if(S.m.scr==='list'&&RS_RUN)o.cur='';
+ const keep=new Set(INS.filter(i=>i.status==='In progress').map(i=>i.id));o.st=Object.fromEntries(Object.entries(o.st||{}).filter(([k])=>keep.has(k)||k===S.run));localStorage.setItem(rsK(),JSON.stringify(o))}catch(e){}}
+{const _rs0=render;render=function(){const r=_rs0.apply(this,arguments);rsSave();return r}}
+const rsMine=i=>!!i&&!!ME&&!i.deleted&&i.inspector===ME.name&&i.type!=='BC';
+let RS_GO=null;
+function rsAsk(i,go){RS_GO=go;dlg(`<h2>Start this inspection?</h2><p><b>${esc(i.client||'')}${i.po?' · '+esc(i.po):''}</b><br><span class="muted">${esc(insNo(i))} · ${esc(i.type)} · ${esc(i.date||'')}</span></p><p class="muted">Once you start, it works without internet too. Everything is kept on this phone and goes up by itself when the net is back.</p><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-rsno="1">No</button><button type="button" class="btn pri" data-rsgo="1">Yes, start</button></div>`)}
+{const _st0=_yqO.start;_yqO.start=id=>{const i=byId(id);if(!i||!ME)return;const go=()=>{_st0(id);if(i.status==='In progress'){const s=+((rsGet().st||{})[id])||0;if(s>0){S.step=s;render()}}persistSoon()};if(['Assigned','Released'].includes(i.status))return rsAsk(i,go);go()}}
+_yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
+ if(b=t.closest('[data-mstart]')){e.preventDefault();e.stopPropagation();_yqO.start(b.dataset.mstart);return}
+ if(t.closest('[data-rsgo]')){e.preventDefault();e.stopPropagation();const g=RS_GO;RS_GO=null;$('#dlg').close();if(g)g();return}
+ if(t.closest('[data-rsno]')){e.preventDefault();e.stopPropagation();RS_GO=null;$('#dlg').close();if(_yqO.onStartNo)_yqO.onStartNo();return}},true);
+/* opening the app again: the inspection that was open comes back at the same step (YQI calls this once at start) */
+_yqO.resume=()=>{if(!ME)return false;const o=rsGet(),i=o.cur&&byId(o.cur);if(!rsMine(i)||i.status!=='In progress')return false;S.m=S.m||{scr:'list',tab:'jobs',user:ME.name,range:'week'};S.run=i.id;S.step=+((o.st||{})[i.id])||0;S.m.scr='run';S.m.tab='jobs';if(_yqH!=='#mobile')location.hash='#mobile';else render();return true};
