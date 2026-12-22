@@ -147,7 +147,7 @@ const lvBad=i=>{const v=i.data.lv||{};return (v.plc!==''&&v.plc!=null&&v.cnt!=='
 
 /* ---------- live data (loaded from the server) ---------- */
 let POS=[],INS=[],CAPAS=[],USERS=[],ME=null;let X={org:[],item:[],acc:[],rpt:[],cfg:[],lab:[],sty:[],mat:[]};
-const INSP_NAMES=()=>USERS.filter(u=>u.active&&!u.pending&&u.role!=='production'&&u.role!=='customer').map(u=>u.name);
+const INSP_NAMES=()=>USERS.filter(u=>u.active&&!u.pending&&!['production','customer','barcode','yqview'].includes(u.role)).map(u=>u.name);
 const CLIENTS_OF=()=>[...new Set(POS.map(p=>p.client))].sort();
 const rid=()=>Date.now().toString(36).toUpperCase()+Math.random().toString(36).slice(2,5).toUpperCase();
 const mkIns=(type,po,date,status,inspector)=>({id:'INS-'+String(new Date().getFullYear()).slice(2)+'-'+rid(),type,po:po.po,client:po.client,fac:po.fac,addr:po.addr,cat:po.cat,style:po.style,items:po.items.map(i=>({...i,avail:i.qty})),date,status,inspector,data:{ans:{},defs:{pack:[],work:[]},meas:{},scans:[],photos:{},pics:{},notes:{},sign:{},remarks:'',lv:{}},log:[['Created by '+(ME?ME.name:''),ds(new Date())]],created:Date.now()});
@@ -3118,7 +3118,7 @@ _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-owfind],[dat
  if(d.owdd){if(confirm('Delete this draft?')){lsSet(owDraftKey(),owDrafts().filter(q=>q.id!==d.owdd));render()}return}},true);
 
 /* ---- QA lead: Inspectorio style list, assign to a QA who has logged in ---- */
-const qaPick=()=>USERS.filter(u=>u.active&&!u.pending&&u.role!=='production'&&u.role!=='customer').sort((a,b)=>(b.phone?1:0)-(a.phone?1:0)||a.name.localeCompare(b.name));
+const qaPick=()=>USERS.filter(u=>u.active&&!u.pending&&!['production','customer','barcode','yqview'].includes(u.role)).sort((a,b)=>(b.phone?1:0)-(a.phone?1:0)||a.name.localeCompare(b.name));
 const qaLoad=n=>INS.filter(i=>!i.deleted&&i.inspector===n&&['Assigned','Released','In progress'].includes(i.status)).length;
 V.offers=()=>{const f=S.offF||'new',all=INS.filter(i=>i.offer&&!i.deleted),td=ds(new Date()),ed=can('assign','edit');
  const T=[['new','Waiting',i=>i.status==='New'],['asg','Assigned',i=>['Assigned','Released','In progress'].includes(i.status)],['done','Completed',i=>i.status==='Completed'],['no','Declined / taken back',i=>['Rejected','Canceled'].includes(i.status)],['today','Today',i=>ds(new Date(i.offer.at))===td],['all','All',()=>1]];
