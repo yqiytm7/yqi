@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """QA inspections as part of YQI's own page (no iframe, no QA login).
 
-  python3 tools/qa_mount.py            (run tools/qa_build.py first: it makes qa/index.html)
+  python3 tools/qa_mount.py            (source: tools/qa_src/index.html, YQI's own copy)
 
 Writes stg/qa1.js: window.yqQAStart(root, opt) puts the QA screens into `root` (an element inside YQI's
 Inspection screen). Its CSS is scoped to .yqa, its events to `root`, its screen changes to an inner
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qa_css
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-h = open(os.path.join(ROOT, "qa", "index.html"), encoding="utf-8").read()
+h = open(os.path.join(ROOT, "tools", "qa_src", "index.html"), encoding="utf-8").read()
 
 def must(s, a, b, n=1):
     c = s.count(a)

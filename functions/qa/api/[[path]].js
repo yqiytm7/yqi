@@ -1,5 +1,5 @@
-// YQI Inspections server, built by tools/qa_build.py from yqi-inspections/site/_worker.js — do not edit here.
-// YQI Inspections server (one app: pages are static files, only /api/* runs here).
+// YQI · QA inspection server (YQI's own copy).
+// YQI · QA inspection server: only /qa/api/* runs here.
 const J = (o, s = 200) => new Response(o && o.raw ? JSON.stringify({ ...o, raw: undefined }).replace('"@recs"', () => o.raw) : JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 class E extends Error { constructor(m, s = 400) { super(m); this.s = s; } }
 const KINDS = ["ins", "capa", "po", "org", "item", "acc", "rpt", "cfg", "lab", "sty", "mat"], DAY = 864e5, ITER = 50000;
@@ -9,7 +9,7 @@ const P = (d, x = {}) => Object.fromEntries(AREAS.map(k => [k, x[k] || d]));
 const ROLES0 = { yqview: { name: "View only (YQI)", field: false, scope: "all", perms: P("view", { users: "none", config: "none", product: "none", accessories: "none", barcode: "none", repacking: "none", assign: "none" }) }, admin: { name: "Admin", field: false, scope: "all", perms: P("edit"), locked: true }, planner: { name: "Quality Management", field: false, scope: "all", perms: P("edit", { users: "none", config: "view" }) }, inspector: { name: "QA", field: true, scope: "own", perms: P("none", { product: "edit", accessories: "edit", repacking: "edit" }) }, production: { name: "Production", field: false, scope: "own", perms: P("none", { repacking: "edit" }) }, customer: { name: "Customer (view only)", field: false, scope: "own", perms: P("none") }, barcode: { name: "Barcode scanning only", field: false, scope: "own", perms: P("none", { barcode: "edit" }) }, prodinsp: { name: "Product inspector", field: true, scope: "own", perms: P("none", { product: "edit", repacking: "edit" }) }, accinsp: { name: "Accessories inspector", field: true, scope: "own", perms: P("none", { accessories: "edit", barcode: "edit" }) } };
 const fillR = R => { for (const r of Object.values(R)) { const p = r.perms = { ...(r.perms || {}) }; for (const k of ["product", "accessories"]) if (p[k] == null) p[k] = r.field ? "edit" : (p.inspections || "none"); if (p.repacking == null) p.repacking = "edit"; } return R; };
 // The first admin logs in with the password of the earlier version, once; after that this is never used again.
-const OLD = "https://b1bedbe0.yqi-inspections.pages.dev/api/login";
+const OLD = "";
 let READY = null;
 function ready(db) {
   return READY || (READY = db.batch([
@@ -226,7 +226,7 @@ function inPack(p) {
 const EVENTS = ["inspection.offered", "inspection.assigned", "inspection.started", "inspection.completed", "inspection.aborted", "inspection.canceled", "capa.updated", "lab_test.updated"];
 const evOf = s => ({ New: "", Assigned: "assigned", "In progress": "started", Completed: "completed", Aborted: "aborted", Canceled: "canceled", Rejected: "canceled", Waived: "canceled" })[s] || "";
 const insEv = d => ({ id: d.id, po_number: d.po, customer: d.client, factory: d.fac, type: d.type, date: d.date, status: d.status, result: d.result || null, inspector: d.inspector || null, reason: d.reason || null });
-function hookUrl(v) { let u; try { u = new URL(String(v || "")); } catch { throw new E("Address is not correct"); } const h = u.hostname.toLowerCase(); if (u.protocol !== "https:" || u.username || (u.port && u.port !== "443") || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || /(^|\.)(localhost|local|internal|lan|home|test)$/.test(h) || h.endsWith("yqi-inspections.pages.dev")) throw new E("Use a public https:// address"); return u.href.slice(0, 500); }
+function hookUrl(v) { let u; try { u = new URL(String(v || "")); } catch { throw new E("Address is not correct"); } const h = u.hostname.toLowerCase(); if (u.protocol !== "https:" || u.username || (u.port && u.port !== "443") || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h) || /(^|\.)(localhost|local|internal|lan|home|test)$/.test(h) || h.endsWith("yqi-app.pages.dev")) throw new E("Use a public https:// address"); return u.href.slice(0, 500); }
 async function sendHook(db, k, id, ev, body, tries = 0) {
   let code = 0, err = ""; const key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(k.secret.slice(6)), c => c.charCodeAt(0)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   for (let t = 0; t < 2 && !(code >= 200 && code < 300); t++) { if (t) await new Promise(r => setTimeout(r, 3000)); tries++; code = 0; err = ""; const ts = String(Math.floor(Date.now() / 1000)), sig = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc(id + "." + ts + "." + body))))); try { const r = await fetch(k.url, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000), headers: { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": ts, "webhook-signature": "v1," + sig }, body }); code = r.status; if (!(code >= 200 && code < 300)) err = "Answer " + code; } catch (e) { err = "No answer"; } }
@@ -406,7 +406,7 @@ async function invGet(db, t) { if (!/^[a-f0-9]{24}$/.test(t)) return null; const
 async function notify(db, name) {
   try {
     const p = await db.prepare("SELECT p.uid,p.ep FROM y1_push p JOIN y1_users u ON u.id=p.uid WHERE u.name=? AND u.active=1").bind(name).first(); if (!p) return;
-    const v = await vapid(db), e = o => b64(enc(JSON.stringify(o))), j = e({ typ: "JWT", alg: "ES256" }) + "." + e({ aud: new URL(p.ep).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "https://yqi-inspections.pages.dev" });
+    const v = await vapid(db), e = o => b64(enc(JSON.stringify(o))), j = e({ typ: "JWT", alg: "ES256" }) + "." + e({ aud: new URL(p.ep).origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: "https://yqi-app.pages.dev" });
     const k = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]), g = b64(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, k, enc(j)));
     const r = await fetch(p.ep, { method: "POST", headers: { authorization: "vapid t=" + j + "." + g + ", k=" + v.pub, ttl: "86400", urgency: "high" } }); if (r.status === 404 || r.status === 410) await db.prepare("DELETE FROM y1_push WHERE uid=? AND ep=?").bind(p.uid, p.ep).run(); else if (!r.ok) console.log("push", r.status);
   } catch (e) { console.log("push", e && e.message); }
