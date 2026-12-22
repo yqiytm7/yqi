@@ -56,7 +56,7 @@ js = must(js, "cases:owCtn(x,x.qty||x.av)}", "cases:owCtn(x,x.av)||owCtn(x,x.qty
 # join links open YQI's own sign-in (not the old QA login at /qa/); YQI then gives the QA role from the link
 js = must(js, "const ivUrl=t=>location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;")
 js = must(js, "navigator.share({title:'YQI Inspections',text:'Create your YQI Inspections account',url:d.ivsh})", "navigator.share({title:'YQI',text:'Join YQI with this link',url:d.ivsh})")
-js = must(js, "window.print()", "_yqPRINT()", 2)
+js = must(js, "window.print()", "_yqPRINT()", 3)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
 
