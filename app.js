@@ -4500,6 +4500,9 @@ var QA_SHOW = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if
 function qaSpot(){ var ap = $("yqApkB"); if(ap) return ap; var o = $("yqSh"); if(!o) return null; return o.__sec === "qa" || o.__sec === "axs" ? o.querySelector("#yqRpB") : o.__st ? o.querySelector("#stQa") : null; }
 function qaPage(B, page){ B.innerHTML = '<div id="stQa" data-p="' + page + '"><div class="qaWait">Opening…</div></div>'; if(QA_HOST && !QA_BOOT) qaPageShow(); else qaBoot(); }
 function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.appendChild(QA_HOST); QA_SEC = "set"; QA_OPT.page(b.dataset.p); }
+// 22 Dec 2026: the inspection that was open when the app closed opens again at the same step (once, when QA has its data)
+function qaResumeTry(shown){ if(!qaPhone()) return; var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){}
+  if(d && d.me){ clearInterval(t); try{ if(QA_OPT.resume && QA_OPT.resume() && shown) shown(); }catch(e){} } else if(++n > 150) clearInterval(t); }, 100); }
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
@@ -5758,7 +5761,7 @@ window.YQAPKGO = function(u){ if(!YQAPK) return false;
   document.body.classList.add("yqApkOn"); W.className = ""; W.innerHTML = '<div class="apS" id="yqApkS"><div class="apWt"><div><b>Opening your inspections…</b></div></div></div><div id="yqApkB"></div>';
   var fail = function(e){ var b = $("yqApkS"); if(!b) return; b.innerHTML = '<div class="apWt"><div><b>Inspections could not open</b><span></span><br><button class="apGo" type="button">Try again</button><button class="apOut" type="button" style="width:auto;padding:0 18px">Sign out</button></div></div>'; b.querySelector("span").textContent = errTxt(e); var bt = b.querySelectorAll("button"); bt[0].onclick = function(){ location.reload(); }; bt[1].onclick = function(){ AUTH.signOut().then(function(){ location.reload(); }); }; };
   apkQiLoad();
-  qaSso(!!yqJoinTok()).then(function(){ qaBoot(); var n = 0, t = setInterval(function(){ if(QA_HOST && QA_OPT && QA_OPT.data){ clearInterval(t); QA_HOST.classList.add("yqApkH", "apkY"); QA_OPT.onRender = apkOnRender; apkBack(); apkDraw(); } else if(++n > 300){ clearInterval(t); APK.qaOff = 1; apkDraw(); } }, 100); }, function(e){ APK.qaOff = 1; apkDraw(); });
+  qaSso(!!yqJoinTok()).then(function(){ qaBoot(); var n = 0, t = setInterval(function(){ if(QA_HOST && QA_OPT && QA_OPT.data){ clearInterval(t); QA_HOST.classList.add("yqApkH", "apkY"); QA_OPT.onRender = apkOnRender; QA_OPT.onStartNo = function(){ apkShowQa(false); }; apkBack(); apkDraw(); qaResumeTry(function(){ apkShowQa(true); }); } else if(++n > 300){ clearInterval(t); APK.qaOff = 1; apkDraw(); } }, 100); }, function(e){ APK.qaOff = 1; apkDraw(); });
   return true; };
 // ---------- Join links (made in Settings > People > Join links) open YQI's own sign-in; the QA role comes with the link ----------
 window.YQJOINURL = function(t){ return (window.YQSRV || location.origin) + (/\/staging/.test(location.pathname) ? "/staging" : "/") + "?join=" + t; };
@@ -6932,7 +6935,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-172023", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-172816", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

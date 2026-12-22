@@ -547,7 +547,7 @@ async function flush(){if(SYNC.busy||!TOKEN||VAS)return;SYNC.busy=true;try{for(c
   if(k==='photo'){const p=await idb('photos','get',id);if(!p){await outDel(key);continue}const r=await fetch('/qa/api/photo/'+id,{method:'PUT',headers:{authorization:'Bearer '+TOKEN,'content-type':p.blob.type||'image/jpeg'},body:p.blob});if(r.status===401){(SYNC.err='login',_yqREL());break}if(!r.ok&&r.status<500){if(!_bad[id]){_bad[id]=1;toast('A photo was not accepted. It stays on this phone.')}continue}if(!r.ok)throw new Error('server');await outDel(key);const ow=INS.find(z=>z.id===p.ins);if(ow&&['Completed','Aborted'].includes(ow.status)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}continue}
   const x=findRec(k,id);if(!x){await outDel(key);continue}
   if(k==='ins'&&x.status==='In progress'&&inspUI()&&Date.now()-(_sent[id]||0)<6e4)continue;
-  const _j=JSON.stringify(x);try{await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j)await outDel(key)}catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){await outDel(key);toast('Not saved: '+e.message);continue}throw e}}
+  const _j=JSON.stringify(x);try{await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j)await outDel(key)}catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){if(k==='ins'&&(x=>x&&['In progress','Completed','Aborted'].includes(x.status))(findRec(k,id))){if(typeof OUTE==='object')OUTE[key]='Not accepted: '+e.message;if(!_bad['ins:'+id]){_bad['ins:'+id]=1;toast('Not uploaded: '+e.message+'. The inspection stays on this phone and is sent again.')}continue}await outDel(key);toast('Not saved: '+e.message);continue}throw e}}
   SYNC.online=true;SYNC.last=Date.now();if(SYNC.err!=='login')SYNC.err='';await cleanDevice()}catch(e){SYNC.online=false}SYNC.busy=false;paintSync()}
 /* finished + uploaded inspections keep photos only in the report (server), never on the phone */
 async function cleanDevice(){for(const i of INS){if(!['Completed','Aborted'].includes(i.status)||OUT.includes('ins:'+i.id))continue;for(const ids of Object.values(i.data.pics||{}))for(const id of ids){if(OUT.includes('photo:'+id))continue;try{if(await idb('photos','get',id)){await idb('photos','delete',id);if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}}catch{}}}}
@@ -3677,7 +3677,7 @@ flush=async function(){if(SYNC.busy||!TOKEN)return;SYNC.busy=true;let net=false,
    const x=findRec(k,id);if(!x){await outDel(key);continue}
    if(k==='ins'&&x.status==='In progress'&&inspUI()&&Date.now()-(_sent[id]||0)<6e4&&!SYNC.force)continue;
    const _j=JSON.stringify(x);await api('/rec/'+k+'/'+encodeURIComponent(id),{method:'PUT',body:'{"data":'+_j+'}'});_yqDone(k,x);if(k==='ins')_sent[id]=Date.now();if(JSON.stringify(x)===_j){await outDel(key);ok++}
-  }catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){await outDel(key);toast('Not saved: '+e.message);continue}if(e.status){OUTE[key]='Server error ('+e.status+')';continue}OUTE[key]='No internet';net=true;break}}
+  }catch(e){if(e.status===401){(SYNC.err='login',_yqREL());break}if(e.status&&e.status<500){if(k==='ins'&&(x=>x&&['In progress','Completed','Aborted'].includes(x.status))(findRec(k,id))){if(typeof OUTE==='object')OUTE[key]='Not accepted: '+e.message;if(!_bad['ins:'+id]){_bad['ins:'+id]=1;toast('Not uploaded: '+e.message+'. The inspection stays on this phone and is sent again.')}continue}await outDel(key);toast('Not saved: '+e.message);continue}if(e.status){OUTE[key]='Server error ('+e.status+')';continue}OUTE[key]='No internet';net=true;break}}
  SYNC.online=!net;if(!net){SYNC.last=Date.now();if(SYNC.err!=='login')SYNC.err='';try{await cleanDevice()}catch(e){}}SYNC.busy=false;SYNC.force=false;paintSync();return ok};
 const outOld=()=>{const t=OUT.map(k=>OUTT[k]).filter(Boolean);return t.length?Math.min(...t):0};
 const outAge=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'now':m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d'};
@@ -4689,6 +4689,25 @@ _yqON('click',e=>{if(!(location.hash||'').startsWith('#create'))return;const b=e
  h=h.replace(/<br><span class="ci-src ol">One Liner<\/span>/g,m=>{const x=ol[k++],l=x?ciWLab(ciWashOf(x.con)):'';return m+(l?` <span class="ci-src ${l==='Unwash'?'mn':'ol'}">${esc(l)}</span>`:'')});return h}}
 /* on Create: wash and shrinkage go with every item */
 {const _cc2=ciCreate;ciCreate=function(){const c=ciState(),W=ciWash(c),its=ciMsItems(c).map(x=>x.id),n0=INS[0];_cc2();const n=INS[0];if(n&&n!==n0){n.data.wash={on:!!W.on,src:W.lab||'',sub:(W.r&&W.r.sub)||''};if(W.on&&+W.p>0){const d=n.data.shr||(n.data.shr={});its.forEach(id=>{d[id]={p:String(+W.p),w:W.w==='after'?'after':'before'}})}persistSoon()}}}
+
+/* ---------- phone (22 Dec 2026): Start asks first; an inspection left open opens again at the same step ----------
+   Answers, photos and the finished report are kept on the phone (outbox) and go up by themselves when the net is back. */
+const rsK=()=>'yqaRun:'+((ME&&ME.id)||'');
+const rsGet=()=>{try{return JSON.parse(localStorage.getItem(rsK())||'{}')||{}}catch(e){return{}}};
+let RS_RUN=0;
+function rsSave(){try{if(!ME||_yqH!=='#mobile'||!S.m)return;const o=rsGet();if(S.m.scr==='run'&&S.run){RS_RUN=1;o.cur=S.run;o.st=o.st||{};o.st[S.run]=S.step||0}else if(S.m.scr==='list'&&RS_RUN)o.cur='';
+ const keep=new Set(INS.filter(i=>i.status==='In progress').map(i=>i.id));o.st=Object.fromEntries(Object.entries(o.st||{}).filter(([k])=>keep.has(k)||k===S.run));localStorage.setItem(rsK(),JSON.stringify(o))}catch(e){}}
+{const _rs0=render;render=function(){const r=_rs0.apply(this,arguments);rsSave();return r}}
+const rsMine=i=>!!i&&!!ME&&!i.deleted&&i.inspector===ME.name&&i.type!=='BC';
+let RS_GO=null;
+function rsAsk(i,go){RS_GO=go;dlg(`<h2>Start this inspection?</h2><p><b>${esc(i.client||'')}${i.po?' · '+esc(i.po):''}</b><br><span class="muted">${esc(insNo(i))} · ${esc(i.type)} · ${esc(i.date||'')}</span></p><p class="muted">Once you start, it works without internet too. Everything is kept on this phone and goes up by itself when the net is back.</p><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-rsno="1">No</button><button type="button" class="btn pri" data-rsgo="1">Yes, start</button></div>`)}
+{const _st0=_yqO.start;_yqO.start=id=>{const i=byId(id);if(!i||!ME)return;const go=()=>{_st0(id);if(i.status==='In progress'){const s=+((rsGet().st||{})[id])||0;if(s>0){S.step=s;render()}}persistSoon()};if(['Assigned','Released'].includes(i.status))return rsAsk(i,go);go()}}
+_yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
+ if(b=t.closest('[data-mstart]')){e.preventDefault();e.stopPropagation();_yqO.start(b.dataset.mstart);return}
+ if(t.closest('[data-rsgo]')){e.preventDefault();e.stopPropagation();const g=RS_GO;RS_GO=null;$('#dlg').close();if(g)g();return}
+ if(t.closest('[data-rsno]')){e.preventDefault();e.stopPropagation();RS_GO=null;$('#dlg').close();if(_yqO.onStartNo)_yqO.onStartNo();return}},true);
+/* opening the app again: the inspection that was open comes back at the same step (YQI calls this once at start) */
+_yqO.resume=()=>{if(!ME)return false;const o=rsGet(),i=o.cur&&byId(o.cur);if(!rsMine(i)||i.status!=='In progress')return false;S.m=S.m||{scr:'list',tab:'jobs',user:ME.name,range:'week'};S.run=i.id;S.step=+((o.st||{})[i.id])||0;S.m.scr='run';S.m.tab='jobs';if(_yqH!=='#mobile')location.hash='#mobile';else render();return true};
 boot();
 
 };
