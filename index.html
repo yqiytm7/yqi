@@ -3,7 +3,7 @@
 <head><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0e240e"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="favicon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="YQI"><script>/* opened from GitHub Pages (older installs, Android app): there is no server there, so server calls go to YQI's own address */
 (function(){window.YQSRV=/\.github\.io$/.test(location.hostname)?"https://yqi-app.pages.dev":"";if(!YQSRV||!window.fetch)return;var F=window.fetch,re=/^\/(qa\/)?api\//;window.fetch=function(u,o){try{if(typeof u==="string"&&re.test(u))u=YQSRV+u}catch(e){}return F.call(window,u,o)}})();</script>
 <script>/* phone app (APK): show only a plain screen until the phone app itself is ready, so the PC interface never flashes on opening or after an update */
-(function(){try{var q=(location.search.match(/[?&]apk=([0-9])/)||[])[1],C=window.Capacitor,a=q!=null?q!=="0":!!((C&&C.isNativePlatform&&C.isNativePlatform())||sessionStorage.getItem("yqApk"));if(!a)return;var h=document.documentElement;h.classList.add("yqApkBoot");var st=document.createElement("style");st.id="yqApkBootCss";st.textContent="html.yqApkBoot,html.yqApkBoot body{background:#0e240e!important}html.yqApkBoot body>*:not(#yqApk):not(#yqiGate):not(#ycP):not(#yqAsk){visibility:hidden!important}html.yqApkBoot body::before{content:'';position:fixed;inset:0;z-index:0;background:#0e240e url(icon-192.png) center/84px no-repeat;visibility:visible}html.yqApkBoot body.yqApkOn::before{display:none}";(document.head||h).appendChild(st);window.yqApkBootOff=function(){h.classList.remove("yqApkBoot")};setTimeout(function(){if(!document.body||!document.body.classList.contains("yqApkOn"))window.yqApkBootOff()},20000)}catch(e){}})();</script>
+(function(){try{var q=(location.search.match(/[?&]apk=([0-9])/)||[])[1],C=window.Capacitor,a=q!=null?q!=="0":!!((C&&C.isNativePlatform&&C.isNativePlatform())||sessionStorage.getItem("yqApk"));if(!a)return;var h=document.documentElement;h.classList.add("yqApkBoot");var st=document.createElement("style");st.id="yqApkBootCss";st.textContent="html.yqApkBoot,html.yqApkBoot body{background:#0e240e!important}html.yqApkBoot body:not(.yqApkOn)>*:not(#yqApk):not(#yqiGate):not(#ycP):not(#yqAsk){visibility:hidden!important}html.yqApkBoot body::before{content:'';position:fixed;inset:0;z-index:0;background:#0e240e url(icon-192.png) center/84px no-repeat;visibility:visible}html.yqApkBoot body.yqApkOn::before{display:none}";(document.head||h).appendChild(st);window.yqApkBootOff=function(){h.classList.remove("yqApkBoot")};setTimeout(function(){if(!document.body||!document.body.classList.contains("yqApkOn"))window.yqApkBootOff()},20000)}catch(e){}})();</script>
 <script>window.__yqErrQ=[];addEventListener("error",function(e){try{if(!e||!e.message||/ResizeObserver|^Script error/.test(e.message))return;__yqErrQ.push({m:String(e.message).slice(0,300),f:String(e.filename||"").split("/").pop().split("?")[0],l:e.lineno||0,c:e.colno||0,s:String(e.error&&e.error.stack||"").slice(0,600)});if(window.yqErrSend)setTimeout(yqErrSend,500)}catch(x){}});addEventListener("unhandledrejection",function(e){try{var r=e.reason||{},m=String(r&&r.message||r||"");if(!m||/network|offline|unavailable|permission|Failed to fetch|aborted|quota|cancel/i.test(m))return;__yqErrQ.push({m:("Promise: "+m).slice(0,300),f:"",l:0,c:0,s:String(r&&r.stack||"").slice(0,600)});if(window.yqErrSend)setTimeout(yqErrSend,500)}catch(x){}});
 // ===== YQI shared helpers: one date range for every screen + Edit tool with fixed (pakki) IDs =====
 (function(){
@@ -87,10 +87,10 @@ function key(sc, o){ var t = [sc || "", o.id, o.k === "t" ? "t" : "h"].join("~")
 function boxOf(el, root){ var b = el.parentElement && el.parentElement.closest(BOXES); if(!b || b === root || !root.contains(b)) return null; return b; }
 window.YQE = {pid: pid, sig: sig, ownText: ownText, ownNode: ownNode, apply: apply, unhideAll: unhideAll, key: key, boxOf: boxOf, setText: setText, BOXES: BOXES};
 })();
-</script><script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script><meta charset="utf-8"><script src="owner.js?v=20261222-201529"></script><script src="app.js?v=20261222-201529"></script><script src="chat.js?v=20261222-201529"></script>
-<script src="cut.js?v=20261222-201529"></script>
-<script src="altron-kb.js?v=20261222-201529"></script>
-<script src="jarvis.js?v=20261222-201529"></script>
+</script><script>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script><meta charset="utf-8"><script src="owner.js?v=20261222-232911"></script><script src="app.js?v=20261222-232911"></script><script src="chat.js?v=20261222-232911"></script>
+<script src="cut.js?v=20261222-232911"></script>
+<script src="altron-kb.js?v=20261222-232911"></script>
+<script src="jarvis.js?v=20261222-232911"></script>
 <meta name="author" content="Hamza Khan">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -461,10 +461,10 @@ body.onland{background:radial-gradient(60% 50% at 100% 0%,#DCEBC8,transparent 65
 <div id="app"></div>
 <div id="toast" role="status"></div><div id="drw"></div>
 <div id="lb" data-a="lbclose" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);z-index:20;padding:16px;overflow:auto"><div style="color:#fff;font:600 13px Manrope,sans-serif;text-align:right;margin-bottom:10px">Tap to close</div><img id="lbi" alt="Card picture" style="width:100%;max-width:900px;display:block;margin:0 auto"></div>
-<script type="text/yqi" data-src="ws1.js?v=20261222-201529"></script><script type="text/yqi" data-src="ws2.js?v=20261222-201529"></script>
-<script type="text/yqi" data-src="ws3.js?v=20261222-201529"></script>
-<script type="text/yqi" data-src="ws4.js?v=20261222-201529"></script>
-<script type="text/yqi" data-src="ws5.js?v=20261222-201529"></script>
-<script type="text/yqi" data-src="ws6.js?v=20261222-201529"></script>
-<script type="text/yqi" data-src="ws7.js?v=20261222-201529"></script></body>
+<script type="text/yqi" data-src="ws1.js?v=20261222-232911"></script><script type="text/yqi" data-src="ws2.js?v=20261222-232911"></script>
+<script type="text/yqi" data-src="ws3.js?v=20261222-232911"></script>
+<script type="text/yqi" data-src="ws4.js?v=20261222-232911"></script>
+<script type="text/yqi" data-src="ws5.js?v=20261222-232911"></script>
+<script type="text/yqi" data-src="ws6.js?v=20261222-232911"></script>
+<script type="text/yqi" data-src="ws7.js?v=20261222-232911"></script></body>
 </html>

@@ -750,7 +750,7 @@ function packIs(c){
   });
 }
 // ---------- customer names: the same buyer is written in different ways in different files ----------
-var CALIAS = {targetstores: "Target", ikeatradinghongkongltd: "IKEA", ikea: "IKEA", carrefourimportsas: "Carrefour", bedsheinternationalco: "Bedsure", bedshe: "Bedsure", schoucompanyas: "Schou JYSK", schoujysk: "Schou JYSK", jysk: "Schou JYSK", walmartstoresinc: "Walmart", sainsburysasialtd: "Sainsbury's", homeretailgroupplc: "Argos", jcpenneypurchasingcorp: "JC Penney", jcpenney: "JC Penney", livecomfortablyllc: "Live Comfortably", atctextiletradingcoltd: "ATC", jayfrancoandsonsinc: "Jay Franco", turnerbianca: "Turner Bianca", eleclerc: "E.Leclerc", leclerc: "E.Leclerc", yunususafmk: "Yunus USA", atc: "ATC", gli: "GLI", glidreamtex: "Dreamtex", dreamtex: "Dreamtex", jla: "JLA Home", jlahome: "JLA Home", revman: "Revman", revmanindustries: "Revman", revmaninternationalinc: "Revman", holtex: "Holtex", holtexdelafronterasderldecv: "Holtex", tradelinks: "Tradelinks", tradelinksinternational: "Tradelinks", stc: "STC", turnerbianca: "Turner Bianca", jlyhome: "JLA Home", sainsbury: "Sainsbury's", sainsburys: "Sainsbury's", thewarehousegroup: "The Warehouse Group"};
+var CALIAS = {targetstores: "Target", ikeatradinghongkongltd: "IKEA", ikea: "IKEA", carrefourimportsas: "Carrefour", bedsheinternationalco: "Bedsure", bedshe: "Bedsure", schoucompanyas: "Schou JYSK", schoujysk: "Schou JYSK", jysk: "Schou JYSK", walmartstoresinc: "Walmart", sainsburysasialtd: "Sainsbury's", homeretailgroupplc: "Argos", jcpenneypurchasingcorp: "JC Penney", jcpenney: "JC Penney", livecomfortablyllc: "Live Comfortably", atctextiletradingcoltd: "ATC", jayfrancoandsonsinc: "Jay Franco", turnerbianca: "Turner Bianca", eleclerc: "E.Leclerc", leclerc: "E.Leclerc", yunususafmk: "Yunus USA", atc: "ATC", gli: "GLI", glidreamtex: "Dreamtex", dreamtex: "Dreamtex", jla: "JLA Home", jlahome: "JLA Home", revman: "Revman", revmanindustries: "Revman", revmaninternationalinc: "Revman", holtex: "Holtex", holtexdelafronterasderldecv: "Holtex", tradelinks: "Tradelinks", tradelinksinternational: "Tradelinks", stc: "STC", jlyhome: "JLA Home", sainsbury: "Sainsbury's", sainsburys: "Sainsbury's", thewarehousegroup: "The Warehouse Group"};
 var CREG = {};
 function ckey(n){ return String(n || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 // Target has no customer workspace page any more: every way in opens the Target Desk (data stays in Firebase as it is)
@@ -836,11 +836,11 @@ function loadHome(){
 var HRT = null, HREADY = 0; function homeSoon(q){ if(!HOMEON) return;
   if(q && HREADY && Date.now() > HREADY && q.metadata && !q.metadata.hasPendingWrites && !q.metadata.fromCache && Date.now() - (window.__yqMine || 0) > 10000 && (!q.docChanges || q.docChanges().length)){ yqNewData("New inspection data was added by someone else.", function(){ renderHome(); }); return; }
   clearTimeout(HRT); HRT = setTimeout(function(){ if(HOMEON) renderHome(); }, 300); }
-var HLOAD = 0;
+var HLOAD = 0, HLW = null, HLOADING = 0;
 function loadHomeTry(n){
-  var my = ++HLOAD, done = false;
-  loadHome().then(function(){ done = true; if(HOMEON) renderHome(); });
-  setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 8000 + n * 4000);
+  var my = ++HLOAD, done = false; HLOADING++;
+  loadHome().then(function(){ done = true; HLOADING = Math.max(0, HLOADING - 1); if(HOMEON) renderHome(); }, function(){ HLOADING = Math.max(0, HLOADING - 1); });
+  setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 20000 + n * 10000);
 }
 // Inspection Summary data, already loaded by the app (no extra reading)
 var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7 GROUND MULTI NEEDLE-F", "UNIT 6", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
@@ -935,7 +935,7 @@ function homeRange(){
 function homeCss(){
   if($("yqHomeCss")) return; var st = document.createElement("style"); st.id = "yqHomeCss";
   st.textContent = [
-  "#yqHome{position:fixed;inset:0;z-index:2147481000;overflow:auto;background:#f2f5ee;font:14px Manrope,system-ui,sans-serif;color:#1f2d17;-webkit-overflow-scrolling:touch}",
+  "#yqHome{position:fixed;inset:0;z-index:2147481000;overflow:auto;overflow-x:hidden;background:#f2f5ee;font:14px Manrope,system-ui,sans-serif;color:#1f2d17;-webkit-overflow-scrolling:touch}",
   "#yqHome *{box-sizing:border-box}#yqHome .hw{max-width:1280px;margin:0 auto;padding:18px 16px 70px}@media(min-width:1300px){#yqHome .hw{max-width:min(1720px,calc(100vw - 48px));padding:22px 28px 70px}#yqHome .g2{gap:18px}}#yqHome .htr{display:block;overflow:visible}#yqHome .htr text{font:600 11px Inter,Manrope,sans-serif;fill:#6b7a63}#yqHome .htr .hpl{font:800 11px Inter,sans-serif}#yqHome .htr .hgl{stroke:#e4ebdc}#yqHome.dk .htr .hgl{stroke:#24361f}#yqHome .htr .htl{stroke-dasharray:2000;stroke-dashoffset:2000;animation:hDraw 1.3s ease forwards}@keyframes hDraw{to{stroke-dashoffset:0}}#yqHome .htrw .cd{margin-bottom:0}#yqHome .htrw{margin-bottom:16px}#yqHome .g2.htrw{grid-template-columns:1fr 1fr}@media(max-width:980px){#yqHome .g2.htrw{grid-template-columns:1fr}}",
   "#yqHome .hero{position:relative;overflow:hidden;border-radius:24px;padding:34px 26px 22px;color:#fff;background:radial-gradient(900px 380px at 88% -20%,rgba(160,214,86,.35),transparent 60%),radial-gradient(600px 300px at -10% 120%,rgba(91,163,42,.35),transparent 60%),linear-gradient(135deg,#0d2416 0%,#173d20 45%,#2F5A1A 100%);box-shadow:0 18px 40px rgba(18,48,24,.25)}",
   "#yqHome .hero:after{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:18px 18px;pointer-events:none}",
@@ -1344,10 +1344,10 @@ function renderHome0(){
     {id: "insp", html: '<button class="tl" id="yqQi" data-wid="insp"><div class="ic">QI</div><div style="flex:1"><b>Inspections</b><span>Every inspection type: inline, TOP, DUPRO, final, fabric, lab, PPM</span></div><span class="op">Open ›</span></button>'},
     {id: "repack", html: '<button class="tl" id="yqRp" data-wid="repack"><div class="ic">RP</div><div style="flex:1"><b>Repacking</b><span>Repacking reports after inspection: done, due and late</span></div><span class="op">Open ›</span></button>'},
     {id: "report", html: '<button class="tl" id="yqDr" data-wid="report"><div class="ic">✉</div><div style="flex:1"><b>Today\'s report</b><span>One tap to send the day\'s quality summary on WhatsApp</span></div><span class="op">Share ›</span></button>'},
-    {id: "upload", html: (ISED ? (HCUST ? '<div class="tl wipe" data-wid="upload"><div class="ic">🗑</div><div style="flex:1;min-width:140px"><b>' + esc(HCUST) + ' data</b><span>Wrong figures? Remove this customer\'s data and upload the right file again. A backup is saved first.</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button class="ub rd" id="yqWpE">Remove all external</button><button class="ub rd" id="yqWpI">Remove all internal</button></div></div>' : '') : '<div class="tl" data-wid="upload"><div class="ic">👁</div><div style="flex:1;min-width:140px"><b>View only</b><span>You can see all data. Only the owner can change it.</span></div></div>')}
+    {id: "upload", html: ((ISED || EMAIL === OWNER_EMAIL) ? (HCUST ? '<div class="tl wipe" data-wid="upload"><div class="ic">🗑</div><div style="flex:1;min-width:140px"><b>' + esc(HCUST) + ' data</b><span>Wrong figures? Remove this customer\'s data and upload the right file again. A backup is saved first.</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button class="ub rd" id="yqWpE">Remove all external</button><button class="ub rd" id="yqWpI">Remove all internal</button></div></div>' : '') : '<div class="tl" data-wid="upload"><div class="ic">👁</div><div style="flex:1;min-width:140px"><b>View only</b><span>You can see all data. Only the owner can change it.</span></div></div>')}
   ];
   var tiles = dTilesHtml(TDEFS) + (HMSG ? '<div class="cd msgb">' + HMSG + '</div>' : '');
-  if(!HD || !EXT){ h.innerHTML = '<div class="hw"><div class="hero">' + head + '<div class="ring"></div></div><div class="big"><div><span>Loading</span><b>…</b><i>all customers</i></div></div></div>' + tiles + '<div class="cd em"><img class="leaf" src="' + LEAF + '" alt="" style="margin:0 auto 8px">Loading all customers…</div></div>'; applyEdits(h); bindHome(); frMount(h, null); return; }
+  if(!HD || !EXT){ h.innerHTML = '<div class="hw"><div class="hero">' + head + '<div class="ring"></div></div><div class="big"><div><span>Loading</span><b>…</b><i>all customers</i></div></div></div>' + tiles + '<div class="cd em"><img class="leaf" src="' + LEAF + '" alt="" style="margin:0 auto 8px">Loading all customers…</div></div>'; applyEdits(h); bindHome(); frMount(h, null); clearTimeout(HLW); HLW = setTimeout(function(){ if(!HOMEON) return; if(!HDATA && !HLOADING) loadHomeTry(0); renderHome(); }, 2500); return; }
   var inR = function(d){ return d && d >= rg.from && d <= rg.to; }, isC = function(c){ return !HCUST || canonC(c) === HCUST; };
   var ALLL = buildLots(HD, EXT, wsHas); window.YQLOTS = ALLL; if(!fromC) setTimeout(function(){ failAlerts(ALLL); }, 1500);
   var LOTS = ALLL.filter(function(q){ return isC(q.cust) && inR(q.date); });
@@ -1977,7 +1977,7 @@ function cpDrafts(B, K){ var issue = B.issue || "", own = B.owner || "", due = B
 // AI version (Jarvis worker); falls back silently to the built-in drafts
 function cpAiKb(t, B){ if(!window.firebase || !firebase.auth().currentUser) return Promise.resolve(null);
   var q = 'You write CAPA drafts for a home-textile factory. Problem: "' + t.replace(/"/g, "'") + '"' + (B.customer ? ' Customer: ' + B.customer + '.' : '') + ' Reply ONLY with JSON, no other text: {"name":"short defect name","six":{"Man":["..."],"Machine":["..."],"Material":["..."],"Method":["..."],"Measurement":["..."],"Environment":["..."]},"cont":"containment","occ":"root cause - why it happened","esc":"why it was not caught","whys":["why1","why2","why3","why4","why5"],"acts":["action 1","action 2","action 3"]}. Keep each item short and practical. Do not use any tools.';
-  return Promise.race([firebase.auth().currentUser.getIdToken().then(function(tk){ return fetch("https://yqi-jarvis.yqi-ytm7.workers.dev/assistantChat", {method: "POST", headers: {"content-type": "application/json", authorization: "Bearer " + tk}, body: JSON.stringify({text: q, history: [], scope: {sessionId: "capa"}})}); }).then(function(r){ return r.json(); }).then(function(d){ var m = /\{[\s\S]*\}/.exec(String(d && d.text || "")); if(!m) return null; var k = JSON.parse(m[0]); if(!k || !k.six || !Array.isArray(k.acts) || !k.acts.length) return null; CP_CATS.forEach(function(c){ k.six[c] = Array.isArray(k.six[c]) ? k.six[c].map(String) : []; }); k.name = String(k.name || "Defect"); k.cont = String(k.cont || ""); k.occ = String(k.occ || ""); k.esc = String(k.esc || ""); k.acts = k.acts.map(String); k.whys = Array.isArray(k.whys) ? k.whys.map(String) : null; return k; }),
+  return Promise.race([yqTok().then(function(tk){ return fetch("https://yqi-jarvis.yqi-ytm7.workers.dev/assistantChat", {method: "POST", headers: {"content-type": "application/json", authorization: "Bearer " + tk}, body: JSON.stringify({text: q, history: [], scope: {sessionId: "capa"}})}); }).then(function(r){ return r.json(); }).then(function(d){ var m = /\{[\s\S]*\}/.exec(String(d && d.text || "")); if(!m) return null; var k = JSON.parse(m[0]); if(!k || !k.six || !Array.isArray(k.acts) || !k.acts.length) return null; CP_CATS.forEach(function(c){ k.six[c] = Array.isArray(k.six[c]) ? k.six[c].map(String) : []; }); k.name = String(k.name || "Defect"); k.cont = String(k.cont || ""); k.occ = String(k.occ || ""); k.esc = String(k.esc || ""); k.acts = k.acts.map(String); k.whys = Array.isArray(k.whys) ? k.whys.map(String) : null; return k; }),
     new Promise(function(res){ setTimeout(function(){ res(null); }, 25000); })]).catch(function(){ return null; }); }
 // ---- step form ----
 function cpFld(f, v, ro){ var val = v[f.k], dis = ro ? " disabled" : "", lab = '<label>' + esc(f.l) + '</label>';
@@ -2155,7 +2155,7 @@ function peopleAdmin(into){ if(!OWNER) return; if(!into || !into.querySelector) 
     H += (u ? qaUserRows(u) : em && qaMapLv(LEVELS, em) ? '<div class="sC">' + stRow("QA inspection", "Will be " + esc(QARN[qaMapLv(LEVELS, em)]) + " when this person opens it the first time", "") + '</div>' : '') + (em ? '<div class="sC">' + stRow("Activity", "Everything this person did in the app", '<button class="sB" type="button" data-ac>Open</button>') + '</div>' : '') + (em && !own ? '<div class="sC">' + stRow("Temporary password", "For someone who cannot sign in", '<button class="sB" type="button" data-tp>Set</button>') + (l === "guest" ? '' : stRow("Remove access", "Becomes a guest, chat only. QA inspection closes too", '<button class="sB" type="button" style="color:var(--r)" data-rm>Remove</button>')) + (EMAIL === OWNER_EMAIL ? stRow("Delete account", "Deletes this person's sign-in and removes them from YQI. Their inspections and chats stay as a record", '<button class="sB" type="button" style="color:var(--r)" data-dl>Delete</button>') : '') + '</div>' : '') + '<p class="msg" role="status"></p></div>';
     var v = stPanel(x.n, H); v.dataset.pp = k; v.firstChild.scrollTop = st0; if(old) v.firstChild.style.animation = "none"; var $q = function(s){ return v.querySelector(s); }, sv = function(fn, after){ var m = $q(".msg"); m.className = "msg"; m.textContent = "Saving…"; v.firstChild.style.pointerEvents = "none"; return saveLevels(fn).then(after || function(){}).then(function(){ draw(); }, function(er){ v.firstChild.style.pointerEvents = ""; m.className = "msg bad"; m.textContent = "Not saved: " + errTxt(er); }); };
     var z, ls = $q("[data-ak]"); if(ls) ls.onchange = function(){ var pv = ls.value.split(":"), nv = pv[0], ed = nv === "mgmt" && lvOf(em) === "auth"; sv(function(L){ akSet(L, em, nv, nv === "mgmt" ? (pv[1] || dgOf(em) || "mgr") : "", ed); if(nv !== "guest") delete L.rj[em]; }, function(){ return akQa(em, u, nv, ed); }); };
-    z = $q("[data-dg]"); if(z) z.onchange = function(){ var dv = z.value; if(!dv) return; sv(function(L){ akSet(L, em, "mgmt", dv, lvOf(em) === "auth"); }); };
+    z = $q("[data-dg]"); if(z) z.onchange = function(){ var dv = this.value; if(!dv) return; sv(function(L){ akSet(L, em, "mgmt", dv, lvOf(em) === "auth"); }); };
     z = $q("[data-ed]"); if(z) z.onclick = function(){ var on = lvOf(em) !== "auth"; sv(function(L){ akSet(L, em, "mgmt", dgOf(em) || "mgr", on); }, function(){ return akQa(em, u, "mgmt", on); }); };
     z = $q("[data-cx]"); if(z) z.onclick = function(){ custAcc(em); };
     v.querySelectorAll("[data-du]").forEach(function(b){ b.onclick = function(){ var d = b.dataset.du; sv(function(L){ var had = (L.du[em] || []).indexOf(d) >= 0, a = (L.du[em] || []).filter(function(y){ return y !== d; }); if(!had) a.push(d); if(a.length) L.du[em] = a; else delete L.du[em]; }); }; });
@@ -2476,6 +2476,7 @@ function qiForm(o, x){ sheetStep(o, function(){ if(x && (x.st === "booked" || x.
   }
   render(); o.querySelector(".ycpBody").scrollTop = 0; }
 function toastQ(t){ try{ var d = document.createElement("div"); d.textContent = t; d.style.cssText = "position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f3a14;color:#fff;padding:8px 14px;border-radius:10px;font:700 13px Manrope,system-ui,sans-serif;z-index:2147483600"; document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 1600); }catch(e){} }
+function yqToast(t){ toastQ(t); } window.yqToast = yqToast;
 function qiThumb(f){ return new Promise(function(res){ try{ var u = URL.createObjectURL(f), im = new Image(); im.onload = function(){ var w = 200, h = Math.round(im.height * w / im.width), c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(im, 0, 0, w, h); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", .6)); }; im.onerror = function(){ res(""); }; im.src = u; }catch(e){ res(""); } }); }
 function qiPhotos(x){ var all = []; (x.defects || []).forEach(function(r){ (r.ph || []).forEach(function(p){ all.push({id: p.id, name: p.name, lbl: r.n}); }); }); (x.photos || []).concat(x.docs || []).forEach(function(p){ all.push({id: p.id, name: p.name, lbl: p.cap || p.name}); }); (x.topics || []).forEach(function(t){ (t.ph || []).forEach(function(p){ all.push({id: p.id, name: p.name}); }); }); return all; }
 var Q2CSS = '.q2{font-family:Inter,Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;color:#17251a;font-size:12.5px;line-height:1.4;background:#fff;max-width:820px;margin:0 auto;padding:22px 24px;border-radius:12px;box-shadow:0 8px 28px rgba(20,40,10,.12)}.q2 *{box-sizing:border-box}.q2 table{width:100%;border-collapse:collapse}' +
@@ -3167,7 +3168,7 @@ function olView(){ var old = $("yqWst"); if(old) old.remove(); if(!$("yqWsCss2")
 WSTCSS += ".olSwF{position:fixed;top:calc(env(safe-area-inset-top, 0px) + 16px);right:72px;z-index:20;margin:0!important}.olSwF button{width:auto!important;height:auto!important;min-height:36px;border-radius:9px!important;font:800 12.5px Manrope,Inter,sans-serif!important;white-space:nowrap;padding:8px 14px!important}#yqYC.wlO .h{align-items:flex-start}#yqYC.wlO .h>div:first-child{padding-right:200px}#yqWst .wt{padding-right:220px!important}#yqWst .olBar{padding-right:290px!important}@media(max-width:700px){.olSwF{right:80px}.olSwF button{padding:7px 9px!important}#yqYC.wlO .h>div:first-child{padding-right:170px}#yqWst .wt{padding-right:180px!important}#yqWst .olBar{padding-right:10px!important;padding-top:66px!important}}.olSw{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:#0B1A0A;border:1px solid rgba(255,255,255,.18);margin-left:auto;flex:none}.olSw button{border:0;background:none;border-radius:9px;padding:8px 14px;min-height:38px;font:800 12.5px Manrope,Inter,sans-serif;color:#E7EFE2;cursor:pointer}.olSw button{color:#E7EFE2!important;background:transparent!important}.olSw button.on{background:#A6DD5E!important;color:#10260F!important}#yqWst.lt .olSw{background:#10260F}@media(max-width:480px){.olSw button{padding:7px 9px}}#yqWst .olBar{position:sticky;top:0;z-index:6;background:#070b07;margin:0 -10px 12px;padding:8px 10px 10px;border-bottom:1px solid var(--line)}#yqWst.lt .olBar{background:#eef1ea}#yqWst .olBar .wctl{margin-bottom:8px}#yqWst.olv{z-index:2147483400!important}#yqWst .olst{border-color:rgba(182,243,106,.5)}#yqWst .olst>b{display:block;margin-bottom:8px}#yqWst .olbar{height:10px;border-radius:99px;background:rgba(127,127,127,.15);overflow:hidden;margin-bottom:6px}#yqWst .olbar i{display:block;height:100%;width:2%;border-radius:99px;background:linear-gradient(90deg,#d7ff9e,#7fcf3a);transition:width .4s}#yqWst .wmc{display:flex;flex-wrap:wrap;gap:6px}#yqWst .wmc .wc small{color:inherit;margin-left:4px}#yqWst .olb{display:inline-flex;align-items:center;gap:6px;min-width:96px}#yqWst .olb i{display:block;height:8px;border-radius:9px;min-width:2px}#yqWst .olb{position:relative}#yqWst .olb em{font-style:normal;font-weight:800;font-size:12px}#yqWst .olb.big{flex:1;height:10px;border-radius:9px;background:rgba(127,127,127,.15);overflow:hidden}#yqWst .olb.big i{height:100%}#yqWst .olr{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:13px}#yqWst .olr>span:first-child{width:70px;color:var(--mut);font-weight:700}#yqWst .olr>b{min-width:120px;text-align:right}#yqWst .olkv{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 14px}#yqWst .olkv b{display:block;font-size:13.5px;margin-top:2px;word-break:break-word}";
 
 // ===== Customer Desk: "More detail" for customers without shipping plans (JYSK, IKEA, Walmart …): their own colours, data from the Inspection Summary and one-liner =====
-var CDBR = {atc: ["#202945", "#3A4A78", "#3A8FB7"], americantextile: ["#202945", "#3A4A78", "#3A8FB7"], aldi: ["#00005F", "#23358F", "#F37A1F"], costco: ["#005DAA", "#3A86C8", "#E31837"], decathlon: ["#3643BA", "#5C68D4", "#7AFFA6"], desipro: ["#3643BA", "#5C68D4", "#7AFFA6"], eleclerc: ["#0066B2", "#3A8BD0", "#F18E00"], johnlewis: ["#1D1D1B", "#4A4A48", "#7B8C3D"], ralphlauren: ["#041E42", "#2C4A7A", "#B5985A"], tokmanni: ["#D7141A", "#EB4D52", "#1D1D1B"], thewarehousegroup: ["#D2232A", "#E9555B", "#1D1D1B"], manchestermills: ["#1F2A44", "#3E4D73", "#B8A16B"], "1concier": ["#173B45", "#3B6470", "#C2A574"], livecomfortably: ["#1D3D6E", "#3F66A3", "#7DBA2F"], yunususa: ["#4E8A1E", "#7DB342", "#1D1D1B"], jayfranco: ["#1D1D1B", "#4A4A4A", "#E94E1B"], turnerbianca: ["#1D1D1B", "#4A4A4A", "#B89B72"], jysk: ["#143C8C", "#3E6FD8", "#E30613"], schoujysk: ["#143C8C", "#3E6FD8", "#E30613"], ikea: ["#0058A3", "#3D8BD8", "#FFCC00"], walmart: ["#0071CE", "#3D9BEA", "#FFC220"], carrefour: ["#1E5BC6", "#4F86E8", "#E1000F"], sainsburys: ["#E85D04", "#F58A3C", "#7F0442"], argos: ["#D42114", "#EA5548", "#2B2B2B"], kohls: ["#1D1D1B", "#5A5A57", "#8E1B3A"], lidl: ["#0050AA", "#2F7DD6", "#FFF000"], auchan: ["#D6001C", "#EE4458", "#1A9E3F"], jcpenney: ["#C8102E", "#E04A5F", "#1D1D1B"], atc: ["#17607E", "#3C8EB0", "#F2A900"], standardtextile: ["#00467F", "#2F77B5", "#8DC63F"], gli: ["#5B2C83", "#8456AE", "#F2A900"], revman: ["#00548F", "#2F82C2", "#C2A14D"], rusta: ["#E2001A", "#F04B5C", "#1D1D1B"], conforama: ["#E3001B", "#F2505F", "#1D1D1B"], futurehome: ["#2E6B5E", "#4F9585", "#E0A526"], royalelinens: ["#1F3A5F", "#3F6593", "#C9A227"], jlahome: ["#24548A", "#4C7FB8", "#E07B39"], target: ["#CC0000", "#E8433A", "#1D1D1B"]};
+var CDBR = {americantextile: ["#202945", "#3A4A78", "#3A8FB7"], aldi: ["#00005F", "#23358F", "#F37A1F"], costco: ["#005DAA", "#3A86C8", "#E31837"], decathlon: ["#3643BA", "#5C68D4", "#7AFFA6"], desipro: ["#3643BA", "#5C68D4", "#7AFFA6"], eleclerc: ["#0066B2", "#3A8BD0", "#F18E00"], johnlewis: ["#1D1D1B", "#4A4A48", "#7B8C3D"], ralphlauren: ["#041E42", "#2C4A7A", "#B5985A"], tokmanni: ["#D7141A", "#EB4D52", "#1D1D1B"], thewarehousegroup: ["#D2232A", "#E9555B", "#1D1D1B"], manchestermills: ["#1F2A44", "#3E4D73", "#B8A16B"], "1concier": ["#173B45", "#3B6470", "#C2A574"], livecomfortably: ["#1D3D6E", "#3F66A3", "#7DBA2F"], yunususa: ["#4E8A1E", "#7DB342", "#1D1D1B"], jayfranco: ["#1D1D1B", "#4A4A4A", "#E94E1B"], turnerbianca: ["#1D1D1B", "#4A4A4A", "#B89B72"], jysk: ["#143C8C", "#3E6FD8", "#E30613"], schoujysk: ["#143C8C", "#3E6FD8", "#E30613"], ikea: ["#0058A3", "#3D8BD8", "#FFCC00"], walmart: ["#0071CE", "#3D9BEA", "#FFC220"], carrefour: ["#1E5BC6", "#4F86E8", "#E1000F"], sainsburys: ["#E85D04", "#F58A3C", "#7F0442"], argos: ["#D42114", "#EA5548", "#2B2B2B"], kohls: ["#1D1D1B", "#5A5A57", "#8E1B3A"], lidl: ["#0050AA", "#2F7DD6", "#FFF000"], auchan: ["#D6001C", "#EE4458", "#1A9E3F"], jcpenney: ["#C8102E", "#E04A5F", "#1D1D1B"], atc: ["#17607E", "#3C8EB0", "#F2A900"], standardtextile: ["#00467F", "#2F77B5", "#8DC63F"], gli: ["#5B2C83", "#8456AE", "#F2A900"], revman: ["#00548F", "#2F82C2", "#C2A14D"], rusta: ["#E2001A", "#F04B5C", "#1D1D1B"], conforama: ["#E3001B", "#F2505F", "#1D1D1B"], futurehome: ["#2E6B5E", "#4F9585", "#E0A526"], royalelinens: ["#1F3A5F", "#3F6593", "#C9A227"], jlahome: ["#24548A", "#4C7FB8", "#E07B39"], target: ["#CC0000", "#E8433A", "#1D1D1B"]};
 function cdBrandDefault(n){ var k = ckey(canonC(n)), b = CDBR[k]; if(!b){ var h = 0; for(var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 360; b = ["hsl(" + h + " 55% 32%)", "hsl(" + h + " 55% 48%)", "hsl(" + ((h + 160) % 360) + " 70% 50%)"]; } return {c: b[0], c2: b[1], a: b[2]}; }
 function cdBrand(n){ var k = ckey(canonC(n)), ov = CDTH[k], def = cdBrandDefault(n); if(ov && (ov.c || ov.c2 || ov.a)) return {c: ov.c || def.c, c2: ov.c2 || def.c2, a: ov.a || def.a}; return def; }
 var CDTH = {};
@@ -5685,9 +5686,9 @@ function apkGuide(){ var lg = lsGet("yqa_gl") === "ur" ? "ur" : "en", o = yqShee
     B.querySelectorAll("[data-gl]").forEach(function(b){ b.onclick = function(){ lg = b.dataset.gl; lsSet("yqa_gl", lg); draw(); }; }); };
   draw(); }
 function apkData(){ try{ return QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){ return null; } }
-function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa) apkDraw(); }
+function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa){ if(QA_SEC === "axs" && QA_OPT && QA_OPT.section){ QA_SEC = "qa"; try{ QA_OPT.section(false, true, "#mobile"); }catch(e){} } apkDraw(); } }
 function apkOnRender(s){ var inQa = s.scr === "run" || (!!s.hash && s.hash !== "#mobile"); if(inQa !== APK.qa) apkShowQa(inQa); else if(!inQa){ clearTimeout(APK.t); APK.t = setTimeout(apkDraw, 120); } }
-function apkGo(h){ if(!QA_OPT) return; apkShowQa(true); QA_OPT.go(h); }
+function apkGo(h){ if(!QA_OPT) return toastQ("QA is still opening, try again in a moment"); apkShowQa(true); var ax = /^#axs/.test(h); if(QA_OPT.section && (ax || QA_SEC === "axs")){ QA_SEC = ax ? "axs" : "qa"; QA_OPT.section(ax, true, h); } else QA_OPT.go(h); }
 function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkData(); if((!d || !d.me) && !(APK.qaOff && APK.qil)){ S0.innerHTML = '<div class="apWt"><div><b>Opening your inspections…</b></div></div>'; return; }
   if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
   var myNm = (typeof frName === "function" && frName()) || d.me.name || "";
@@ -5754,7 +5755,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   S0.querySelectorAll("[data-nh]").forEach(function(b){ b.onclick = function(){ var h = b.dataset.nh; if(h && h.charAt(0) === "#" && h !== "#ntf") apkGo(h); }; });
   S0.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ APK.tab = b.dataset.tab; if(APK.tab === "ntf" && QA_OPT){ try{ QA_OPT.ntfLoad(true); setTimeout(function(){ if(QA_OPT.ntfRead) QA_OPT.ntfRead(); }, 2500); }catch(e){} } apkDraw(); }; });
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
-  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT) QA_OPT.repack(); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide();
+  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT && QA_OPT.repack) QA_OPT.repack(); else toastQ("QA is still opening, try again in a moment"); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide();
     else if(k === "chat"){ var f = $("ycFab"); if(f) f.click(); else toastQ("Chat is opening…"); } else apkGo(k); }; });
 }
 // tapping a QA phone notification: back to the To do list with fresh data (never pulls someone out of a running inspection)
@@ -5873,6 +5874,9 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
   return r; };
 
 // a QA inspection was just given to someone on this device (web): phone notification to that person's YQI app
+// QA server reminders (not started in 2 hours, shadow audit, RFRI ready, comments): sent as phone notifications by whichever lead's app is open
+var QPQ_AT = 0; setInterval(function(){ try{ if(!QA_OPT || !QA_OPT.pushq || !window.YQCHAT || !YQCHAT.pushTo || document.hidden || Date.now() - QPQ_AT < 55e3) return; QPQ_AT = Date.now();
+  QA_OPT.pushq().then(function(L){ (L || []).forEach(function(x){ try{ var em = QA_OPT.who ? QA_OPT.who(x.name) : "", n = 0; if(em && em === String(EMAIL || "").toLowerCase()){ if(YQCHAT.pushMe) YQCHAT.pushMe(x.t, x.b); return; } if(em) n = YQCHAT.pushTo([em], x.t, x.b); if(!n && YQCHAT.pushName) YQCHAT.pushName([x.name], x.t, x.b); }catch(e){} }); }); }catch(e){} }, 15e3);
 function qaAssignNote(L){ if(!window.YQCHAT) return; (L || []).forEach(function(i){
   var t = "New inspection for you · " + (i.no || i.id), b = ["QA " + i.type, i.client, i.po ? "PO " + i.po : "", i.date].filter(Boolean).join(" · ") + " · open YQI to start it";
   var n = 0; try{ if(i.email && YQCHAT.pushTo) n = YQCHAT.pushTo([i.email], t, b); if(!n && YQCHAT.pushName) YQCHAT.pushName([i.inspector], t, b); }catch(e){} }); }
@@ -5901,7 +5905,7 @@ var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__se
 var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ if(QAD && QAD.length) mtFresh(); }); return qiListQaF.apply(this, arguments); };
 // Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
 function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
-  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
+  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return x.type !== "BC" && (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
   var done = L.filter(function(x){ return x.status === "Completed"; }), p = done.filter(function(x){ return x.result === "Pass"; }).length, fl = done.filter(function(x){ return x.result === "Fail"; }).length, open = L.length - done.length;
   var types = {}; L.forEach(function(x){ types[x.type] = (types[x.type] || 0) + 1; });
   return '<div class="yqsec" data-ek="sqa">QA inspections (YQI)</div><div class="kp">' + kpi("QA inspections", QAD ? L.length : "—", "#1f6fb2", HCUST ? "for " + esc(HCUST) : "all customers", Object.keys(types).map(function(k){ return k + " " + types[k]; }).join("\n"), "") +
@@ -6384,22 +6388,6 @@ function qaRoleFix(){ if(!OWNER || QAFIX) return; QAFIX = 1;
       return qaApi("/users/" + u.id, {method: "PUT", body: {role: r}}).then(function(){ u.role = r; return n + 1; }, function(){ return n; }); }); }, Promise.resolve(0)); })
   .then(function(n){ if(n) toastQ(n + (n === 1 ? " person" : " people") + " now get their assigned inspections in the phone app"); }, function(){ QAFIX = 0; }); }
 var loadEditorsQa0 = loadEditors; loadEditors = function(){ return loadEditorsQa0.apply(this, arguments).then(function(r){ if(OWNER) setTimeout(qaRoleFix, 5000); return r; }); };
-// ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
-// Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same
-// heading) gets its old position back, so the screen no longer jumps to the start. A new screen (other heading) starts at the top.
-(function(){ if(window.yqKeepScroll) return;
-  function pathOf(el, root){ var p = []; while(el && el !== root){ var par = el.parentNode; if(!par) return null; var i = 0, s = el; while((s = s.previousElementSibling)) i++; p.unshift(el.tagName + "." + i); el = par; if(el !== root && el.nodeType !== 1) return null; } return el === root ? p.join("/") : null; }
-  function byPath(root, path){ var el = root, P = path.split("/"); for(var k = 0; k < P.length; k++){ var d = P[k].lastIndexOf("."), tg = P[k].slice(0, d), ix = +P[k].slice(d + 1); el = el.children ? el.children[ix] : null; if(!el || el.tagName !== tg) return null; } return el; }
-  function hd(el, q){ var h = null; try{ h = el.querySelector(q); }catch(e){} return h ? String(h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : ""; }
-  // the box's own first heading and the heading of the screen around it: another screen has other headings
-  function sig(el){ var up = "", a = el.parentNode; while(a && a.nodeType === 1 && !up){ up = hd(a, "h1,h2"); a = a.parentNode; } return (location.hash || "") + "|" + hd(el, "h1,h2,h3,th,legend") + "|" + up; }
-  window.yqKeepScroll = function(root){ if(!root || root.__yks) return; root.__yks = 1; var M = new Map();
-    root.addEventListener("scroll", function(e){ var el = e.target; if(!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return; var p = pathOf(el, root); if(!p) return;
-      M.delete(p); M.set(p, {el: el, x: el.scrollLeft, y: el.scrollTop, s: sig(el)}); if(M.size > 40) M.delete(M.keys().next().value); }, true);
-    new MutationObserver(function(){ M.forEach(function(r, p){ if(r.el.isConnected) return; var n = byPath(root, p); if(!n || n === r.el) return; if(sig(n) !== r.s){ M.delete(p); return; }
-      if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
-  try{ window.yqKeepScroll(document); }catch(e){}
-})();
 var QARN = {admin: "Admin", planner: "Quality management", inspector: "QA", yqview: "View only", production: "Production", customer: "Customer", barcode: "Barcode only", prodinsp: "Product inspector", accinsp: "Accessories inspector"};
 function qaRoleSync(old){ var E = {}; [old.m, LEVELS.m, old.du, LEVELS.du, old.cu, LEVELS.cu].forEach(function(o){ Object.keys(o || {}).forEach(function(k){ E[k] = 1; }); }); var C = Object.keys(E).filter(function(e){ return e !== OWNER_EMAIL && qaMapLv(old, e) !== qaMapLv(LEVELS, e); }); if(!C.length) return Promise.resolve(0);
   return qaUsers(true).then(function(){ return C.reduce(function(p, em){ return p.then(function(n){ var u = qaUserOf(em), r = qaMapLv(LEVELS, em); if(!u || u.role === "admin" || u.role === "production") return n; var b = r ? {role: r, active: true} : {active: false}; return qaApi("/users/" + u.id, {method: "PUT", body: b}).then(function(){ if(r) u.role = r; u.active = !!r; return n + 1; }); }); }, Promise.resolve(0)); }); }
@@ -6461,7 +6449,7 @@ window.yqIsAuth = function(){ try{ return !!(OWNER || ISED || LV === "auth"); }c
 
 // ===== API: SAP / Oracle send orders and loading (the program pushes; YQI puts it in) =====
 var YAPI = "/api/v1/", APIBUSY = 0, APILAST = 0;
-function yqApiCall(path, opt){ opt = opt || {}; return firebase.auth().currentUser.getIdToken().then(function(t){ var h = {authorization: "Bearer " + t}; if(opt.body) h["content-type"] = "application/json"; return fetch(YAPI + path, {method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined}); }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok || !j.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status)); return j; }); }); }
+function yqApiCall(path, opt){ opt = opt || {}; return yqTok().then(function(t){ var h = {authorization: "Bearer " + t}; if(opt.body) h["content-type"] = "application/json"; return fetch(YAPI + path, {method: opt.method || "GET", headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined}); }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok || !j.ok) throw new Error((j.error && j.error.message) || ("HTTP " + r.status)); return j; }); }); }
 function apiCanPull(){ return !!(FS && EMAIL && (OWNER || /@yunustextile\.com$/.test(EMAIL))); }
 async function apiApply(it){ var rows = it.body || [], who = "API · " + it.keyname;
   if(it.kind === "orders"){ var M = {}; rows.forEach(function(r){ var o = M[r.ytm] = M[r.ytm] || {ytm: r.ytm, cust: olCust(r.customer), custRaw: r.customer, prog: r.program, iocDate: r.order_date || "", unit: r.unit, unitE: "", insp: r.inspection_date || "", buf: "", ship: r.ship_date || "", load: r.loading_date || "", po: [], pkg: "", sacc: "", stype: "", ssub: "", upc: [], qual: [], cord: "", purp: "", cutd: "", art: r.article || "", L: {}};
@@ -6620,6 +6608,245 @@ function yqScorecard(){
     W.querySelector("#scMo").onchange = function(){ S.m = this.value; draw(); }; wireLim(); }
 }
 window.yqScorecard = yqScorecard;
+// ---------- Login page designs (staging, 22 Dec 2026): 3 new looks to pick from. Same buttons, same sign-in code; only the look changes ----------
+var YLD_CSS = `
+#yqiGate.yqL{overflow:auto!important;align-items:flex-start;padding:24px 24px 64px}
+#yqiGate.yqL .fl{display:none}
+#yqiGate.yqL button{font-family:Manrope,system-ui,sans-serif}
+#yqiGate.yqL .bx{margin:auto;max-height:none;overflow:visible;padding:0;animation:yqUp .6s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yqL .ldF{padding:34px 40px 22px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#yqiGate.yqL .ldF .foot{margin-top:18px}
+#yqiGate.yqL .lg label{font:700 12px Manrope,system-ui,sans-serif;color:#45573a;margin:14px 0 6px;letter-spacing:.1px}
+#yqiGate.yqL .lg .fld input{padding:14px 14px 14px 44px;border-radius:14px;font-size:14.5px}
+#yqiGate.yqL .lg .fld>i{left:15px}
+#yqiGate.yqL .lg #yqIn{padding:15px;border-radius:14px;font-size:15.5px;letter-spacing:.2px;margin-top:20px}
+#yqiGate.yqL .lg #yqFin{width:100%;padding:15px;border-radius:14px;font-size:15.5px;background:linear-gradient(135deg,#4c8a2a,#2F5A1A)}
+#yqiGate.yqL .lg .r2{margin-top:2px}#yqiGate.yqL .lg .r2 button{text-decoration:none;font-weight:700}#yqiGate.yqL .lg .r2 button:hover{text-decoration:underline}
+#yqiGate.yqL .lg #yqGg{border-radius:14px!important;padding:12px!important}
+#yqiGate.yqL .lg #yqUp{border-radius:14px}
+#yqiGate.yqL .ldPick{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;display:flex;gap:4px;align-items:center;background:rgba(10,22,14,.88);color:#cfe8b0;border-radius:999px;padding:5px 6px 5px 12px;font:700 11.5px Manrope,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+#yqiGate.yqL .ldPick button{margin:0;padding:5px 11px;border-radius:999px;background:transparent;color:#cfe8b0;font:700 11.5px Manrope,system-ui,sans-serif}
+#yqiGate.yqL .ldPick button.on{background:#CBEA7A;color:#0e240e}
+
+/* ===== 1 · Inspection lens: split card, dark lens art on the left ===== */
+#yqiGate.yqL1{background:radial-gradient(900px 520px at 15% 10%,#e6f2da,transparent 60%),radial-gradient(800px 500px at 90% 95%,#dfeed2,transparent 60%),#f3f6ee}
+#yqiGate.yqL1 .bx{max-width:1040px;display:grid;grid-template-columns:1.05fr 1fr;border-radius:28px;overflow:hidden;box-shadow:0 40px 90px rgba(28,61,20,.22),0 0 0 1px rgba(28,61,20,.06)}
+#yqiGate.yqL1 .ldArt{position:relative;min-height:600px;background:radial-gradient(420px 320px at 50% 42%,rgba(125,184,46,.28),transparent 70%),linear-gradient(165deg,#10301a,#071a0e 80%);overflow:hidden;color:#fff;display:flex;flex-direction:column}
+#yqiGate.yqL1 .ldArt:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 22px);pointer-events:none}
+#yqiGate.yqL1 .ldTop{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:26px 30px 0}
+#yqiGate.yqL1 .ldTop img{height:30px;width:auto}
+#yqiGate.yqL1 .ldTop span{font:700 11px "IBM Plex Mono",monospace;letter-spacing:2px;color:#a9d47a;opacity:.85}
+#yqiGate.yqL1 .ldIl{position:relative;z-index:2;flex:1;display:grid;place-items:center;padding:10px 20px}
+#yqiGate.yqL1 .ldIl svg{width:min(100%,380px);height:auto;overflow:visible}
+#yqiGate.yqL1 .ldScan{animation:ldScan 3.2s ease-in-out infinite}
+@keyframes ldScan{0%,100%{transform:translateY(-78px)}50%{transform:translateY(78px)}}
+#yqiGate.yqL1 .ldBadge{transform-origin:262px 262px;animation:ldPop 3.2s ease-in-out infinite}
+@keyframes ldPop{0%,40%{transform:scale(.6);opacity:0}55%,90%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+#yqiGate.yqL1 .ldLens{animation:ldDrift 7s ease-in-out infinite}
+@keyframes ldDrift{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-8px)}}
+#yqiGate.yqL1 .ldCap{position:relative;z-index:2;padding:0 30px 30px}
+#yqiGate.yqL1 .ldCap h2{font:800 30px/1.15 Manrope,system-ui,sans-serif;margin:0;letter-spacing:-.6px;color:#fff}
+#yqiGate.yqL1 .ldCap h2 em{font-style:normal;color:#b9e36a}
+#yqiGate.yqL1 .ldCap p{margin:8px 0 16px;color:#b8cfb0;font-size:13.5px;line-height:1.5;max-width:380px}
+#yqiGate.yqL1 .ldChain{display:flex;flex-wrap:wrap;gap:6px}
+#yqiGate.yqL1 .ldChain b{font:700 11px Manrope,sans-serif;color:#dff1c8;background:rgba(185,227,106,.1);border:1px solid rgba(185,227,106,.25);border-radius:999px;padding:5px 10px}
+#yqiGate.yqL1 .ldF{background:#fff}
+#yqiGate.yqL1 .lgh{align-items:flex-start!important;text-align:left!important;margin-bottom:6px}
+#yqiGate.yqL1 .lgh .lgo{display:none}
+#yqiGate.yqL1 .lgh h1{font:800 30px Manrope,system-ui,sans-serif!important;color:#0f2a12!important;letter-spacing:-.8px!important;margin:0 0 6px!important}
+#yqiGate.yqL1 .lgh .sub{font-size:13.5px;color:#6b7a60}
+#yqiGate.yqL1 .lg .fld input{background:#f4f8ef;border-color:#e1ead6}
+#yqiGate.yqL1 .lg #yqIn,#yqiGate.yqL1 .lg #yqFin{background:linear-gradient(100deg,#0b2410,#24501a 55%,#0b2410);background-size:200% 100%;box-shadow:0 14px 28px rgba(15,42,18,.28);animation:ldSh 4s linear infinite}
+@keyframes ldSh{to{background-position:-200% 0}}
+#yqiGate.yqL1 .lg .su-new{margin-top:18px}
+#yqiGate.yqL1 .ldMore{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+#yqiGate.yqL1 .ldMore button{margin:0!important;width:auto!important;border-radius:12px;padding:11px 8px!important;font-size:12.5px!important;background:#f1f6ea!important;color:#2F5A1A!important;display:flex;align-items:center;justify-content:center;gap:6px}
+#yqiGate.yqL1 .ldMore button svg{width:16px;height:16px}
+
+/* ===== 2 · Team: login on one side, the YQI team at work on the other ===== */
+#yqiGate.yqL2{background:linear-gradient(135deg,#0c2312,#173f1c 55%,#0c2312)}
+#yqiGate.yqL2:before{content:'';position:fixed;inset:0;background:radial-gradient(600px 400px at 80% 20%,rgba(185,227,106,.16),transparent 60%),radial-gradient(500px 400px at 10% 90%,rgba(125,184,46,.14),transparent 60%);pointer-events:none}
+#yqiGate.yqL2 .bx{max-width:1080px;display:grid;grid-template-columns:420px 1fr;background:transparent;box-shadow:none;gap:0;border-radius:30px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.5)}
+#yqiGate.yqL2 .ldF{order:1;background:#fff;padding:36px 36px 22px}
+#yqiGate.yqL2 .ldArt{order:2;position:relative;min-height:620px;background:linear-gradient(170deg,#f2f8ea,#e2efd3);overflow:hidden;display:flex;flex-direction:column}
+#yqiGate.yqL2 .ldHd{padding:30px 34px 0;position:relative;z-index:2}
+#yqiGate.yqL2 .ldHd small{font:800 11px Manrope,sans-serif;letter-spacing:2.2px;color:#5BA32A;text-transform:uppercase}
+#yqiGate.yqL2 .ldHd h2{font:800 32px/1.12 Manrope,system-ui,sans-serif;color:#13321a;margin:8px 0 6px;letter-spacing:-.8px}
+#yqiGate.yqL2 .ldHd p{margin:0;color:#56704a;font-size:13.5px;max-width:420px;line-height:1.5}
+#yqiGate.yqL2 .ldIl{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 16px}
+#yqiGate.yqL2 .ldIl svg{width:min(100%,560px);height:auto;display:block}
+#yqiGate.yqL2 .ldC{position:absolute;z-index:3;background:#fff;border-radius:14px;padding:9px 12px;font:700 12px Manrope,sans-serif;color:#1d3a17;box-shadow:0 12px 30px rgba(28,61,20,.16);display:flex;align-items:center;gap:8px;animation:ldFloat 5s ease-in-out infinite}
+#yqiGate.yqL2 .ldC i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:13px;background:#eaf5dc;color:#2f7a14}
+#yqiGate.yqL2 .ldC small{display:block;font-weight:600;color:#7a8a70;font-size:10.5px}
+#yqiGate.yqL2 .ldC1{top:150px;right:28px}
+#yqiGate.yqL2 .ldC2{top:250px;left:24px;animation-delay:-1.7s}
+#yqiGate.yqL2 .ldC3{top:330px;right:46px;animation-delay:-3.2s}
+@keyframes ldFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+#yqiGate.yqL2 .ldWave{transform-origin:center;animation:ldWv 2.4s ease-in-out infinite}
+@keyframes ldWv{0%,100%{transform:rotate(0)}50%{transform:rotate(-6deg)}}
+#yqiGate.yqL2 .ldBar{transform-box:fill-box;transform-origin:bottom;animation:ldGrow 2.8s ease-in-out infinite alternate}
+@keyframes ldGrow{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+#yqiGate.yqL2 .lgh{align-items:flex-start!important;text-align:left!important}
+#yqiGate.yqL2 .lgh .lgo{width:54px;height:54px;box-shadow:0 8px 18px rgba(47,90,26,.2),0 0 0 5px #f1f7ea}
+#yqiGate.yqL2 .lgh .lgo img,#yqiGate.yqL2 .lgh .lgo svg{width:38px}
+#yqiGate.yqL2 .lgh h1{font:800 27px Manrope,system-ui,sans-serif!important;letter-spacing:-.6px!important;margin:16px 0 4px!important}
+
+/* ===== 3 · Quality line: full screen, glass card, the inspection line running behind ===== */
+#yqiGate.yqL3{background:radial-gradient(900px 600px at 20% 30%,#1f5a1f,transparent 65%),radial-gradient(700px 500px at 85% 80%,#2c5d12,transparent 60%),linear-gradient(160deg,#071a0c,#0d2a12)}
+#yqiGate.yqL3 .ldBg{position:fixed;inset:0;z-index:0;pointer-events:none}
+#yqiGate.yqL3 .ldBg svg{width:100%;height:100%}
+#yqiGate.yqL3 .bx{max-width:1120px;background:transparent;box-shadow:none;display:grid;grid-template-columns:1fr 430px;gap:56px;align-items:center;border-radius:0;animation:none}
+#yqiGate.yqL3 .ldArt{color:#fff;padding:10px 0;animation:yqUp .7s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yqL3 .ldArt img{height:46px;width:auto;display:block}
+#yqiGate.yqL3 .ldArt small{display:inline-block;margin-top:26px;font:700 11px "IBM Plex Mono",monospace;letter-spacing:2px;color:#b9e36a;background:rgba(185,227,106,.1);border:1px solid rgba(185,227,106,.3);border-radius:999px;padding:6px 12px}
+#yqiGate.yqL3 .ldArt h2{font:800 54px/1.04 Manrope,system-ui,sans-serif;letter-spacing:-1.8px;margin:18px 0 14px}
+#yqiGate.yqL3 .ldArt h2 em{font-style:normal;background:linear-gradient(90deg,#b9e36a,#7DB82E);-webkit-background-clip:text;background-clip:text;color:transparent}
+#yqiGate.yqL3 .ldArt p{color:#bfd4b6;font-size:15px;line-height:1.6;max-width:470px;margin:0}
+#yqiGate.yqL3 .ldSt{display:flex;gap:28px;margin-top:30px}
+#yqiGate.yqL3 .ldSt div{font:600 12px Manrope,sans-serif;color:#9fbd92}
+#yqiGate.yqL3 .ldSt b{display:block;font:800 22px Manrope,sans-serif;color:#fff;margin-bottom:2px}
+#yqiGate.yqL3 .ldF{background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:28px;padding:32px 30px 20px;box-shadow:0 40px 100px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.5) inset;animation:yqUp .7s .1s cubic-bezier(.2,1.1,.4,1) both}
+#yqiGate.yqL3 .lgh .lgo{width:60px;height:60px}
+#yqiGate.yqL3 .lgh .lgo img,#yqiGate.yqL3 .lgh .lgo svg{width:42px}
+#yqiGate.yqL3 .lgh h1{font:800 24px Manrope,system-ui,sans-serif!important;letter-spacing:-.5px!important}
+#yqiGate.yqL3 .lg #yqIn,#yqiGate.yqL3 .lg #yqFin{background:linear-gradient(135deg,#5BA32A,#2F5A1A);box-shadow:0 14px 28px rgba(47,90,26,.35)}
+#yqiGate.yqL3 .ldOr{display:flex;align-items:center;gap:10px;margin:18px 0 10px;color:#8a9880;font:600 12px Manrope,sans-serif}
+#yqiGate.yqL3 .ldOr:before,#yqiGate.yqL3 .ldOr:after{content:'';flex:1;height:1px;background:#e2ead9}
+#yqiGate.yqL3 .ldTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+#yqiGate.yqL3 .ldTiles button{margin:0!important;width:auto!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:6px!important;padding:13px 6px!important;border-radius:14px!important;background:#f5f9f0!important;color:#1d3a17!important;border:1.5px solid #e1ead6!important;font:700 12px Manrope,sans-serif!important;transition:border-color .2s,transform .15s}
+#yqiGate.yqL3 .ldTiles button:hover{border-color:#7DB82E!important;transform:translateY(-2px)}
+#yqiGate.yqL3 .ldTiles button svg{width:22px!important;height:22px!important}
+#yqiGate.yqL3 .lg .su-new{display:none}
+#yqiGate.yqL3 .lg #yqUp{background:none;border:0;color:#2F5A1A;padding:6px;margin-top:12px;font-size:13.5px;text-decoration:none}
+#yqiGate.yqL3 .lg #yqUp:before{content:'New to YQI? ';font-weight:600;color:#6b7a60}
+#yqiGate.yqL3 .lg #yqUp:hover{text-decoration:underline}
+#yqiGate.yqL3 .ldF .foot{color:#8a967f}
+#yqiGate.yqL3 .ldTrain{filter:drop-shadow(0 0 8px #CBEA7A)}
+
+/* ===== phone and small screens ===== */
+@media(max-width:860px){
+ #yqiGate.yqL{padding:0 0 56px;align-items:flex-start}
+ #yqiGate.yqL .bx{margin:0}
+ #yqiGate.yqL .bx{grid-template-columns:1fr!important;max-width:none;width:100%;min-height:100%;border-radius:0!important;box-shadow:none!important;gap:0!important}
+ #yqiGate.yqL .ldF{padding:24px 22px 18px}
+ #yqiGate.yqL .lg #yqIn,#yqiGate.yqL .lg #yqFin{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;align-self:stretch}
+ #yqiGate.yqL .ldPick{bottom:8px}
+ #yqiGate.yqL1 .ldArt{min-height:0}
+ #yqiGate.yqL1 .ldTop{padding:18px 20px 0}
+ #yqiGate.yqL1 .ldIl{padding:0 20px;max-height:190px}
+ #yqiGate.yqL1 .ldIl svg{width:190px}
+ #yqiGate.yqL1 .ldCap{padding:0 20px 20px}
+ #yqiGate.yqL1 .ldCap h2{font-size:22px}
+ #yqiGate.yqL1 .ldCap p,#yqiGate.yqL1 .ldChain{display:none}
+ #yqiGate.yqL1 .lgh h1{font-size:24px!important}
+ #yqiGate.yqL1 .ldF{border-radius:24px 24px 0 0;margin-top:-20px;position:relative;z-index:3}
+ #yqiGate.yqL2 .ldArt{order:0;min-height:0}
+ #yqiGate.yqL2 .ldHd{padding:18px 20px 0}
+ #yqiGate.yqL2 .ldHd h2{font-size:21px;margin:4px 0 0}
+ #yqiGate.yqL2 .ldHd p,#yqiGate.yqL2 .ldC2,#yqiGate.yqL2 .ldC3{display:none}
+ #yqiGate.yqL2 .ldC1{top:auto;bottom:22px;right:12px;padding:7px 10px;font-size:11px}
+ #yqiGate.yqL2 .ldIl svg{width:min(100%,360px)}
+ #yqiGate.yqL2 .ldF{order:1;border-radius:24px 24px 0 0;margin-top:-18px;position:relative;z-index:3;padding:22px 22px 18px}
+ #yqiGate.yqL3 .bx{background:transparent}
+ #yqiGate.yqL3 .ldArt{padding:26px 22px 8px}
+ #yqiGate.yqL3 .ldArt img{height:34px}
+ #yqiGate.yqL3 .ldArt small{margin-top:16px}
+ #yqiGate.yqL3 .ldArt h2{font-size:32px;letter-spacing:-1px;margin:12px 0 0}
+ #yqiGate.yqL3 .ldArt p,#yqiGate.yqL3 .ldSt{display:none}
+ #yqiGate.yqL3 .ldF{margin:16px 14px 60px;border-radius:24px;padding:24px 20px 18px}
+}
+`;
+var YLD_LENS = '<svg viewBox="0 0 400 400" aria-hidden="true"><defs>' +
+  '<pattern id="ldW1" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#2a5a24"/><rect y="2" width="7" height="3" rx="1.5" fill="#3f7a2c"/><rect x="7" y="9" width="7" height="3" rx="1.5" fill="#3f7a2c"/><rect x="9" y="0" width="3" height="7" rx="1.5" fill="#34692a"/><rect x="2" y="7" width="3" height="7" rx="1.5" fill="#34692a"/></pattern>' +
+  '<pattern id="ldW2" width="34" height="34" patternUnits="userSpaceOnUse"><rect width="34" height="34" fill="#e9f4dc"/><rect y="5" width="17" height="7" rx="3.5" fill="#c8e2a8"/><rect x="17" y="22" width="17" height="7" rx="3.5" fill="#c8e2a8"/><rect x="22" y="0" width="7" height="17" rx="3.5" fill="#b4d78c"/><rect x="5" y="17" width="7" height="17" rx="3.5" fill="#b4d78c"/></pattern>' +
+  '<clipPath id="ldClip"><circle cx="200" cy="190" r="92"/></clipPath><linearGradient id="ldSc" x1="0" x2="1"><stop offset="0" stop-color="#CBEA7A" stop-opacity="0"/><stop offset=".5" stop-color="#CBEA7A"/><stop offset="1" stop-color="#CBEA7A" stop-opacity="0"/></linearGradient>' +
+  '<radialGradient id="ldGl"><stop offset="0" stop-color="#b9e36a" stop-opacity=".45"/><stop offset="1" stop-color="#b9e36a" stop-opacity="0"/></radialGradient></defs>' +
+  '<g transform="rotate(-8 200 200)"><rect x="70" y="80" width="260" height="230" rx="18" fill="url(#ldW1)"/><rect x="70" y="80" width="260" height="230" rx="18" fill="none" stroke="#5c9a3a" stroke-opacity=".5" stroke-dasharray="4 6"/><path d="M70 270 q30 18 60 0 t60 0 t60 0 t80 0 v22 a18 18 0 0 1 -18 18 h-224 a18 18 0 0 1 -18 -18z" fill="#244f20"/></g>' +
+  '<circle cx="200" cy="190" r="150" fill="url(#ldGl)"/>' +
+  '<g class="ldLens"><g clip-path="url(#ldClip)"><rect x="100" y="90" width="200" height="200" fill="url(#ldW2)"/><g class="ldScan"><rect x="100" y="187" width="200" height="6" fill="url(#ldSc)"/><rect x="100" y="140" width="200" height="50" fill="#CBEA7A" opacity=".08"/></g></g>' +
+  '<circle cx="200" cy="190" r="92" fill="none" stroke="#eaf6d8" stroke-width="13"/><circle cx="200" cy="190" r="100" fill="none" stroke="#7DB82E" stroke-width="2" opacity=".6"/>' +
+  '<path d="M262 256 l58 58" stroke="#eaf6d8" stroke-width="22" stroke-linecap="round"/><path d="M276 270 l42 42" stroke="#9fcd5a" stroke-width="10" stroke-linecap="round"/>' +
+  '<g class="ldBadge"><circle cx="262" cy="262" r="1" fill="none"/><circle cx="248" cy="132" r="25" fill="#5BA32A" stroke="#fff" stroke-width="4"/><path d="M237 132 l8 8 l15 -16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g></g>' +
+  '<g fill="#CBEA7A"><circle cx="70" cy="70" r="2.5" opacity=".7"/><circle cx="340" cy="110" r="2" opacity=".6"/><circle cx="330" cy="330" r="3" opacity=".5"/><circle cx="58" cy="300" r="2" opacity=".6"/></g></svg>';
+// four people around one table, working on YQI (no faces drawn: simple figures)
+function yldPerson(x, y, skin, hair, shirt, opt){ opt = opt || {}; var s = '<g transform="translate(' + x + ' ' + y + ')">' +
+  '<path d="M-46 92 C-46 46 -30 30 0 30 C30 30 46 46 46 92 Z" fill="' + shirt + '"/>' + '<path d="M-12 30 L0 46 L12 30" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3" stroke-linejoin="round"/>' +
+  '<rect x="-8" y="10" width="16" height="22" rx="7" fill="' + skin + '"/><circle cx="0" cy="0" r="22" fill="' + skin + '"/>' + (opt.scarf ? '<path d="M-26 2 C-26 -30 26 -30 26 2 C26 22 18 34 0 36 C-18 34 -26 22 -26 2 Z M-17 4 C-17 18 -10 26 0 26 C10 26 17 18 17 4 C17 -10 10 -16 0 -16 C-10 -16 -17 -10 -17 4Z" fill="' + hair + '" fill-rule="evenodd"/>' : '<path d="' + (opt.hp || 'M-22 -2 C-24 -24 22 -28 23 -4 C14 -12 -6 -14 -22 -2Z') + '" fill="' + hair + '"/>') + '</g>'; return s; }
+var YLD_TEAM = '<svg viewBox="0 0 560 400" aria-hidden="true">' +
+  '<ellipse cx="280" cy="392" rx="260" ry="16" fill="#cfe3bb"/>' +
+  // big screen with the YQI chart
+  '<g transform="translate(170 18)"><rect width="220" height="146" rx="14" fill="#0f2a14"/><rect x="8" y="8" width="204" height="116" rx="8" fill="#163a1c"/>' +
+  '<text x="20" y="30" fill="#CBEA7A" font-family="Manrope,sans-serif" font-weight="800" font-size="12">YQI · Today</text><text x="20" y="46" fill="#8fb47c" font-family="Manrope,sans-serif" font-size="9">Inspections by floor</text>' +
+  '<g fill="#7DB82E"><rect class="ldBar" x="24" y="70" width="18" height="44" rx="3"/><rect class="ldBar" x="50" y="58" width="18" height="56" rx="3" style="animation-delay:-.6s"/><rect class="ldBar" x="76" y="78" width="18" height="36" rx="3" style="animation-delay:-1.2s"/><rect class="ldBar" x="102" y="62" width="18" height="52" rx="3" fill="#b9e36a" style="animation-delay:-1.8s"/></g>' +
+  '<circle cx="168" cy="84" r="26" fill="none" stroke="#2c5a27" stroke-width="9"/><circle cx="168" cy="84" r="26" fill="none" stroke="#b9e36a" stroke-width="9" stroke-dasharray="130 200" transform="rotate(-90 168 84)" stroke-linecap="round"/><text x="168" y="88" text-anchor="middle" fill="#fff" font-family="Manrope,sans-serif" font-weight="800" font-size="11">Pass</text>' +
+  '<rect x="96" y="146" width="28" height="26" fill="#0f2a14"/><rect x="70" y="170" width="80" height="8" rx="4" fill="#0f2a14"/></g>' +
+  // people behind the table
+  '<g class="ldWave" style="transform-origin:120px 200px">' + yldPerson(120, 200, "#c58c62", "#2b1d14", "#3D6B22") + '<path d="M150 236 L176 178" stroke="#c58c62" stroke-width="12" stroke-linecap="round"/><circle cx="178" cy="174" r="7" fill="#c58c62"/></g>' +
+  yldPerson(232, 214, "#8d5a3b", "#3a2a20", "#5BA32A", {scarf: 1}) +
+  yldPerson(340, 214, "#e0ac7e", "#1d1712", "#2F5A1A", {hp: "M-23 0 C-26 -26 20 -30 24 -6 C24 -14 10 -20 -2 -16 C-10 -14 -18 -8 -23 0Z"}) +
+  yldPerson(448, 200, "#a8714a", "#140f0b", "#7DB82E", {hp: "M-22 -4 C-20 -26 20 -26 22 -4 L22 4 C14 -8 -14 -8 -22 4Z"}) +
+  // table and what is on it
+  '<path d="M40 300 L520 300 L500 330 L60 330 Z" fill="#fff"/><rect x="60" y="330" width="440" height="10" fill="#e3eed6"/><rect x="88" y="340" width="12" height="46" fill="#cbdcb8"/><rect x="460" y="340" width="12" height="46" fill="#cbdcb8"/>' +
+  '<g transform="translate(196 252)"><path d="M0 48 L10 0 L86 0 L96 48 Z" fill="#dbe8cc"/><path d="M6 44 L14 6 L82 6 L90 44 Z" fill="#163a1c"/><rect x="24" y="16" width="36" height="5" rx="2" fill="#7DB82E"/><rect x="24" y="26" width="48" height="5" rx="2" fill="#4c7d36"/><rect x="-8" y="48" width="112" height="6" rx="3" fill="#c6d8b2"/></g>' +
+  '<g transform="translate(322 262) rotate(-6)"><rect width="74" height="38" rx="6" fill="#eef7e4" stroke="#9fcd5a" stroke-width="2"/><path d="M8 10 h58 M8 19 h58 M8 28 h40" stroke="#b4d78c" stroke-width="3" stroke-dasharray="6 4"/><circle cx="62" cy="28" r="8" fill="#5BA32A"/><path d="M58 28 l3 3 l6 -6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>' +
+  '<g transform="translate(420 262)"><rect width="46" height="34" rx="6" fill="#0f2a14"/><rect x="4" y="4" width="38" height="26" rx="3" fill="#CBEA7A" opacity=".85"/><path d="M10 22 l7 -7 l6 5 l10 -10" stroke="#163a1c" stroke-width="2.5" fill="none"/></g>' +
+  '<g transform="translate(96 268)"><rect width="56" height="30" rx="4" fill="#fff" stroke="#cfe0bd" stroke-width="2"/><rect x="18" y="-6" width="20" height="10" rx="3" fill="#7DB82E"/><path d="M8 12 h40 M8 20 h28" stroke="#cfe0bd" stroke-width="3"/></g>' +
+  '</svg>';
+var YLD_LINE = '<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="ldLg" x1="0" x2="1"><stop offset="0" stop-color="#7DB82E" stop-opacity="0"/><stop offset=".15" stop-color="#7DB82E" stop-opacity=".55"/><stop offset=".85" stop-color="#b9e36a" stop-opacity=".55"/><stop offset="1" stop-color="#b9e36a" stop-opacity="0"/></linearGradient>' +
+  '<pattern id="ldDots" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#fff" opacity=".06"/></pattern></defs><rect width="1440" height="900" fill="url(#ldDots)"/><g transform="translate(0 95)">' +
+  '<path id="ldPath" d="M-40 760 C200 700 260 560 420 600 S700 760 860 640 S1100 380 1260 420 S1420 300 1500 260" fill="none" stroke="url(#ldLg)" stroke-width="3"/>' +
+  '<path d="M-40 800 C220 740 300 620 460 650 S760 800 900 690 S1140 440 1300 470 S1440 360 1500 330" fill="none" stroke="#7DB82E" stroke-opacity=".12" stroke-width="2" stroke-dasharray="2 10"/>' +
+  [[120, 727, "Cutting"], [420, 600, "Wash"], [640, 690, "Stitching"], [860, 640, "End-line"], [1080, 470, "Packing"], [1290, 410, "Release"]].map(function(p){ return '<g><circle cx="' + p[0] + '" cy="' + p[1] + '" r="11" fill="#0d2a12" stroke="#b9e36a" stroke-width="3"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#b9e36a"/><text x="' + p[0] + '" y="' + (p[1] - 22) + '" text-anchor="middle" fill="#cfe8b0" opacity=".75" font-family="Manrope,sans-serif" font-weight="700" font-size="13">' + p[2] + '</text></g>'; }).join("") +
+  '<circle class="ldTrain" r="7" fill="#CBEA7A"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#ldPath"/></animateMotion></circle>' +
+  '<circle r="5" fill="#fff" opacity=".8"><animateMotion dur="9s" begin="-4.5s" repeatCount="indefinite"><mpath href="#ldPath"/></animateMotion></circle></g></svg>';
+var YLD_ICO = {g: '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.8c-.5-1.5-.8-3.1-.8-4.8s.3-3.3.8-4.8l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.7 10.8l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>',
+  fl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V10l5 3V10l5 3V7l8 4v10z"/><path d="M7 21v-3M12 21v-3M17 21v-3"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>'};
+function yldOn(){ return /staging/.test(location.pathname) && !window.YQNATIVE; }
+function yldD(){ var q = /[?&]ld=([0-3])/.exec(location.search); if(q){ lsSet("yqi_ld", q[1]); return +q[1]; } var v = lsGet("yqi_ld"); return v === null || v === undefined || v === "" ? 1 : +v; }
+function yldShell(){ var bx = gate.querySelector(".bx"), lg = bx && bx.querySelector(":scope > .lg"); gate.classList.remove("yqL", "yqL1", "yqL2", "yqL3");
+  var old = gate.querySelector(".ldBg"); if(old) old.remove(); old = gate.querySelector(".ldPick"); if(old) old.remove();
+  if(!lg || !yldOn()) return; var d = yldD();
+  if(!document.getElementById("yqLdCss")){ var s = document.createElement("style"); s.id = "yqLdCss"; s.textContent = YLD_CSS; document.head.appendChild(s); }
+  var pk = document.createElement("div"); pk.className = "ldPick"; pk.innerHTML = 'Design <button data-d="0">Now</button><button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>';
+  pk.querySelectorAll("button").forEach(function(b){ if(+b.dataset.d === d) b.className = "on"; b.onclick = function(){ lsSet("yqi_ld", b.dataset.d); location.replace(location.pathname + location.search.replace(/([?&])ld=\d&?/, "$1").replace(/[?&]$/, "") + location.hash); }; });
+  gate.appendChild(pk); if(!d) return;
+  gate.classList.add("yqL", "yqL" + d);
+  var F = document.createElement("div"); F.className = "ldF"; while(bx.firstChild) F.appendChild(bx.firstChild); bx.appendChild(F);
+  var A = document.createElement("div"); A.className = "ldArt";
+  if(d === 1) A.innerHTML = '<div class="ldTop"><img src="' + YQ_WHITE + '" alt="YQI"><span>QUALITY · INSPECTED</span></div><div class="ldIl">' + YLD_LENS + '</div><div class="ldCap"><h2>Every piece,<br><em>checked right.</em></h2><p>Yunus Quality Intelligence: inspections, reports and the quality of every floor in one place.</p><div class="ldChain"><b>Cutting</b><b>Stitching</b><b>End-line</b><b>Packing</b><b>Release</b></div></div>';
+  if(d === 2) A.innerHTML = '<div class="ldHd"><small>The YQI team</small><h2>Built by our team,<br>for every floor.</h2><p>Four people working on YQI so every inspection, report and decision is in one place.</p></div><div class="ldIl">' + YLD_TEAM + '</div>' +
+    '<div class="ldC ldC1"><i>✓</i><div>Inspection passed<small>Packing inline</small></div></div><div class="ldC ldC2"><i>✍</i><div>Report signed<small>Final inspection</small></div></div><div class="ldC ldC3"><i>◎</i><div>OQL target 1.5%<small>Every floor</small></div></div>';
+  if(d === 3){ A.innerHTML = '<img src="' + YQ_WHITE + '" alt="YQI"><small>YUNUS QUALITY INTELLIGENCE</small><h2>Every stitch,<br><em>on the line.</em></h2><p>From cutting to release, every inspection, report and floor in one place.</p><div class="ldSt"><div><b>6</b>stages tracked</div><div><b>1.5%</b>OQL target</div><div><b>1</b>app for all floors</div></div>';
+    var bg = document.createElement("div"); bg.className = "ldBg"; bg.innerHTML = YLD_LINE; gate.insertBefore(bg, gate.firstChild); }
+  bx.insertBefore(A, F); }
+var showGateLd0 = showGate; showGate = function(html){ var r = showGateLd0.apply(this, arguments); try{ yldShell(); }catch(e){} return r; };
+// buttons after the email form: same buttons (same ids, same actions), only grouped
+function yldGroup(){ var d = gate.classList.contains("yqL1") ? 1 : gate.classList.contains("yqL3") ? 3 : 0, lg = gate.querySelector(".lg"); if(!d || !lg || !$("yqIn")) return;
+  var b = [$("yqGg"), $("yqFlIn"), $("yqQrIn")].filter(Boolean); if(!b.length) return;
+  if(d === 1){ if($("yqFlIn")) $("yqFlIn").innerHTML = YLD_ICO.fl + "Floor sign-in"; if($("yqQrIn")) $("yqQrIn").innerHTML = YLD_ICO.qr + "Phone QR log in";
+    var m = document.createElement("div"); m.className = "ldMore"; [$("yqFlIn"), $("yqQrIn")].filter(Boolean).forEach(function(x){ m.appendChild(x); }); if(m.firstChild) lg.insertBefore(m, $("yqMsg")); return; }
+  var or = document.createElement("div"); or.className = "ldOr"; or.textContent = "or sign in with"; var t = document.createElement("div"); t.className = "ldTiles";
+  if($("yqGg")) $("yqGg").innerHTML = YLD_ICO.g + "Google"; if($("yqFlIn")) $("yqFlIn").innerHTML = YLD_ICO.fl + "Floor user"; if($("yqQrIn")) $("yqQrIn").innerHTML = YLD_ICO.qr + "Phone QR"; b.forEach(function(x){ t.appendChild(x); });
+  var r = lg.querySelector(".row"); lg.insertBefore(or, r.nextSibling); lg.insertBefore(t, or.nextSibling); }
+var loginScreenLd0 = loginScreen; loginScreen = function(){ var r = loginScreenLd0.apply(this, arguments); try{ yldGroup(); }catch(e){} return r; };
+
+// ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
+// Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same
+// heading) gets its old position back, so the screen no longer jumps to the start. A new screen (other heading) starts at the top.
+(function(){ if(window.yqKeepScroll) return;
+  function pathOf(el, root){ var p = []; while(el && el !== root){ var par = el.parentNode; if(!par) return null; var i = 0, s = el; while((s = s.previousElementSibling)) i++; p.unshift(el.tagName + "." + i); el = par; if(el !== root && el.nodeType !== 1) return null; } return el === root ? p.join("/") : null; }
+  function byPath(root, path){ var el = root, P = path.split("/"); for(var k = 0; k < P.length; k++){ var d = P[k].lastIndexOf("."), tg = P[k].slice(0, d), ix = +P[k].slice(d + 1); el = el.children ? el.children[ix] : null; if(!el || el.tagName !== tg) return null; } return el; }
+  function hd(el, q){ var h = null; try{ h = el.querySelector(q); }catch(e){} return h ? String(h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : ""; }
+  // the box's own first heading and the heading of the screen around it: another screen has other headings
+  function sig(el){ var up = "", a = el.parentNode; while(a && a.nodeType === 1 && !up){ up = hd(a, "h1,h2"); a = a.parentNode; } return (location.hash || "") + "|" + hd(el, "h1,h2,h3,th,legend") + "|" + up; }
+  window.yqKeepScroll = function(root){ if(!root || root.__yks) return; root.__yks = 1; var M = new Map();
+    root.addEventListener("scroll", function(e){ var el = e.target; if(!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return; var p = pathOf(el, root); if(!p) return;
+      M.delete(p); M.set(p, {el: el, x: el.scrollLeft, y: el.scrollTop, s: sig(el)}); if(M.size > 40) M.delete(M.keys().next().value); }, true);
+    new MutationObserver(function(){ M.forEach(function(r, p){ if(r.el.isConnected) return; var n = byPath(root, p); if(!n || n === r.el) return; if(sig(n) !== r.s){ M.delete(p); return; }
+      if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
+  try{ window.yqKeepScroll(document); }catch(e){}
+})();
 // ---------- Offline: what you save without internet stays on this phone and uploads by itself ----------
 var OBK = "yqi_outbox", OBRUN = 0;
 function obGet(){ try{ return JSON.parse(localStorage.getItem(OBK) || "[]") || []; }catch(e){ return []; } }
@@ -6961,7 +7188,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-201529", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-232911", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
