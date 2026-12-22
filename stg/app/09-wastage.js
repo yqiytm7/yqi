@@ -2068,6 +2068,8 @@ var guestScreenJ0 = guestScreen; guestScreen = function(u){ var r = guestScreenJ
 // ---------- QA inspections are YQI's own: home numbers, search, alerts, CAPA on a fail, repacking after a product inspection ----------
 var QAD = null, QAD_AT = 0, QAD_P = null;
 function qaIsProd(x){ return x.type !== "BC" && x.type !== "AC" && x.line !== "Accessories"; }
+// 22 Dec 2026: repacking is asked for only after FRI, Re-FRI (RFRI) and Pre-final (PFRI) inspections
+function qaIsRp(x){ return !!x && qaIsProd(x) && (window.yqRpInspOk ? window.yqRpInspOk(x.type) : ["FRI", "RFRI", "PFRI"].indexOf(String(x.type || "").toUpperCase()) >= 0); }
 function qaFetch(force){ if(window.__qaNo) return Promise.resolve(QAD || []); if(!force && QAD && Date.now() - QAD_AT < 120000) return Promise.resolve(QAD); if(QAD_P) return QAD_P;
   var get = function(fresh){ return qaSso(fresh).then(function(v){ return fetch("/qa/api/yq/ins", {headers: {authorization: "Bearer " + v.t}}); }).then(function(r){ if(r.status === 401 && !fresh) return get(true); if(!r.ok) throw new Error("QA " + r.status); return r.json(); }); };
   QAD_P = get(false).then(function(j){ QAD = (j && j.list) || []; QAD_AT = Date.now(); QAD_P = null; return QAD; })
@@ -2080,13 +2082,13 @@ var qiNameQa0 = qiName; qiName = function(t){ t = String(t || ""); return t.inde
 function qaOpen(hash){ qiCss(); var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); o.__sec = "qa"; o.__qaGoNext = hash || ""; o.__ld = qiLoad(); o.__ld.then(function(){ o.__ld = null; }, function(){ o.__ld = null; }); qiList(o); }
 var qiViewQa0 = qiView; qiView = function(tab, id){ if(typeof id === "string" && id.indexOf("qa:") === 0) return qaOpen("#report-" + id.slice(3)); return qiViewQa0.apply(this, arguments); };
 // repacking: the QA inspection fills the report's first part; the report remembers which inspection it is for
-function qaRepack(x){ rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
+function qaRepack(x){ if(!qaIsRp(x)) return yqAsk("A repacking report is made only after FRI, Re-FRI and Pre-final inspections.", {title: "No repacking for " + (x && x.type || "this inspection"), alert: 1}); rpCss(); var o = yqSheet("Repacking", '<div id="yqRpB">Loading…</div>', 1);
   rpLoad().then(function(){ var ex = (RPL || []).filter(function(r){ return r.qaIns === x.id; })[0];
-    rpForm(o, ex || {type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
+    rpForm(o, ex || {insp: String(x.type || "").toUpperCase(), type: "Internal", idate: x.date || rpToday(), dqa: x.insp, ytm: x.ytm, cust: x.client, factory: x.fac, po: x.po, design: x.style, oq: x.qty || "", st: "pend", qaIns: x.id, qaNo: x.no}, false); })
   .catch(function(e){ o.querySelector("#yqRpB").textContent = errTxt(e); }); }
 var rpSaveQa0 = rpSave; rpSave = function(x, d){ if(x && x.qaIns && d && !d.qaIns){ d.qaIns = x.qaIns; d.qaNo = x.qaNo || ""; } return rpSaveQa0.apply(this, arguments); };
 function qaRpDue(){ var rp = FRD.rp || [], me = String(frName() || "").toLowerCase(), wk = Date.now() - 30 * 864e5;
-  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsProd(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
+  return (QAD || []).filter(function(x){ return x.status === "Completed" && qaIsRp(x) && (x.done || 0) > wk && (lockOk() || String(x.insp || "").toLowerCase() === me) && !rp.some(function(r){ return r.qaIns === x.id; }); }); }
 // CAPA: every failed QA inspection gets one in YQI's CAPA tracker (made once, by someone who can write CAPA)
 var QA_CPDONE = {};
 function qaCapaAuto(){ if(!FS || !lockOk() || !QAD) return; var wk = Date.now() - 60 * 864e5;
@@ -2118,7 +2120,7 @@ function qaDoneNote(x){ if(!x || !x.id || x.dummy || Date.now() - (+x.done || 0)
   var boss = [OWNER_EMAIL].concat(Object.keys(LEVELS.m || {}).filter(function(e){ return LEVELS.m[e] === "auth" || ((LEVELS.du || {})[e] || []).indexOf("lead") >= 0; }));
   var who = [x.client, x.po, x.style].filter(Boolean).join(" · ");
   if(x.result === "Fail") YQCHAT.pushTo(boss, "Inspection FAIL · " + (x.no || x.id), "QA " + x.type + " · " + who + " · CAPA in YQI's CAPA tracker");
-  if(qaIsProd(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
+  if(qaIsRp(x)) YQCHAT.pushTo(boss.concat([EMAIL]), "Make the repacking report · " + (x.no || x.id), "QA " + x.type + " " + (x.result || "") + " · " + who + " · open YQI → Repacking");
 }
 window.yqQAList = function(){ return qaFetch(false).then(function(L){ return (L || []).slice(); }); };
 // Quality Metro + YTM health & record: QA product inspections count as the "Internal inspection" stop of their YTMs (PO → YTM from the one-liner)
