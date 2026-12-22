@@ -744,7 +744,7 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
-    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, onAssign: qaAssignNote, onNtf: apkNtfN, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
+    QA_OPT = {token: v.t, mob: v.mob, apk: !!YQAPK, ro: !YQAPK && typeof yqStdQa === "function" && yqStdQa(), onAssign: qaAssignNote, onNtf: apkNtfN, uid: v.uid, signOut: YQAPK ? function(){ AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); } : null, drop: ["subs", "config-api", "axs", "capa", "an-capa"],
       relogin: function(){ qaSso(true).then(function(v2){ QA_OPT.mob = v2.mob; QA_OPT.uid = v2.uid; QA_OPT.setToken(v2.t); QA_OPT.reboot(); }).catch(function(e){ toastQ(e.message); }); },
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
@@ -2048,7 +2048,7 @@ var loginScreenF0 = loginScreen; loginScreen = function(note){ if(yqFloorTok()) 
 // ---------- QC and QA (21 Dec 2026): they work only in the YQI phone app. The web is not open for them ----------
 // QC = level qc; QA = level qa with no designation. Management (a designation), View only, Inspections only, Barcode only and Authorised keep the web
 // phone-only (no web) for QC and QA: their inspections reach them in the YQI phone app (owner's yes, 22 Dec 2026)
-function yqPhoneOnly(e){ e = String(e || EMAIL).toLowerCase(); if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return false; var l = lvOf(e); return l === "qc" || (l === "qa" && !roleOf(e)); }
+function yqPhoneOnly(e){ e = String(e || EMAIL).toLowerCase(); if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return false; return lvOf(e) === "qc"; }
 function yqPhoneScreen(u){ try{ if(HOMEON) showHome(false); }catch(e){} try{ lvWatch(); }catch(e){} var qc = lvOf(EMAIL) === "qc";
   showGate('<div class="lgh" style="display:flex;flex-direction:column;align-items:center;text-align:center"><div class="lgo">' + LOGO_Q + '</div><h1>Your work is in the YQI phone app</h1><div class="sub"><b>' + esc(EMAIL) + '</b> · ' + (qc ? "QC" : "QA") + '<br>' + (qc ? "QC" : "QA") + ' inspections are done only in the YQI app on the phone. YQI on the web is not open for this account.</div></div>' +
     '<div class="row"><a href="https://github.com/yqiytm7/yqi/releases/download/app/YQI.apk" style="display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;background:#2a7d12;color:#fff;font-weight:700;text-decoration:none;width:100%">Download the YQI phone app</a></div><div class="row"><button class="g" id="yqO">Sign out</button></div>');

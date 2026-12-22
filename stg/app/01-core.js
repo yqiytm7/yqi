@@ -359,8 +359,8 @@ window.yqLvOf = function(e){ return lvOf(e); };
 // role titles on top of the access level (same rights as QA: whole app, no changes)
 var ROLEN = {am: "Assistant Manager", dm: "Deputy Manager", mgr: "Manager", srm: "Sr Manager", dgm: "DGM", gm: "GM", sgm: "SGM", head: "Head"};
 var RANK = {am: 1, dm: 2, mgr: 3, head: 3, srm: 4, dgm: 5, gm: 6, sgm: 7}, DESIG = ["guest", "qc", "qa", "am", "dm", "mgr", "srm", "dgm", "gm", "sgm", "auth"];
-var MGD = ["am", "dm", "mgr", "head", "srm", "dgm", "gm", "sgm"], AK = [["mgmt", "Management"], ["view", "View only"], ["insp", "Inspections only"], ["bc", "Barcode scanning only"], ["qa", "QA (phone app only)"], ["qc", "QC (phone app only)"], ["guest", "Guest, chat only"]];
-var AKD = {mgmt: "Sees the whole app. Edit is given by you", view: "Sees the whole app, cannot change anything", insp: "Only the Inspections part", bc: "Only barcode scanning", qa: "Does inspections in the YQI phone app. No web", qc: "Does QC checks in the YQI phone app. No web", guest: "Chat, calls and meetings only"};
+var MGD = ["am", "dm", "mgr", "head", "srm", "dgm", "gm", "sgm"], AK = [["mgmt", "Management"], ["view", "View only"], ["insp", "Inspections only"], ["bc", "Barcode scanning only"], ["qa", "QA (phone app, web own reports)"], ["qc", "QC (phone app only)"], ["guest", "Guest, chat only"]];
+var AKD = {mgmt: "Sees the whole app. Edit is given by you", view: "Sees the whole app, cannot change anything", insp: "Only the Inspections part", bc: "Only barcode scanning", qa: "Does inspections in the YQI phone app. Web: only their own inspections and reports, view only", qc: "Does QC checks in the YQI phone app. No web", guest: "Chat, calls and meetings only"};
 function rankOf(e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL || lvOf(e) === "auth") return 9; return RANK[roleOf(e)] || 0; }
 function isMgrUp(e){ return rankOf(e) >= 3; }
 function isSrMgrUp(e){ return rankOf(e) >= 4; }
@@ -368,7 +368,10 @@ function roleOf(e){ e = String(e || "").toLowerCase(); return (LEVELS.rl || {})[
 function lvName(e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return "Owner · full access"; var r = roleOf(e), l = lvOf(e); return (r ? ROLEN[r] : LVN[l] || l) + (l === "auth" ? " · can change data" : l === "qa" ? " · view only" : ""); }
 // modules the owner switched off for one person (People & access → Custom)
 var MODS = [["qi", "Inspections"], ["is", "Inspection Summary"], ["ca", "CAPA tracker"], ["rp", "Repacking"], ["dash", "Dashboard"], ["ws", "Orders & specs"], ["dx", "Data & export"], ["ol", "One-liner"], ["up", "Add data"], ["scan", "Scan"], ["ppl", "People list"]];
-function modOff(k, e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return false; return ((LEVELS.hx || {})[e] || []).indexOf(k) >= 0; }
+// standard QA (QA, no designation): on the web only Inspections, view only, own inspections and reports (22 Dec 2026). The owner can open more in People → What this person can open
+function yqStdQa(e){ e = String(e || EMAIL).toLowerCase(); return !!e && e !== OWNER_EMAIL && !(LEVELS.cu || {})[e] && lvOf(e) === "qa" && !roleOf(e); }
+function hxOf(e){ e = String(e || EMAIL).toLowerCase(); var hx = LEVELS.hx || {}; if(Object.prototype.hasOwnProperty.call(hx, e)) return hx[e] || []; return yqStdQa(e) ? MODS.map(function(m){ return m[0]; }).filter(function(x){ return x !== "qi"; }) : []; }
+function modOff(k, e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return false; return hxOf(e).indexOf(k) >= 0; }
 function modMsg(n){ yqAsk("The owner has not given you access to " + n + ". Ask in People & access.", {title: "No access", alert: 1}); }
 function hasDuty(d, e){ e = e || EMAIL; return ((LEVELS.du || {})[e] || []).indexOf(d) >= 0; }
 function canBook(){ return OWNER || ISED || hasDuty("somos") || hasDuty("lead"); }
@@ -849,7 +852,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-124148", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-132255", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

@@ -705,3 +705,6 @@ _yqO.ntfLoad=f=>ntfLoad(!!f);
 _yqO.ntfRead=async()=>{if(!ntfUnread()||!navigator.onLine)return;try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}};
 V.ntf=()=>{ntfLoad(true);const L=NTF.list;if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
  return`<div class="top nobar"><div><h1>Messages</h1><p>Reminders, shadow audits and comments on reports</p></div></div><section class="card yqnt">${L.length?L.map(n=>`<a class="yqnti${n.r?'':' new'}" href="${esc(n.h||'#dashboard')}"><i aria-hidden="true"></i><span><b>${esc(n.t)}</b>${n.b?`<small>${esc(n.b)}</small>`:''}</span><em>${ntfAgo(n.at)}</em></a>`).join(''):'<p class="muted" style="margin:0">No messages yet.</p>'}</section>`};
+
+/* standard QA on the web (22 Dec 2026): sees only their own inspections and reports, changes nothing. The phone app is not touched */
+{const _can22=can;can=function(k,lvl='view'){if(_yqO&&_yqO.ro&&!_yqO.apk&&ME&&ME.role!=='admin'){if(lvl==='edit')return false;if(k==='inspections')return true}return _can22(k,lvl)}}
