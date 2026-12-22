@@ -339,6 +339,9 @@ body.insp .shell{display:block}body.insp .rail{display:none}body.insp main{paddi
 .camx{background:#CBEA7A;color:#0C1A14;border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:800;min-height:44px}
 .cambar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:18px 18px 28px;background:linear-gradient(transparent,#000c)}
 .shutter{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:#CBEA7A;box-shadow:0 0 0 3px #0006}.shutter:active{transform:scale(.92)}
+.camc{background:#0008;color:#fff;border:2px solid #fff;border-radius:999px;padding:8px 18px;font:inherit;font-weight:800;min-height:44px}
+#camn{flex:1;text-align:center;padding:0 8px;font-size:14px}
+.camsw{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-size:13px}
 .camstrip{width:64px;height:64px;position:relative}.camstrip img{position:absolute;inset:0;width:64px;height:64px;object-fit:cover;border-radius:10px;border:2px solid #fff}
 .gph{position:relative;display:inline-block}.gph i{position:absolute;left:2px;bottom:2px;background:#92620F;color:#fff;font-style:normal;font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px}
 .lgw :where(h1,h2,h3,p,b,small,label,form,input,select,button,i,span,div,main){all:revert;box-sizing:border-box}
@@ -949,9 +952,8 @@ function renderInner(){try{syncProgs()}catch(e){console.warn(e)}
  drawNav(['schedule','report','ins'].includes(route)?'inspections':route==='po'?'orders':route==='anf'?'an-fac':route);
  const mb0=document.querySelector('.mbody'),sc0=mb0?mb0.scrollTop:0;
  $('#view').innerHTML=(document.body.classList.contains('ro')?'<div class="robar">View only — your role can see this page but not change it.</div>':'')+V[route](arg);
- const mb1=document.querySelector('.mbody');if(mb1)mb1.scrollTop=sc0;
  if(route==='inspector'||route==='mobile')initSig();
- restorePhotos();persistSoon();
+ restorePhotos();const mb1=document.querySelector('.mbody');if(mb1)mb1.scrollTop=sc0;persistSoon();
 }
 let ro;window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#schedule'))S.wiz=null;S.ihist=false;render();window.scrollTo(0,0)});
 
@@ -1161,16 +1163,18 @@ setTimeout(checkSetup,0);
 
 
 /* in-app camera: photos go straight into the report, never into the phone gallery */
-const CAM={st:null,key:null,n:0};
-async function openCam(key){const i=byId(S.run);if(!i)return;CAM.key=key;CAM.n=0;
+const CAM={st:null,key:null,n:0,ids:[]};
+async function openCam(key){const i=byId(S.run);if(!i)return;CAM.key=key;CAM.n=0;CAM.ids=[];
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){camFallback(key);return}
  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false})}catch(e){toast('Camera not allowed — allow camera for this app in browser settings');camFallback(key);return}
- CAM.st=st;const d=document.createElement('div');d.id='cam';d.className='cam';d.innerHTML=`<video playsinline autoplay muted></video><div class="camtop"><span id="camn">0 photos</span><button type="button" class="camx" id="camdone">Done</button></div><div class="cambar"><div class="camstrip" id="camstrip"></div><button type="button" class="shutter" id="camshot" aria-label="Take photo"></button><span style="width:64px"></span></div>`;
+ CAM.st=st;const d=document.createElement('div');d.id='cam';d.className='cam';d.innerHTML=`<video playsinline autoplay muted></video><div class="camtop"><button type="button" class="camc" id="camcancel">Cancel</button><span id="camn">Tap the round button to take a photo</span><button type="button" class="camx" id="camdone">Done</button></div><div class="cambar"><div class="camstrip" id="camstrip"></div><span class="camsw"><button type="button" class="shutter" id="camshot" aria-label="Take photo"></button><b>Take photo</b></span><span style="width:64px"></span></div>`;
  document.body.appendChild(d);const v=d.querySelector('video');v.srcObject=st;try{await v.play()}catch{}
- d.querySelector('#camshot').onclick=()=>camShot(v,i);d.querySelector('#camdone').onclick=closeCam}
+ d.querySelector('#camshot').onclick=()=>camShot(v,i);d.querySelector('#camdone').onclick=closeCam;d.querySelector('#camcancel').onclick=()=>camCancel(i)}
+/* Cancel (22 Dec 2026): the photos taken since the camera opened are not kept */
+async function camCancel(i){const pc=(i.data.pics||{})[CAM.key]||[];for(const id of CAM.ids){const n=pc.indexOf(id);if(n>=0)pc.splice(n,1);try{await outDel('photo:'+id);await idb('photos','delete',id)}catch(e){}if(PHURL[id]){URL.revokeObjectURL(PHURL[id]);delete PHURL[id]}}if(i.data.photos&&CAM.key)i.data.photos[CAM.key]=pc.length;const had=CAM.ids.length;CAM.ids=[];CAM.n=0;if(CAM.st)CAM.st.getTracks().forEach(t=>t.stop());CAM.st=null;const d=$('#cam');if(d)d.remove();if(had)toast('Canceled, no photo kept');persistSoon();render()}
 function camFallback(key){const inp=document.querySelector(`input[data-photo="${key}"][data-camfb]`);if(inp)inp.click()}
-async function camShot(v,i){if(!v.videoWidth)return;const fl=$('#cam');fl.classList.add('flash');setTimeout(()=>fl.classList.remove('flash'),120);
- try{const bmp=await createImageBitmap(v);const blob=await compress(bmp);const id='p'+rid();await idb('photos','put',{id,blob,ins:i.id});PHURL[id]=URL.createObjectURL(blob);const pc=i.data.pics||(i.data.pics={});(pc[CAM.key]||(pc[CAM.key]=[])).push(id);(i.data.photos||(i.data.photos={}))[CAM.key]=pc[CAM.key].length;await outAdd('photo:'+id);CAM.n++;$('#camn').textContent=CAM.n+(CAM.n>1?' photos':' photo')+' · '+Math.round(blob.size/1024)+' KB';const im=document.createElement('img');im.src=PHURL[id];im.alt='';$('#camstrip').prepend(im);persistSoon()}catch(e){toast('Photo failed, try again')}}
+async function camShot(v,i){if(!v.videoWidth){$('#camn').textContent='Camera is starting…';await new Promise(r=>{const t=setTimeout(r,2500);v.addEventListener('loadeddata',()=>{clearTimeout(t);r()},{once:true})})}if(!v.videoWidth){toast('The camera did not start. Press Cancel and try again.');return}const fl=$('#cam');fl.classList.add('flash');setTimeout(()=>fl.classList.remove('flash'),120);
+ try{const bmp=await createImageBitmap(v);const blob=await compress(bmp);const id='p'+rid();await idb('photos','put',{id,blob,ins:i.id});PHURL[id]=URL.createObjectURL(blob);CAM.ids.push(id);const pc=i.data.pics||(i.data.pics={});(pc[CAM.key]||(pc[CAM.key]=[])).push(id);(i.data.photos||(i.data.photos={}))[CAM.key]=pc[CAM.key].length;await outAdd('photo:'+id);CAM.n++;$('#camn').textContent=CAM.n+(CAM.n>1?' photos':' photo')+' · '+Math.round(blob.size/1024)+' KB';const im=document.createElement('img');im.src=PHURL[id];im.alt='';$('#camstrip').prepend(im);persistSoon()}catch(e){toast('Photo failed, try again')}}
 function closeCam(){if(CAM.st)CAM.st.getTracks().forEach(t=>t.stop());CAM.st=null;const d=$('#cam');if(d)d.remove();if(CAM.n)toast(CAM.n+' photo saved in report');render()}
 /* ================= Full platform modules: filters, dashboard, items, monitor, analytics, admin ================= */
 const nowTs=()=>Date.now();

@@ -1032,3 +1032,20 @@ function yldGroup(){ var d = gate.classList.contains("yqL1") ? 1 : gate.classLis
   if($("yqGg")) $("yqGg").innerHTML = YLD_ICO.g + "Google"; if($("yqFlIn")) $("yqFlIn").innerHTML = YLD_ICO.fl + "Floor user"; if($("yqQrIn")) $("yqQrIn").innerHTML = YLD_ICO.qr + "Phone QR"; b.forEach(function(x){ t.appendChild(x); });
   var r = lg.querySelector(".row"); lg.insertBefore(or, r.nextSibling); lg.insertBefore(t, or.nextSibling); }
 var loginScreenLd0 = loginScreen; loginScreen = function(){ var r = loginScreenLd0.apply(this, arguments); try{ yldGroup(); }catch(e){} return r; };
+
+// ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
+// Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same
+// heading) gets its old position back, so the screen no longer jumps to the start. A new screen (other heading) starts at the top.
+(function(){ if(window.yqKeepScroll) return;
+  function pathOf(el, root){ var p = []; while(el && el !== root){ var par = el.parentNode; if(!par) return null; var i = 0, s = el; while((s = s.previousElementSibling)) i++; p.unshift(el.tagName + "." + i); el = par; if(el !== root && el.nodeType !== 1) return null; } return el === root ? p.join("/") : null; }
+  function byPath(root, path){ var el = root, P = path.split("/"); for(var k = 0; k < P.length; k++){ var d = P[k].lastIndexOf("."), tg = P[k].slice(0, d), ix = +P[k].slice(d + 1); el = el.children ? el.children[ix] : null; if(!el || el.tagName !== tg) return null; } return el; }
+  function hd(el, q){ var h = null; try{ h = el.querySelector(q); }catch(e){} return h ? String(h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : ""; }
+  // the box's own first heading and the heading of the screen around it: another screen has other headings
+  function sig(el){ var up = "", a = el.parentNode; while(a && a.nodeType === 1 && !up){ up = hd(a, "h1,h2"); a = a.parentNode; } return (location.hash || "") + "|" + hd(el, "h1,h2,h3,th,legend") + "|" + up; }
+  window.yqKeepScroll = function(root){ if(!root || root.__yks) return; root.__yks = 1; var M = new Map();
+    root.addEventListener("scroll", function(e){ var el = e.target; if(!el || el.nodeType !== 1 || el === document.documentElement || el === document.body) return; var p = pathOf(el, root); if(!p) return;
+      M.delete(p); M.set(p, {el: el, x: el.scrollLeft, y: el.scrollTop, s: sig(el)}); if(M.size > 40) M.delete(M.keys().next().value); }, true);
+    new MutationObserver(function(){ M.forEach(function(r, p){ if(r.el.isConnected) return; var n = byPath(root, p); if(!n || n === r.el) return; if(sig(n) !== r.s){ M.delete(p); return; }
+      if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
+  try{ window.yqKeepScroll(document); }catch(e){}
+})();

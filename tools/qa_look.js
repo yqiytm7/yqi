@@ -815,3 +815,10 @@ _yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
  if(t.closest('[data-rsno]')){e.preventDefault();e.stopPropagation();RS_GO=null;$('#dlg').close();if(_yqO.onStartNo)_yqO.onStartNo();return}},true);
 /* opening the app again: the inspection that was open comes back at the same step (YQI calls this once at start) */
 _yqO.resume=()=>{if(!ME)return false;const o=rsGet(),i=o.cur&&byId(o.cur);if(!rsMine(i)||i.status!=='In progress')return false;S.m=S.m||{scr:'list',tab:'jobs',user:ME.name,range:'week'};S.run=i.id;S.step=+((o.st||{})[i.id])||0;S.m.scr='run';S.m.tab='jobs';if(_yqH!=='#mobile')location.hash='#mobile';else render();return true};
+
+/* ---------- phone (22 Dec 2026): a tap inside an inspection keeps the screen where it was, also the outer page that holds QA ---------- */
+{const _sk0=render;render=function(){const run=_yqH==='#mobile'&&S.m&&S.m.scr==='run',k0=S.run+'|'+S.step,L=[];
+ if(run){let n=_yqR.parentElement;while(n){if(n.scrollTop)L.push([n,n.scrollTop]);n=n.parentElement}const se=document.scrollingElement;if(se&&se.scrollTop&&!L.some(x=>x[0]===se))L.push([se,se.scrollTop])}
+ const r=_sk0.apply(this,arguments);if(L.length&&S.run+'|'+S.step===k0)for(const [n,y] of L)if(n.scrollTop!==y)n.scrollTop=y;return r}}
+/* the same for the QA screens, which live in their own box (22 Dec 2026) */
+try{if(window.yqKeepScroll)window.yqKeepScroll(_yqSR)}catch(e){}
