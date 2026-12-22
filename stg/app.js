@@ -6696,6 +6696,8 @@ var YLD_CSS = `
  #yqiGate.yqL .bx{margin:0}
  #yqiGate.yqL .bx{grid-template-columns:1fr!important;max-width:none;width:100%;min-height:100%;border-radius:0!important;box-shadow:none!important;gap:0!important}
  #yqiGate.yqL .ldF{padding:24px 22px 18px}
+ #yqiGate.yqL .lg #yqIn,#yqiGate.yqL .lg #yqFin{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;align-self:stretch}
+ #yqiGate.yqL .ldPick{bottom:8px}
  #yqiGate.yqL1 .ldArt{min-height:0}
  #yqiGate.yqL1 .ldTop{padding:18px 20px 0}
  #yqiGate.yqL1 .ldIl{padding:0 20px;max-height:190px}
@@ -7136,7 +7138,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261222-153811", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261222-153842", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

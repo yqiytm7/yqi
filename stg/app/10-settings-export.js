@@ -915,6 +915,8 @@ var YLD_CSS = `
  #yqiGate.yqL .bx{margin:0}
  #yqiGate.yqL .bx{grid-template-columns:1fr!important;max-width:none;width:100%;min-height:100%;border-radius:0!important;box-shadow:none!important;gap:0!important}
  #yqiGate.yqL .ldF{padding:24px 22px 18px}
+ #yqiGate.yqL .lg #yqIn,#yqiGate.yqL .lg #yqFin{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;align-self:stretch}
+ #yqiGate.yqL .ldPick{bottom:8px}
  #yqiGate.yqL1 .ldArt{min-height:0}
  #yqiGate.yqL1 .ldTop{padding:18px 20px 0}
  #yqiGate.yqL1 .ldIl{padding:0 20px;max-height:190px}
