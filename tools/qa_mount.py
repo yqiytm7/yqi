@@ -124,6 +124,16 @@ js = must(js, "<div class=\"top nobar\"><div><h1>Guide</h1><p>Show this to new p
 i = js.index("const guideBody=m=>"); k = js.index("\n", i); ln = js[i:k]; assert ln.endswith("`:''}`};"), ln[-40:]
 js = js[:i] + ln[:-3] + "</div>`};" + js[k:]
 
+# ---------- release note only with FRI, Re-FRI and Pre-final (PFRI) (Hamza, 22 Dec 2026). A note made before this stays as it was.
+js = must(js, "const relOK=i=>!!(i&&i.rel&&!i.rel.cancel&&i.status==='Completed'&&!i.deleted&&(i.result||evalIns(i).overall)==='Pass');",
+          "const REL_T=['FRI','RFRI','PFRI'],REL_CUT=Date.UTC(2026,11,22,21,0);const relT=i=>!!i&&(REL_T.includes(String(i.type||'').toUpperCase())||!!(i.rel&&i.rel.at&&i.rel.at<REL_CUT));window.yqRelType=relT;const relOK=i=>!!(i&&relT(i)&&i.rel&&!i.rel.cancel&&i.status==='Completed'&&!i.deleted&&(i.result||evalIns(i).overall)==='Pass');")
+js = must(js, "${i.status==='Completed'&&(i.result||evalIns(i).overall)==='Pass'&&relSee()&&(relCan()||(i.rel&&!i.rel.cancel))?",
+          "${i.status==='Completed'&&(i.result||evalIns(i).overall)==='Pass'&&relSee()&&relT(i)&&(relCan()||(i.rel&&!i.rel.cancel))?")
+js = must(js, "if(!pass)return top+'<div class=\"card empty\">A release note is made only when the inspection is completed and passed.</div>';",
+          "if(!relT(i))return top+'<div class=\"card empty\">A release note is made only for FRI, Re-FRI and Pre-final (PFRI) inspections.</div>';if(!pass)return top+'<div class=\"card empty\">A release note is made only when the inspection is completed and passed.</div>';")
+js = must(js, "${i.rel&&!i.rel.cancel?`<a class=\"btn sm pri\" href=\"#rel-${esc(i.id)}\">Release note", "${i.rel&&!i.rel.cancel&&relT(i)?`<a class=\"btn sm pri\" href=\"#rel-${esc(i.id)}\">Release note", 3)
+js = must(js, "<td>${i.rel&&!i.rel.cancel?esc(i.rel.no):'—'}</td>", "<td>${i.rel&&!i.rel.cancel&&relT(i)?esc(i.rel.no):'—'}</td>")
+
 # ---------- general changes: the page is YQI's, the QA part is _yqR
 js = must(js, "const $=s=>document.querySelector(s);", "const $=s=>_yqR.querySelector(s);")
 js = js.replace("document.getElementById(", "_yqID(")
@@ -231,7 +241,7 @@ out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py — do n
        "window.yqQAStart=function(_yqH0,_yqO){\n"
        " if(!document.getElementById('yqaCss')){var st=document.createElement('style');st.id='yqaCss';st.textContent=HOSTCSS;document.head.appendChild(st);"
        "var ln=document.createElement('link');ln.rel='stylesheet';ln.href=FONTS;document.head.appendChild(ln);}\n"
-       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+(window.YQSRV?YQACSS.replace(/url\\((.?)\\/qa\\//g,'url($1'+window.YQSRV+'/qa/'):YQACSS)+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');\n"
+       " _yqH0.classList.add('yqa-host');var _yqSR=_yqH0.shadowRoot||_yqH0.attachShadow({mode:'open'});_yqSR.innerHTML='<style>'+(window.YQSRV?YQACSS.replace(/url\\((.?)\\/qa\\//g,'url($1'+window.YQSRV+'/qa/'):YQACSS)+'</style><div class=\"yqa\">'+SHELL+'</div>';var _yqR=_yqSR.querySelector('.yqa');try{if(window.yqLogoWatch)window.yqLogoWatch(_yqSR)}catch(e){}\n"
        " var _yqTh=function(){_yqR.setAttribute('data-theme',document.documentElement.classList.contains('yqdk')?'dark':'light')};_yqTh();new MutationObserver(_yqTh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});\n"
        + PRE + body + "\n};\n})();\n")
 dst = os.path.join(ROOT, "stg", "qa1.js")

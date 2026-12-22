@@ -295,3 +295,6 @@
 .yqa .ci-wp input{width:80px!important;min-height:36px;text-align:right;font-weight:700}
 .yqa .ci-wn{flex-basis:100%;color:var(--mute)}
 .yqa .ci-rq{font-weight:800;color:light-dark(#1F4E79,#9CCBF5)}
+
+/* 22 Dec 2026: a customer's logo inside the letters badge */
+.nxa{position:relative;overflow:hidden}.nxa img.nxal{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px;box-sizing:border-box;border-radius:inherit}
