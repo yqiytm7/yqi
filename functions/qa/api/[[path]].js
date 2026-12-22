@@ -159,9 +159,10 @@ async function saveRec(db, S, kind, id, d) {
     } else {
       if (old && old.offer) { if (st === "Canceled" && d.status !== st) throw new E("Production took this offer back. Refresh the page.", 409); d.offer = { ...old.offer, why: T((d.offer || {}).why, 300) }; } else delete d.offer;
       if (!office && (!["BC", "AC"].includes(d.type) || d.inspector !== S.me.name || (o && o.own !== S.me.name))) throw new E("Your role cannot change this", 403); // accessories (barcode) inspections can be done on the PC by their own inspector
-      if (["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type)) throw new E("Inspections are done on the phone only", 403);
+      const selfDo = office && !["BC", "AC"].includes(d.type) && d.inspector === S.me.name && (!old || old.inspector === S.me.name); // 22 Dec 2026: the owner or a manager may do an inspection given to themselves (on the phone app their sign-in is not a phone one)
+      if (["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type) && !selfDo) throw new E("Inspections are done on the phone only", 403);
       if (st === "Completed" && d.status !== st) throw new E("This report is already submitted. Refresh the page.", 409);
-      if ((st === "In progress" && !["BC", "AC"].includes(d.type)) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
+      if ((st === "In progress" && !["BC", "AC"].includes(d.type) && (!selfDo || ["New", "Assigned", "Released"].includes(d.status))) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
       if (d.inspector && ["Assigned", "Released"].includes(d.status) && (!old || old.inspector !== d.inspector || !["Assigned", "Released"].includes(st))) call = d.inspector;
     }
   }
