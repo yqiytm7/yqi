@@ -141,18 +141,21 @@ async function purgeIns(db, S, id) {
 async function saveRec(db, S, kind, id, d) {
   if (!KINDS.includes(kind) || !id || id.length > 200 || !d || typeof d !== "object" || Array.isArray(d)) throw new E("Not valid"); if (String(kind === "po" ? d.po : d.id) !== id) throw new E("Not valid");
   const office = kind === "ins" ? S.can("inspections", "edit") || S.can("assign", "edit") : kind === "po" ? S.can("orders", "edit") || S.can("ta", "edit") : kind === "cfg" ? S.can("config", "edit") : kind === "rpt" ? S.can("analytics") : S.can(PK[kind], "edit");
-  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type)))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
+  if (!office && !(kind === "ins" && (S.mob || ["BC", "AC"].includes(d.type) || d.inspector === S.me.name))) throw new E(kind === "ins" ? "Inspections are done on the phone only" : "Your role cannot change this", 403);
   let call = "", ev = "";
   if (kind === "ins") {
     const o = await db.prepare("SELECT own,data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(), old = o ? JSON.parse(o.data) : null, NID = v => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase(), tm = old && old.bc && old.bc.team || {}, reo = !!(old && old.status === "Completed" && old.type === "BC" && d.type === "BC" && d.status === "In progress" && d.reopen && NID(d.reopen.qc) && NID(d.reopen.qc) === NID(tm.qc && tm.qc.id) && NID(d.reopen.op) === NID(tm.op && tm.op.id)), st = reo ? "In progress" : old && old.status; delete d.reopen; if (reo) { o.own = S.me.name; d.inspector = S.me.name; d.bc = old.bc; }
+    // 22 Dec 2026: whoever an inspection is given to may do it, whatever their role (a sign-in that is not a phone one included)
+    const giv = !S.mob && !office && !["BC", "AC"].includes(d.type) && !!o && o.own === S.me.name && d.inspector === S.me.name, ph = S.mob || giv;
+    if (!S.mob && !office && !["BC", "AC"].includes(d.type) && !giv) throw new E("This inspection is not assigned to you", 403);
     if (old && old.purged) return { ok: true, seq: ((await db.prepare("SELECT MAX(seq) m FROM y1_recs").first()) || {}).m || 0, now: Date.now(), purged: true };
     if ((["BC", "AC"].includes(d.type) || (old && ["BC", "AC"].includes(old.type))) && d.deleted && !(old && old.deleted) && S.u.role !== "admin") throw new E("Only the admin can delete a barcode report", 403);
     if (st !== d.status || (d.inspector && d.status === "Assigned" && old && old.inspector !== d.inspector)) ev = evOf(d.status);
     if (old && old.rel) d.rel = old.rel; else delete d.rel; if (old && old.bc && old.bc.team && d.bc) d.bc.team = old.bc.team; if (old && old.reopen && !d.reopen) d.reopen = old.reopen; if (d.bc && d.bc.team) { const tm = d.bc.team = { ...d.bc.team }; for (const k of ["qc", "op"]) { const m = tm[k]; if (m && m.id && !String(m.ih || "").startsWith("p1:")) tm[k] = { ...m, ih: await ihH(NIDs(m.id), d.id) }; } } { const op = old && old.data && old.data.cs && old.data.cs.probs, np = d.data && d.data.cs && d.data.cs.probs; if (Array.isArray(op) && Array.isArray(np)) np.forEach((p, k) => { const q = op[k]; if (p && p.by && !p.by.id && q && q.by && q.by.id && q.t === p.t) p.by = { ...p.by, id: q.by.id }; }); } for (const f of ["cmts", "shadow", "from", "rfri"]) { if (old && old[f] !== undefined) d[f] = old[f]; else if (f !== "from") delete d[f]; } { const asgNow = d.inspector && ["Assigned", "Released"].includes(d.status) && (!old || old.inspector !== d.inspector || !["Assigned", "Released"].includes(st)); if (asgNow) d.asg = { by: S.me.name, at: Date.now() }; else if (old && old.asg) d.asg = old.asg; else delete d.asg; } S._rfri = ["FRI", "PFRI"].includes(d.type) && d.status === "Completed" && d.result === "Fail" && !d.deleted && st !== "Completed" && !(old && old.rfri); // only /rel can change the release note
     if (old && old.qr) d.qr = old.qr; else delete d.qr; // the report QR is made only here
-    if (S.mob && old && old.deleted && old.del) { d.deleted = true; d.del = old.del; } // deleted in the office: an old copy on a phone does not bring it back
+    if (ph && old && old.deleted && old.del) { d.deleted = true; d.del = old.del; } // deleted in the office: an old copy on a phone does not bring it back
     else if (d.deleted && d.del && !(old && old.deleted) && (old && old.status === "Completed")) throw new E("A finished report cannot be deleted", 409);
-    if (S.mob) {
+    if (ph) {
       if (S.u.role === "production") throw new E("Production can only offer inspections", 403);
       if ((!o && !(["BC", "AC"].includes(d.type) && d.inspector === S.me.name)) || (o && o.own !== S.me.name) || d.inspector !== S.me.name) throw new E("This inspection is not assigned to you", 403);
       if (["Completed", "Canceled", "Rejected", "Waived"].includes(st) && d.status !== st) throw new E("This inspection is already closed", 409);
@@ -453,7 +456,7 @@ async function relAct(db, S, id, b) {
   const o = await db.prepare("SELECT own,data FROM y1_recs WHERE kind='ins' AND id=?").bind(id).first(); if (!o) throw new E("Inspection not found", 404);
   const d = JSON.parse(o.data), office = S.can("inspections", "edit") || S.can("assign", "edit"), a = b && b.act; let R = d.rel || null;
   const prod = S.u.role === "production" && d.offer && d.offer.uid === S.u.id; // production that offered these goods may write the ERP transfer numbers
-  if (!office && !(S.mob && o.own === S.me.name) && !(prod && a === "erp")) throw new E("Your role cannot do this", 403);
+  if (!office && !(o.own === S.me.name) && !(prod && a === "erp")) throw new E("Your role cannot do this", 403);
   if (a === "make") {
     if (d.status !== "Completed" || d.result !== "Pass" || d.deleted) throw new E("Only a passed inspection gets a release note", 409);
     if (!R || R.cancel) R = d.rel = await relNew(db, S.me.name, d.rel && d.rel.cancel ? d.rel.no : "");
