@@ -417,7 +417,12 @@ async function shadowFor(db, lead, send) {
 async function tick(db) { try {
   const now = Date.now(), last = await kvGet(db, "tick", 0); if (now - last < 3e5) return; await kvPut(db, "tick", now).run();
   const done = await kvGet(db, "rem2h", {}), R = (await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND json_extract(data,'$.status') IN ('Assigned','Released') AND json_extract(data,'$.deleted') IS NULL AND json_extract(data,'$.asg.at')<? AND json_extract(data,'$.asg.at')>? LIMIT 200").bind(now - 72e5, now - 3 * 864e5).all()).results.map(r => JSON.parse(r.data));
-  let ch = 0; for (const d of R) { const k = d.id + "@" + d.asg.at; if (done[k]) continue; done[k] = now; ch++; await ntfAdd(db, d.asg.by, { t: "Inspection not started", b: (d.no || d.id) + " · " + d.client + " · PO " + d.po + " — given to " + d.inspector + " 2+ hours ago, not started yet", h: "#ins-" + d.id }); }
+  let ch = 0; for (const d of R) { const k = d.id + "@" + d.asg.at, nm = (d.no || d.id) + " · " + d.client + " · PO " + d.po;
+    // 23 Dec 2026 escalation: 2 hours → the QA and who gave it; 4 hours → also the owner (admin)
+    if (!done[k]) { done[k] = now; ch++; await ntfAdd(db, d.asg.by, { t: "Inspection not started", b: nm + " — given to " + d.inspector + " 2+ hours ago, not started yet", h: "#ins-" + d.id });
+      if (d.inspector && d.inspector !== d.asg.by) await ntfAdd(db, d.inspector, { t: "Please start your inspection", b: nm + " — given to you 2+ hours ago", h: "#ins-" + d.id }); }
+    if (!done[k + "#4"] && d.asg.at < now - 144e5) { done[k + "#4"] = now; ch++; const A = (await db.prepare("SELECT name FROM y1_users WHERE role='admin' AND active=1").all()).results.map(x => x.name);
+      for (const a2 of new Set([...A, d.asg.by].filter(Boolean))) await ntfAdd(db, a2, { t: "Still not started · 4 hours", b: nm + " — given to " + d.inspector + " 4+ hours ago, still not started", h: "#ins-" + d.id }); } }
   if (ch) { for (const k in done) if (now - done[k] > 4 * 864e5) delete done[k]; await kvPut(db, "rem2h", done).run(); }
   const day = pkDay(), hr = new Date(now + 5 * 36e5).getUTCHours();
   if (hr >= 10 && (await kvGet(db, "shaday", "")) !== day) { await kvPut(db, "shaday", day).run(); const L = (await db.prepare("SELECT DISTINCT json_extract(data,'$.asg.by') b FROM y1_recs WHERE kind='ins' AND json_extract(data,'$.asg.at')>=?").bind(now - 864e5).all()).results.map(r => r.b).filter(Boolean); for (const lead of L) await shadowFor(db, lead, true); }
