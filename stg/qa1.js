@@ -4741,7 +4741,7 @@ function rsSave(){try{if(!ME||_yqH!=='#mobile'||!S.m)return;const o=rsGet();if(S
 const rsMine=i=>!!i&&!!ME&&!i.deleted&&isMeN(i.inspector)&&i.type!=='BC';
 let RS_GO=null;
 function rsAsk(i,go){RS_GO=go;dlg(`<h2>Start this inspection?</h2><p><b>${esc(i.client||'')}${i.po?' · '+esc(i.po):''}</b><br><span class="muted">${esc(insNo(i))} · ${esc(i.type)} · ${esc(i.date||'')}</span></p><p class="muted">Once you start, it works without internet too. Everything is kept on this phone and goes up by itself when the net is back.</p><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-rsno="1">No</button><button type="button" class="btn pri" data-rsgo="1">Yes, start</button></div>`)}
-{const _st0=_yqO.start;_yqO.start=id=>{const i=byId(id);if(!i||!ME)return;const go=()=>{_st0(id);if(i.status==='In progress'){const s=+((rsGet().st||{})[id])||0;if(s>0){S.step=s;render()}}persistSoon()};if(['Assigned','Released'].includes(i.status))return rsAsk(i,go);go()}}
+{const _st0=_yqO.start;_yqO.start=(id,ok)=>{const i=byId(id);if(!i||!ME)return;const go=()=>{_st0(id);if(i.status==='In progress'){const s=+((rsGet().st||{})[id])||0;if(s>0){S.step=s;render()}}persistSoon()};if(!ok&&['Assigned','Released'].includes(i.status))return rsAsk(i,go);go()};_yqO.startInfo=id=>{const i=byId(id);return i&&['Assigned','Released'].includes(i.status)?{ask:1,t:(i.client||'')+(i.po?' · '+i.po:''),s:insNo(i)+' · '+i.type+' · '+(i.date||'')}:null}}
 _yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
  if(b=t.closest('[data-mstart]')){e.preventDefault();e.stopPropagation();_yqO.start(b.dataset.mstart);return}
  if(t.closest('[data-rsgo]')){e.preventDefault();e.stopPropagation();const g=RS_GO;RS_GO=null;$('#dlg').close();if(g)g();return}

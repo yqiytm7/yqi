@@ -5802,7 +5802,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   var nav = '<nav class="apN" aria-label="Phone app">' + [["home", "home", "Home"], ["sum", "sum", "Summary"]].map(function(x){ return '<button type="button" data-tab="' + x[0] + '" class="' + (APK.tab === x[0] ? 'on' : '') + '"' + (APK.tab === x[0] ? ' aria-current="page"' : '') + '>' + apkIc(x[1]) + x[2] + '</button>'; }).join("") + (d.can.bc ? '<button type="button" class="sc" data-ap="#bc"><span>' + apkIc("scan") + '</span>Scan</button>' : '') + (d.can.rp ? '<button type="button" data-ap="rp">' + apkIc("box") + 'Repacking</button>' : '') + '<button type="button" data-ap="chat" class="apCh">' + apkIc("chat") + 'Chat' + apkChN() + '</button></nav>';
   var y = S0.scrollTop, keep = S0.__tab === APK.tab + APK.f + APK.rng; S0.innerHTML = '<div class="apW">' + h + '</div>' + nav; S0.__tab = APK.tab + APK.f + APK.rng; S0.scrollTop = keep ? y : 0;
   S0.querySelectorAll("[data-apup]").forEach(function(b){ b.onclick = function(){ apkShowQa(true); try{ if(QA_OPT.syncDlg) QA_OPT.syncDlg(); else QA_OPT.sync(); }catch(e){} }; });
-  S0.querySelectorAll("[data-st]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.st; if(k.indexOf("qi:") === 0) return apkQiOpen(k.slice(3)); apkShowQa(true); QA_OPT.start(k); }; });
+  S0.querySelectorAll("[data-st]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.st; if(k.indexOf("qi:") === 0) return apkQiOpen(k.slice(3)); if(!QA_OPT) return toastQ("QA is still opening, try again in a moment"); var inf = QA_OPT.startInfo ? QA_OPT.startInfo(k) : null; if(!inf){ apkShowQa(true); QA_OPT.start(k); return; } yqAsk(inf.t + "\n" + inf.s + "\n\nOnce you start, it works without internet too. Everything is kept on this phone and goes up by itself when the net is back.", {title: "Start this inspection?", ok: "Yes, start", cancel: "No"}).then(function(go){ if(!go) return; apkShowQa(true); QA_OPT.start(k, 1); }); }; });
   S0.querySelectorAll("[data-rp]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.rp; if(k.indexOf("qi:") === 0) return apkQiOpen(k.slice(3)); apkGo("#report-" + k); }; });
   S0.querySelectorAll("[data-f]").forEach(function(b){ b.onclick = function(){ APK.f = b.dataset.f; apkDraw(); }; });
   S0.querySelectorAll("[data-dr]").forEach(function(b){ b.onchange = function(){ APK[b.dataset.dr] = b.value; apkDraw(); }; });
@@ -7248,7 +7248,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-000709", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-001152", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
