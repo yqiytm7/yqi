@@ -288,3 +288,10 @@
 .yqa .ci-t.ci-mst{min-width:0;max-width:660px}
 .yqa .ci-mst td:first-child{min-width:220px}
 @media (max-width:700px){.yqa .ci-yrow{grid-template-columns:1fr}}
+.yqa .ci-wash{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.yqa .ci-wck{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;cursor:pointer}
+.yqa .ci-wck input{width:20px;height:20px;min-height:20px;accent-color:var(--pass)}
+.yqa .ci-wp{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:0}
+.yqa .ci-wp input{width:80px!important;min-height:36px;text-align:right;font-weight:700}
+.yqa .ci-wn{flex-basis:100%;color:var(--mute)}
+.yqa .ci-rq{font-weight:800;color:light-dark(#1F4E79,#9CCBF5)}

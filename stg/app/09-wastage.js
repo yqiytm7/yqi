@@ -240,6 +240,8 @@ function trWashLoad(){ if(TRWP) return TRWP; var rd = function(d){ TRW = (d && d
 function trWashAuto(o){ if(!o) return ""; var s = [o.ssub, o.stype, o.prog].concat(o.qual || []).join(" "); if(/pre-?cut\s*wash/i.test(s)) return "pre"; if(/wash/i.test(s) && !/unwash|non-?wash|no wash/i.test(s)) return "yes"; return ""; }
 function trWashSet(o){ if(!o) return ""; var kc = trK(o.cust) + "|*", kp = trK(o.cust) + "|" + trK(o.prog); return TRW[kp] || TRW[kc] || ""; }
 function trWash(o){ if(!o) return ""; var m = trWashSet(o); if(m) return m; return trWashAuto(o); }
+// for the New inspection page (QA part): wash of a YTM from the one-liner (Stitching type sub, program, quality) or the program's washing setting
+window.YQWASH = function(ytm){ try{ var M = window.YQOL; if(!M || !Object.keys(M).length){ olLoad(); return null; } trWashLoad(); var o = M[String(ytm || "").trim()]; if(!o) return {w: "", sub: "", none: 1}; return {w: trWash(o), sub: o.ssub || "", set: !!trWashSet(o)}; }catch(e){ return null; } };
 function trWashSave(key, val){ if(val) TRW[key] = val; else delete TRW[key]; return olCol().doc("_wash").set({m: TRW, upd: Date.now(), by: EMAIL}); }
 var TRWL = {"": "Auto", yes: "Garment / article wash", pre: "Pre-cut wash", no: "No wash"};
 function trIndex(){ var byY = {}, byP = {}; (QIL || []).concat(trRpRecs()).forEach(function(x){ var st = trStage(x); if(!st) return; var y = trY(x.ytm), def = TR_ST.filter(function(t){ return t[0] === st; })[0]; if(def && def[4]){ var k = trProg(x); (byP[k] = byP[k] || {}); (byP[k][st] = byP[k][st] || []).push(x); } if(y){ (byY[y] = byY[y] || {}); (byY[y][st] = byY[y][st] || []).push(x); } }); return {y: byY, p: byP}; }

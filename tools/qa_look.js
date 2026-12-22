@@ -770,3 +770,29 @@ _yqON('click',e=>{if(!(location.hash||'').startsWith('#create'))return;const t=e
 {const _cc=ciCreate;ciCreate=function(){const c=ciState(),n0=INS[0],y=ciYq(c.ytm);let P=null;
  if(ciHasMs(c.type)){P={};for(const x of ciMsItems(c)){const r=ciPom(c,x).P.filter(z=>String(z[0]).trim());if(r.some(z=>!isFinite(+z[1])||!isFinite(+z[2])||String(z[1]).trim()===''||String(z[2]).trim()==='')){toast('Measurement sheet: write standard and tolerance as numbers ('+x.id+')');return}if(r.length)P[x.id]=r.map(z=>[String(z[0]).trim(),+z[1],+z[2]])}}
  _cc();const n=INS[0];if(n&&n!==n0){if(P&&Object.keys(P).length)n.data.pom=Object.assign({},n.data.pom||{},P);if(y&&!n.ytm)n.ytm=y;persistSoon()}}}
+
+/* ---------- New inspection (22 Dec 2026): Wash / Unwash from the One-liner, and the shrinkage margin on the measurement sheet ----------
+   The One-liner says it in "Stitching type sub" (Article Wash, Garment wash, Pre-cut wash), or the program's washing setting in YQI.
+   Wash ticked: shrinkage % and After wash / Before wash. Before wash: required size = spec + shrinkage %, and the QA measures against it
+   (the inspection gets data.shr per item, the same the phone already uses for "With shrinkage"). */
+let ciWT=0;const ciWashOf=con=>{if(!con||typeof window.YQWASH!=='function')return null;const r=window.YQWASH(con);if(r===null&&!ciWT)ciWT=setTimeout(()=>{ciWT=0;if((location.hash||'').startsWith('#create'))render()},1500);return r};
+const ciWLab=r=>!r||r.none?'':r.w==='yes'?'Wash':r.w==='pre'?'Pre-cut wash':'Unwash';
+function ciWash(c){const con=c.ytm0||((c.items.find(x=>x.src==='ol'&&x.con)||{}).con)||'',r=ciWashOf(con),W=c.wash&&c.wash.set?c.wash:{on:!!(r&&r.w==='yes'),p:'',w:'before'};return{...W,r,con,lab:ciWLab(r)}}
+const ciReq=(W,std)=>{const n=yqNum(std),p=+W.p;return W.on&&W.w==='before'&&p>0&&n!=null?Math.round(n*(1+p/100)*100)/100:null};
+{const _ms=ciMs;ciMs=function(c){let h=_ms(c);const L=ciMsItems(c);if(!L.length)return h;const W=ciWash(c),bf=W.w==='before',p=+W.p>0,req=W.on&&bf&&p;
+ const tag=W.lab?`<span class="ci-src ${W.lab==='Unwash'?'mn':'ol'}" title="${esc(W.r&&W.r.sub?'One-liner: '+W.r.sub:'One-liner')}">${esc(W.lab)}${W.r&&W.r.sub?' · '+esc(W.r.sub):''}</span>`:'';
+ const bar=`<div class="ci-wash"><label class="ci-wck"><input type="checkbox" id="ciwon" ${W.on?'checked':''}> Wash article</label>${tag}${W.on?`<label class="ci-wp">Shrinkage %<input id="ciwp" inputmode="decimal" value="${esc(W.p||'')}" placeholder="e.g. 3" aria-label="Shrinkage percent"></label><span class="seg yqshrs" role="group" aria-label="When it is measured"><button type="button" class="${bf?'':'on'}" aria-pressed="${!bf}" data-ciww="after">After wash</button><button type="button" class="${bf?'on':''}" aria-pressed="${bf}" data-ciww="before">Before wash</button></span><small class="ci-wn">${!p?'Write the shrinkage %; the app adds it to every size.':bf?`Before wash: the QA measures against the required size (spec + ${esc(W.p)}%).`:'After wash: the QA measures against the spec itself.'}</small>`:''}</div>`;
+ h=h.replace('<div class="nxmf">',bar+'<div class="nxmf">');
+ if(req){h=h.replace('<th class="num">Tolerance (±)</th>','<th class="num">Tolerance (±)</th><th class="num ci-rq">Required size ◎</th>');const x=L.find(y=>y.id===ciMsKey(c)),P=ciPom(c,x).P;let k=0;h=h.replace(/(data-cims="(\d+)\|2"[^>]*><\/td>)/g,(m0,m1,i)=>{const v=ciReq(W,(P[+i]||[])[1]);return m1+`<td class="num ci-rq" data-cirq="${i}">${v==null?'—':v}</td>`})}
+ return h}}
+const ciWSet=(c,o)=>{const W=ciWash(c);c.wash={on:W.on,p:W.p,w:W.w,...o,set:1};ciSave()};
+_yqON('change',e=>{if(!(location.hash||'').startsWith('#create'))return;const t=e.target;if(t.id==='ciwon'){ciWSet(ciState(),{on:t.checked});render()}});
+_yqON('input',e=>{if(!(location.hash||'').startsWith('#create'))return;const t=e.target,c=ciState();
+ if(t.id==='ciwp'){ciWSet(c,{p:t.value.replace(/[^\d.,]/g,'').replace(',','.')});clearTimeout(V._ciw);V._ciw=setTimeout(()=>{render();ciFocus('ciwp')},500);return}
+ if(t.dataset&&t.dataset.cims&&/\|1$/.test(t.dataset.cims)){const i=t.dataset.cims.split('|')[0],td=_yqSR.querySelector(`[data-cirq="${i}"]`);if(td){const v=ciReq(ciWash(c),t.value);td.textContent=v==null?'—':v}}});
+_yqON('click',e=>{if(!(location.hash||'').startsWith('#create'))return;const b=e.target.closest&&e.target.closest('[data-ciww]');if(!b)return;ciWSet(ciState(),{w:b.dataset.ciww});render()},true);
+/* the One Liner rows of the Articles table show Wash / Unwash too */
+{const _cr2=V.create;V.create=()=>{let h=_cr2();const c=ciState(),ol=c.items.filter(x=>x.src==='ol');let k=0;
+ h=h.replace(/<br><span class="ci-src ol">One Liner<\/span>/g,m=>{const x=ol[k++],l=x?ciWLab(ciWashOf(x.con)):'';return m+(l?` <span class="ci-src ${l==='Unwash'?'mn':'ol'}">${esc(l)}</span>`:'')});return h}}
+/* on Create: wash and shrinkage go with every item */
+{const _cc2=ciCreate;ciCreate=function(){const c=ciState(),W=ciWash(c),its=ciMsItems(c).map(x=>x.id),n0=INS[0];_cc2();const n=INS[0];if(n&&n!==n0){n.data.wash={on:!!W.on,src:W.lab||'',sub:(W.r&&W.r.sub)||''};if(W.on&&+W.p>0){const d=n.data.shr||(n.data.shr={});its.forEach(id=>{d[id]={p:String(+W.p),w:W.w==='after'?'after':'before'}})}persistSoon()}}}
