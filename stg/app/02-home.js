@@ -25,11 +25,11 @@ function loadHome(){
 var HRT = null, HREADY = 0; function homeSoon(q){ if(!HOMEON) return;
   if(q && HREADY && Date.now() > HREADY && q.metadata && !q.metadata.hasPendingWrites && !q.metadata.fromCache && Date.now() - (window.__yqMine || 0) > 10000 && (!q.docChanges || q.docChanges().length)){ yqNewData("New inspection data was added by someone else.", function(){ renderHome(); }); return; }
   clearTimeout(HRT); HRT = setTimeout(function(){ if(HOMEON) renderHome(); }, 300); }
-var HLOAD = 0;
+var HLOAD = 0, HLW = null, HLOADING = 0;
 function loadHomeTry(n){
-  var my = ++HLOAD, done = false;
-  loadHome().then(function(){ done = true; if(HOMEON) renderHome(); });
-  setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 8000 + n * 4000);
+  var my = ++HLOAD, done = false; HLOADING++;
+  loadHome().then(function(){ done = true; HLOADING = Math.max(0, HLOADING - 1); if(HOMEON) renderHome(); }, function(){ HLOADING = Math.max(0, HLOADING - 1); });
+  setTimeout(function(){ if(!done && !HDATA && my === HLOAD && n < 4) loadHomeTry(n + 1); }, 20000 + n * 10000);
 }
 // Inspection Summary data, already loaded by the app (no extra reading)
 var YQ_FLOORS = ["YTM-1-SAMPLE ROOM", "YTM-1 UNIT 2 A", "YTM-1 UNIT 2 B", "YTM 2", "YTM2-2B- SECOND FLOOR", "YTM-2B FIRST FLOOR", "YTM-2 FIRST FLOOR-A", "YTM-2 GROUND MULTI NEEDLE", "YTM-2 GROUND TEXPA-A", "YTM-2 SECOND FLOOR-A", "YTM-3 FIRST FLOOR", "YTM-3 GROUND FLOOR CENTRAL CUTTING", "YTM-3 SECOND FLOOR", "YTM-3 THIRD FLOOR", "YTM-7 FIRST FLOOR-A", "YTM-7 FIRST FLOOR-B", "YTM-7 FIRST FLOOR-G", "YTM-7 GROUND MULTI NEEDLE-E", "YTM-7 GROUND MULTI NEEDLE-F", "UNIT 6", "YTM-7-SAMPLE ROOM", "YTM-7 SECOND FLOOR-A", "YTM-7 SECOND FLOOR-B", "YTM-7-SECOND FLOOR-C", "YTM-7 SECOND FLOOR-E", "YTM-7 SECOND FLOOR F", "YTM-7 SECOND FLOOR-G", "YTM-7 THIRD FLOOR-A", "YTM-7 THIRD FLOOR-B", "YTM-7 THIRD FLOOR-E", "YTM-7 THIRD FLOOR F"];
@@ -124,7 +124,7 @@ function homeRange(){
 function homeCss(){
   if($("yqHomeCss")) return; var st = document.createElement("style"); st.id = "yqHomeCss";
   st.textContent = [
-  "#yqHome{position:fixed;inset:0;z-index:2147481000;overflow:auto;background:#f2f5ee;font:14px Manrope,system-ui,sans-serif;color:#1f2d17;-webkit-overflow-scrolling:touch}",
+  "#yqHome{position:fixed;inset:0;z-index:2147481000;overflow:auto;overflow-x:hidden;background:#f2f5ee;font:14px Manrope,system-ui,sans-serif;color:#1f2d17;-webkit-overflow-scrolling:touch}",
   "#yqHome *{box-sizing:border-box}#yqHome .hw{max-width:1280px;margin:0 auto;padding:18px 16px 70px}@media(min-width:1300px){#yqHome .hw{max-width:min(1720px,calc(100vw - 48px));padding:22px 28px 70px}#yqHome .g2{gap:18px}}#yqHome .htr{display:block;overflow:visible}#yqHome .htr text{font:600 11px Inter,Manrope,sans-serif;fill:#6b7a63}#yqHome .htr .hpl{font:800 11px Inter,sans-serif}#yqHome .htr .hgl{stroke:#e4ebdc}#yqHome.dk .htr .hgl{stroke:#24361f}#yqHome .htr .htl{stroke-dasharray:2000;stroke-dashoffset:2000;animation:hDraw 1.3s ease forwards}@keyframes hDraw{to{stroke-dashoffset:0}}#yqHome .htrw .cd{margin-bottom:0}#yqHome .htrw{margin-bottom:16px}#yqHome .g2.htrw{grid-template-columns:1fr 1fr}@media(max-width:980px){#yqHome .g2.htrw{grid-template-columns:1fr}}",
   "#yqHome .hero{position:relative;overflow:hidden;border-radius:24px;padding:34px 26px 22px;color:#fff;background:radial-gradient(900px 380px at 88% -20%,rgba(160,214,86,.35),transparent 60%),radial-gradient(600px 300px at -10% 120%,rgba(91,163,42,.35),transparent 60%),linear-gradient(135deg,#0d2416 0%,#173d20 45%,#2F5A1A 100%);box-shadow:0 18px 40px rgba(18,48,24,.25)}",
   "#yqHome .hero:after{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:18px 18px;pointer-events:none}",
@@ -533,10 +533,10 @@ function renderHome0(){
     {id: "insp", html: '<button class="tl" id="yqQi" data-wid="insp"><div class="ic">QI</div><div style="flex:1"><b>Inspections</b><span>Every inspection type: inline, TOP, DUPRO, final, fabric, lab, PPM</span></div><span class="op">Open ›</span></button>'},
     {id: "repack", html: '<button class="tl" id="yqRp" data-wid="repack"><div class="ic">RP</div><div style="flex:1"><b>Repacking</b><span>Repacking reports after inspection: done, due and late</span></div><span class="op">Open ›</span></button>'},
     {id: "report", html: '<button class="tl" id="yqDr" data-wid="report"><div class="ic">✉</div><div style="flex:1"><b>Today\'s report</b><span>One tap to send the day\'s quality summary on WhatsApp</span></div><span class="op">Share ›</span></button>'},
-    {id: "upload", html: (ISED ? (HCUST ? '<div class="tl wipe" data-wid="upload"><div class="ic">🗑</div><div style="flex:1;min-width:140px"><b>' + esc(HCUST) + ' data</b><span>Wrong figures? Remove this customer\'s data and upload the right file again. A backup is saved first.</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button class="ub rd" id="yqWpE">Remove all external</button><button class="ub rd" id="yqWpI">Remove all internal</button></div></div>' : '') : '<div class="tl" data-wid="upload"><div class="ic">👁</div><div style="flex:1;min-width:140px"><b>View only</b><span>You can see all data. Only the owner can change it.</span></div></div>')}
+    {id: "upload", html: ((ISED || EMAIL === OWNER_EMAIL) ? (HCUST ? '<div class="tl wipe" data-wid="upload"><div class="ic">🗑</div><div style="flex:1;min-width:140px"><b>' + esc(HCUST) + ' data</b><span>Wrong figures? Remove this customer\'s data and upload the right file again. A backup is saved first.</span></div><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button class="ub rd" id="yqWpE">Remove all external</button><button class="ub rd" id="yqWpI">Remove all internal</button></div></div>' : '') : '<div class="tl" data-wid="upload"><div class="ic">👁</div><div style="flex:1;min-width:140px"><b>View only</b><span>You can see all data. Only the owner can change it.</span></div></div>')}
   ];
   var tiles = dTilesHtml(TDEFS) + (HMSG ? '<div class="cd msgb">' + HMSG + '</div>' : '');
-  if(!HD || !EXT){ h.innerHTML = '<div class="hw"><div class="hero">' + head + '<div class="ring"></div></div><div class="big"><div><span>Loading</span><b>…</b><i>all customers</i></div></div></div>' + tiles + '<div class="cd em"><img class="leaf" src="' + LEAF + '" alt="" style="margin:0 auto 8px">Loading all customers…</div></div>'; applyEdits(h); bindHome(); frMount(h, null); return; }
+  if(!HD || !EXT){ h.innerHTML = '<div class="hw"><div class="hero">' + head + '<div class="ring"></div></div><div class="big"><div><span>Loading</span><b>…</b><i>all customers</i></div></div></div>' + tiles + '<div class="cd em"><img class="leaf" src="' + LEAF + '" alt="" style="margin:0 auto 8px">Loading all customers…</div></div>'; applyEdits(h); bindHome(); frMount(h, null); clearTimeout(HLW); HLW = setTimeout(function(){ if(!HOMEON) return; if(!HDATA && !HLOADING) loadHomeTry(0); renderHome(); }, 2500); return; }
   var inR = function(d){ return d && d >= rg.from && d <= rg.to; }, isC = function(c){ return !HCUST || canonC(c) === HCUST; };
   var ALLL = buildLots(HD, EXT, wsHas); window.YQLOTS = ALLL; if(!fromC) setTimeout(function(){ failAlerts(ALLL); }, 1500);
   var LOTS = ALLL.filter(function(q){ return isC(q.cust) && inR(q.date); });

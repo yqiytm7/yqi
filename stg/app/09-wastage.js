@@ -1921,9 +1921,9 @@ function apkGuide(){ var lg = lsGet("yqa_gl") === "ur" ? "ur" : "en", o = yqShee
     B.querySelectorAll("[data-gl]").forEach(function(b){ b.onclick = function(){ lg = b.dataset.gl; lsSet("yqa_gl", lg); draw(); }; }); };
   draw(); }
 function apkData(){ try{ return QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){ return null; } }
-function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa) apkDraw(); }
+function apkShowQa(on){ APK.qa = !!on; var W = $("yqApk"); if(W) W.classList.toggle("qa", APK.qa); if(!APK.qa){ if(QA_SEC === "axs" && QA_OPT && QA_OPT.section){ QA_SEC = "qa"; try{ QA_OPT.section(false, true, "#mobile"); }catch(e){} } apkDraw(); } }
 function apkOnRender(s){ var inQa = s.scr === "run" || (!!s.hash && s.hash !== "#mobile"); if(inQa !== APK.qa) apkShowQa(inQa); else if(!inQa){ clearTimeout(APK.t); APK.t = setTimeout(apkDraw, 120); } }
-function apkGo(h){ if(!QA_OPT) return; apkShowQa(true); QA_OPT.go(h); }
+function apkGo(h){ if(!QA_OPT) return toastQ("QA is still opening, try again in a moment"); apkShowQa(true); var ax = /^#axs/.test(h); if(QA_OPT.section && (ax || QA_SEC === "axs")){ QA_SEC = ax ? "axs" : "qa"; QA_OPT.section(ax, true, h); } else QA_OPT.go(h); }
 function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkData(); if((!d || !d.me) && !(APK.qaOff && APK.qil)){ S0.innerHTML = '<div class="apWt"><div><b>Opening your inspections…</b></div></div>'; return; }
   if(!d || !d.me) d = {me: {name: ""}, ins: [], can: {}, types: {}, online: navigator.onLine};
   var myNm = (typeof frName === "function" && frName()) || d.me.name || "";
@@ -1990,7 +1990,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   S0.querySelectorAll("[data-nh]").forEach(function(b){ b.onclick = function(){ var h = b.dataset.nh; if(h && h.charAt(0) === "#" && h !== "#ntf") apkGo(h); }; });
   S0.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ APK.tab = b.dataset.tab; if(APK.tab === "ntf" && QA_OPT){ try{ QA_OPT.ntfLoad(true); setTimeout(function(){ if(QA_OPT.ntfRead) QA_OPT.ntfRead(); }, 2500); }catch(e){} } apkDraw(); }; });
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
-  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT) QA_OPT.repack(); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide();
+  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT && QA_OPT.repack) QA_OPT.repack(); else toastQ("QA is still opening, try again in a moment"); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide();
     else if(k === "chat"){ var f = $("ycFab"); if(f) f.click(); else toastQ("Chat is opening…"); } else apkGo(k); }; });
 }
 // tapping a QA phone notification: back to the To do list with fresh data (never pulls someone out of a running inspection)
@@ -2109,6 +2109,9 @@ var frUpdateQa0 = frUpdate; frUpdate = function(){ if(FRD.qi && QAD) FRD.qi = FR
   return r; };
 
 // a QA inspection was just given to someone on this device (web): phone notification to that person's YQI app
+// QA server reminders (not started in 2 hours, shadow audit, RFRI ready, comments): sent as phone notifications by whichever lead's app is open
+var QPQ_AT = 0; setInterval(function(){ try{ if(!QA_OPT || !QA_OPT.pushq || !window.YQCHAT || !YQCHAT.pushTo || document.hidden || Date.now() - QPQ_AT < 55e3) return; QPQ_AT = Date.now();
+  QA_OPT.pushq().then(function(L){ (L || []).forEach(function(x){ try{ var em = QA_OPT.who ? QA_OPT.who(x.name) : "", n = 0; if(em && em === String(EMAIL || "").toLowerCase()){ if(YQCHAT.pushMe) YQCHAT.pushMe(x.t, x.b); return; } if(em) n = YQCHAT.pushTo([em], x.t, x.b); if(!n && YQCHAT.pushName) YQCHAT.pushName([x.name], x.t, x.b); }catch(e){} }); }); }catch(e){} }, 15e3);
 function qaAssignNote(L){ if(!window.YQCHAT) return; (L || []).forEach(function(i){
   var t = "New inspection for you · " + (i.no || i.id), b = ["QA " + i.type, i.client, i.po ? "PO " + i.po : "", i.date].filter(Boolean).join(" · ") + " · open YQI to start it";
   var n = 0; try{ if(i.email && YQCHAT.pushTo) n = YQCHAT.pushTo([i.email], t, b); if(!n && YQCHAT.pushName) YQCHAT.pushName([i.inspector], t, b); }catch(e){} }); }
@@ -2137,7 +2140,7 @@ var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__se
 var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ if(QAD && QAD.length) mtFresh(); }); return qiListQaF.apply(this, arguments); };
 // Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
 function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
-  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
+  var L = (QAD || []).filter(function(x){ var d = x.date || ""; return x.type !== "BC" && (!c || String(x.client || "").toLowerCase().indexOf(c) >= 0 || c.indexOf(String(x.client || "").toLowerCase()) >= 0) && (!f || d >= f) && (!t || d <= t); });
   var done = L.filter(function(x){ return x.status === "Completed"; }), p = done.filter(function(x){ return x.result === "Pass"; }).length, fl = done.filter(function(x){ return x.result === "Fail"; }).length, open = L.length - done.length;
   var types = {}; L.forEach(function(x){ types[x.type] = (types[x.type] || 0) + 1; });
   return '<div class="yqsec" data-ek="sqa">QA inspections (YQI)</div><div class="kp">' + kpi("QA inspections", QAD ? L.length : "—", "#1f6fb2", HCUST ? "for " + esc(HCUST) : "all customers", Object.keys(types).map(function(k){ return k + " " + types[k]; }).join("\n"), "") +

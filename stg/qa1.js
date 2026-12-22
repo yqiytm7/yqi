@@ -4157,7 +4157,7 @@ function tsSum(L,C){let x;try{x=tsSumData(L)}catch(e){console.warn(e);return''}c
  if(d==='d4'){
   body=`<div class="tzHero"><div class="tzHL"><p class="tzEye"><i></i>Live · ${esc(dt)}</p><h2>${hl}${has?`<br><span>${x.rate}% passed</span>`:''}</h2><p class="tzMood">${mood} ${N(x.pcs)} pieces checked, ${N(x.fail)} failed.</p>${tg}</div>
   <div class="tzGauge">${tsRing(has?x.rate:0,170,14,'#b6f36a','rgba(255,255,255,.14)')}<span><b>${has?x.rate+'%':'—'}</b><small>pass rate</small></span></div>
-  <div class="tzGl">${[['Checking now',x.run.length],['With QA',x.withQa.length],['Need a QA',x.wait.length],['Late',x.late.length]].map(([t,v])=>`<p><b>${N(v)}</b><small>${t}</small></p>`).join('')}</div></div>
+  <div class="tzGl">${[['Checking now',x.run.length],['Given, not started',x.withQa.length],['Need a QA',x.wait.length],['Late',x.late.length]].map(([t,v])=>`<p><b>${N(v)}</b><small>${t}</small></p>`).join('')}</div></div>
   <div class="tzFlow">${flow.map(([k,ic,t,v,s],j)=>`<button type="button" class="tzSt" data-nxz="${k}"><span class="tzIc">${nxIc(ic)}</span><b>${N(v)}</b><strong>${t}</strong><small>${s}</small></button>${j<flow.length-1?'<i class="tzAr" aria-hidden="true"></i>':''}`).join('')}</div>
   <div class="tzG2"><section class="card"><h3>Every floor ${per}</h3><p class="tzLg"><i class="p"></i>Passed <i class="f"></i>Failed <i class="o"></i>Open now</p>${x.F.slice(0,9).map(flRow).join('')||'<p class="muted">No floor work yet.</p>'}</section>
   <section class="card"><h3>Inspection types</h3><div class="tzDn">${tsDonut(ty,150)}<div>${tyL}</div></div><h3 style="margin-top:14px">Being checked now</h3>${lv||'<p class="muted">Nobody is checking right now.</p>'}</section></div>
@@ -4432,7 +4432,7 @@ _yqON('input',e=>{const t=e.target,d=t.dataset||{},w=S.nw;
 
 /* ---------- Reports: one page. Everything on it is a button: a floor, a customer, a QA, an article, a defect, a month…
    opens the same page with only its inspections (the choices stand on top and add up), and an inspection opens its full record ---------- */
-const nxRC=new WeakMap(),nxRS=()=>S.rp||(S.rp=Object.assign({p:'30',from:'',to:'',r:'',tb:'',ax:'art',n:0},lsGet('yqiRp',null)||{}));
+const nxRC=new WeakMap(),nxRS=()=>S.rp||(S.rp=(o=>{const td=new Date().toLocaleDateString('en-CA');if(o.p==='d'&&(o.tt||!('tt' in o))&&o.to&&o.to<td){o.to=td;o.tt=true};return o})(Object.assign({p:'30',from:'',to:'',r:'',tb:'',ax:'art',n:0},lsGet('yqiRp',null)||{})));
 const nxRD={f:'Floor',c:'Customer',q:'QA',ty:'Type',d:'Defect',po:'Order',art:'Article',sty:'Program',col:'Colour',sz:'Size',t:'Dates'};
 function nxRi(i){const u=(i.upd||0)+'|'+(i.done||0)+'|'+i.result+(i.rel?1:0),o=nxRC.get(i);if(o&&o.u===u)return o;const z={u,d:insDay(i),r:nxRes(i),s:sampleOf(i)||0,av:availOf(i),D:{},A:{},df:0,cr:0,min:(timeOf(i)||0)*60,fast:+(i.data&&i.data.fast)||0};defsOf(i).forEach(x=>{const q=+x.qty||0,n=x.name||x.code;z.df+=q;if(x.lvl==='C')z.cr+=q;const a=z.D[n]||(z.D[n]=[0,x.lvl]);a[0]+=q;if(x.item)z.A[x.item]=(z.A[x.item]||0)+q});z.ph=Object.values((i.data&&i.data.pics)||{}).reduce((a,x)=>a+(x||[]).length,0);nxRC.set(i,z);return z}
 const nxFlr=i=>i.offer&&i.offer.floor||i.fac||'—';
@@ -4473,7 +4473,7 @@ V.over=()=>{const s=nxRS(),[a,b]=nxRange(),C=nxRch(),all=nxRall(),fit=(i,x,y)=>{
  ${B.length?`<div class="nxrg"><section class="card w">${nxRtr(L,...(tc?cv('t').split('~'):[a,b]))}</section>${card('f','Which floor '+w+' most',nxRk(L,'f'))}${card('c','Which customer '+w+' most',nxRk(L,'c'))}${card('art','',nxRar(L),'w')}<section class="card" id="nxrdf"><h2>Most common defects</h2>${nxRdf(L)}</section>${card('ty','Inspection types',nxRk(L,'ty'))}${card('q','QA team',nxRqa(L),'w')}</div>`:''}${nxRls(L)}
  <p class="nxmr muted">More: ${[['an-map','Defects on the product'],['an-ppm','Meetings'],['an-book','Canceled and moved bookings'],['an-rpt','My reports']].filter(x=>nxCan(x[0])).map(x=>`<a href="#${x[0]}">${x[1]}</a>`).join(' · ')}</p>`};
 const nxRgo=(k,v)=>{const C=nxRch().filter(c=>c[0]!==k);C.push([k,v]);S.rpm={};nxRS().n=0;location.hash=nxRh(C)};
-const nxRsv=()=>{const{p,from,to,r,tb,ax}=nxRS();lsSet('yqiRp',{p,from,to,r,tb,ax})};
+const nxRsv=()=>{const{p,from,to,r,tb,ax}=nxRS();lsSet('yqiRp',{p,from,to,r,tb,ax,tt:p==='d'&&to>=new Date().toLocaleDateString('en-CA')})};
 _yqON('click',e=>{const t=e.target;if(!t.closest)return;const g=k=>{const b=t.closest('[data-'+k+']');return b?b.dataset[k]:undefined};let v;
  if((v=g('nxr'))!==undefined){const i=v.indexOf('|'),on=(location.hash||'').startsWith('#over');if(!on){const s=nxRS();s.p='30';s.r=''}nxRgo(v.slice(0,i),v.slice(i+1));return}
  if((v=g('nxrs'))!==undefined){const i=v.indexOf('|'),k=v.slice(0,i),s=nxRS();s[k]=k==='n'?+v.slice(i+1):v.slice(i+1);if(k!=='n'){S.rpm={};s.n=0}nxRsv();const y=nxScr();render();nxScr(y);return}
@@ -4634,7 +4634,7 @@ function csAsk(){const o0=_yqR.querySelector('#cskask');if(o0)o0.remove();let la
 _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-cskk]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.cskk,o=_yqR.querySelector('#cskask');if(o)o.remove();if(k!=='x')csOpen(k)},true);
 /* ===== messages in YQI's own design (22 Dec 2026): the old app's bell is gone. YQI's phone app has its own bell; on the PC the Today bar's bell opens this page ===== */
 _yqO.ntf=()=>({list:NTF.list.slice(),unread:ntfUnread()});
-_yqO.ntfLoad=f=>ntfLoad(!!f);
+_yqO.ntfLoad=f=>ntfLoad(!!f); _yqO.pushq=async()=>{if(!TOKEN||!navigator.onLine)return[];try{const j=await api('/pushq/take',{method:'POST',body:'{}'});return j.list||[]}catch(e){return[]}};
 _yqO.ntfRead=async()=>{if(!ntfUnread()||!navigator.onLine)return;try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}};
 V.ntf=()=>{ntfLoad(true);const L=NTF.list;if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
  return`<div class="top nobar"><div><h1>Messages</h1><p>Reminders, shadow audits and comments on reports</p></div></div><section class="card yqnt">${L.length?L.map(n=>`<a class="yqnti${n.r?'':' new'}" href="${esc(n.h||'#dashboard')}"><i aria-hidden="true"></i><span><b>${esc(n.t)}</b>${n.b?`<small>${esc(n.b)}</small>`:''}</span><em>${ntfAgo(n.at)}</em></a>`).join(''):'<p class="muted" style="margin:0">No messages yet.</p>'}</section>`};
