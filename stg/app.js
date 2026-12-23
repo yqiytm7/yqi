@@ -7237,11 +7237,13 @@ function yld7Panel(){ var P = document.createElement("div"); P.className = "ld7B
 // design 4: compact video card, light and dark (follows the device until the person picks one)
 function yldDark(){ var v = lsGet("yqi_ldt"); if(v) return v === "d"; return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function yld4(A){
-  A.innerHTML = '<div class="ld4V"><video autoplay muted loop playsinline preload="auto" poster="login.jpg" src="login.mp4" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Pause video">❚❚</button></div>';
-  var vd = A.querySelector("video"), pb = A.querySelector(".ld4P"); vd.muted = true;
-  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(still){ vd.removeAttribute("autoplay"); pb.textContent = "▶"; } else { try{ var pr = vd.play(); if(pr) pr.catch(function(){ pb.textContent = "▶"; }); }catch(e){} }
-  pb.onclick = function(){ if(vd.paused){ vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); } else { vd.pause(); pb.textContent = "▶"; pb.setAttribute("aria-label", "Play video"); } };
+  // 23 Dec 2026: light video (720 px, ~0.9 Mbit/s, starts streaming at once); the picture shows first, the video loads after the sign-in form; on a slow or data-saving connection only the picture, the button plays it
+  A.innerHTML = '<div class="ld4V"><video muted loop playsinline preload="none" poster="login.jpg" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Play video">▶</button></div>';
+  var vd = A.querySelector("video"), pb = A.querySelector(".ld4P"), SRC = "login.mp4?v=2"; vd.muted = true;
+  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, cn = navigator.connection || {}, slow = !!cn.saveData || /(^|-)2g|3g/.test(cn.effectiveType || "") || (cn.downlink && cn.downlink < 1.2);
+  var go = function(){ if(!vd.src) vd.src = SRC; try{ var pr = vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); if(pr) pr.catch(function(){ pb.textContent = "▶"; }); }catch(e){} };
+  if(!still && !slow) setTimeout(function(){ if(document.body.contains(vd)) go(); }, 900);
+  pb.onclick = function(){ if(vd.paused){ go(); } else { vd.pause(); pb.textContent = "▶"; pb.setAttribute("aria-label", "Play video"); } };
   if(yldDark()) gate.classList.add("yqDk");
   var bar = document.createElement("div"); bar.className = "ld4Bar"; bar.innerHTML = '<div class="ld4Lg">' + LOGO_Q + '</div><button type="button" class="ld4T" aria-label="Light or dark"></button>';
   yld4Toggle(bar); gate.appendChild(bar); }
@@ -7728,7 +7730,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-130136", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-130827", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
