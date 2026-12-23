@@ -5886,7 +5886,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
     var nl = todo.filter(late).length;
     h = head + '<h1>' + hi + ', ' + esc(first) + '<span>' + (todo.length ? todo.length + (todo.length === 1 ? ' inspection to do' : ' inspections to do') : 'Nothing waiting') + '</span></h1>' +
       '<div class="apK"><div><b>' + (todo.length + next.length) + '</b><small>Pending</small></div><div class="g"><b>' + dnT.length + '</b><small>Done today</small></div><div class="' + (flT.length ? 'r' : '') + '"><b>' + flT.length + '</b><small>Failed today</small></div></div>' +
-      (d.can.bc ? '<div class="apQ">' + (d.can.bc ? '<button type="button" data-ap="#bc">' + apkIc("scan") + 'Barcode scan</button><button type="button" data-ap="#lc">' + apkIc("tag") + 'Label check</button><button type="button" data-ap="#axs">' + apkIc("list") + 'Barcode reports</button>' : '') + '' + '</div>' : '') +
+      (d.can.bc || d.can.sha ? '<div class="apQ">' + (d.can.bc ? '<button type="button" data-ap="#bc">' + apkIc("scan") + 'Barcode scan</button><button type="button" data-ap="#lc">' + apkIc("tag") + 'Label check</button><button type="button" data-ap="#axs">' + apkIc("list") + 'Barcode reports</button>' : '') + (d.can.sha ? '<button type="button" data-ap="#shadow">' + apkIc("list") + 'Shadow audit</button>' : '') + '</div>' : '') +
       '<div class="apT" role="tablist">' + [["todo", "To do", todo.length], ["next", "Upcoming", next.length], ["done", "Done", done.length]].map(function(x){ return '<button type="button" role="tab" aria-selected="' + (APK.f === x[0]) + '" class="' + (APK.f === x[0] ? 'on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<em>' + x[2] + '</em></button>'; }).join("") + '</div>';
     if(APK.f === "todo") h += (nl ? '<div class="apG r">Missed</div>' + todo.filter(late).map(card).join("") + '<div class="apG">Today</div>' : '') + (todo.filter(function(i){ return !late(i); }).map(card).join("") || (nl ? '' : '<div class="apX"><b>All done for today</b>New inspections come here when they are given to you.</div>'));
     else if(APK.f === "next") h += next.map(card).join("") || '<div class="apX"><b>Nothing planned yet</b>Inspections given to you for the coming days show here.</div>';
@@ -7736,7 +7736,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-131902", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-135637", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
