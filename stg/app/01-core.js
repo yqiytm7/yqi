@@ -113,30 +113,45 @@ window.YQ_LOGO_Q = LOGO_Q;
 // the real YQI logo (leaf) as a URL, used wherever a logo box used to show only the letters "YQI"
 var YQ_LOGO_URL = (LOGO_Q.match(/src="([^"]+)"/) || [])[1] || ""; window.YQ_LOGO_URL = YQ_LOGO_URL;
 (function(){ try{ var st = document.createElement("style"); st.id = "yqLogoCss"; st.textContent = ".mtLogo,.yf-logo,#yqPin .lg,.q2 .hd .lg,.yqLogoBox{color:transparent!important;font-size:0!important;background:#fff url(" + YQ_LOGO_URL + ") center/82% no-repeat!important;border:1px solid rgba(127,140,120,.25)}"; document.head.appendChild(st); }catch(e){} })();
-// seasonal logo: winter (1 Dec – 15 Feb) shows the winter YQI tile with falling snow in the app's own screens; printed reports keep the normal logo
-// test or switch off on one device: localStorage yqSeason = "winter" | "off"
+// seasonal logo: winter (1 Dec – 15 Feb) shows the winter YQI tile (falling snow, light shine) everywhere in the app's own screens,
+// the intro and the front login page; printed reports and PDFs keep the normal logo (LOGO_Q0). Test or switch off on one device: localStorage yqSeason = "winter" | "off"
+var LOGO_Q0 = LOGO_Q;
 (function(){ try{
   var d = new Date(), m = d.getMonth(), dt = d.getDate(), ov = ""; try{ ov = localStorage.getItem("yqSeason") || ""; }catch(e){}
   var win = ov === "winter" || (ov !== "off" && (m === 11 || m === 0 || (m === 1 && dt <= 15)));
   window.YQ_SEASON = win ? "winter" : "";
   if(!win) return;
   var src = (document.currentScript && document.currentScript.src || "").indexOf("/stg/") >= 0 ? "/stg/yqi-winter.webp" : "/yqi-winter.webp";
-  var SEL = "#yqHome .lp.q, #yqiGate .lgo, .ld4Lg, .ld6Lg, .ycpLg, #yqFl .flH";
+  window.YQ_WIN_SRC = src;
+  try{ var pl = document.createElement("link"); pl.rel = "preload"; pl.as = "image"; pl.href = src; document.head.appendChild(pl); }catch(e){}
+  var SNOW = "background-image:radial-gradient(circle at 20% 30%,#fff 0 1.3px,transparent 1.8px),radial-gradient(circle at 70% 10%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 45% 65%,#fff 0 1.6px,transparent 2.1px),radial-gradient(circle at 85% 80%,#fff 0 1.1px,transparent 1.6px),radial-gradient(circle at 10% 90%,#fff 0 .9px,transparent 1.4px);";
+  var NOPRINT = ".q2,.rph,.rpx,.dsr,.rep";
   var st = document.createElement("style"); st.id = "yqWinterCss";
-  st.textContent = ".yqWin{position:relative;display:inline-block;width:46px;height:46px;border-radius:24%;overflow:hidden;vertical-align:middle;flex:0 0 auto;background:#e9f1f6 url(" + src + ") center/cover no-repeat;box-shadow:0 4px 12px -4px rgba(20,50,80,.45),inset 0 0 0 1px rgba(255,255,255,.6)}" +
-    ".yqWin::before,.yqWin::after{content:'';position:absolute;inset:-100% 0 0 0;pointer-events:none;background-image:radial-gradient(circle at 20% 30%,#fff 0 1.3px,transparent 1.8px),radial-gradient(circle at 70% 10%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 45% 65%,#fff 0 1.6px,transparent 2.1px),radial-gradient(circle at 85% 80%,#fff 0 1.1px,transparent 1.6px),radial-gradient(circle at 10% 90%,#fff 0 .9px,transparent 1.4px);background-size:100% 50%;animation:yqSnow 6s linear infinite;opacity:.95}" +
-    ".yqWin::after{background-size:70% 35%;animation-duration:9s;opacity:.7;filter:blur(.3px)}" +
+  st.textContent = ".yqWin{position:relative;display:inline-block;width:40px;height:40px;border-radius:24%;overflow:hidden;vertical-align:middle;flex:0 0 auto;background:#e9f1f6 url(" + src + ") center/cover no-repeat;box-shadow:0 4px 12px -4px rgba(20,50,80,.45),inset 0 0 0 1px rgba(255,255,255,.6)}" +
+    ".yqWin::before,.yqWin::after{content:'';position:absolute;inset:-100% 0 0 0;pointer-events:none;" + SNOW + "background-size:100% 50%;animation:yqSnow 6s linear infinite;opacity:.95}" +
+    ".yqWin::after{background-size:70% 35%;animation-duration:9s;opacity:.7}" +
     ".yqWin i{position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);transform:translateX(-120%);animation:yqShine 7s ease-in-out infinite;pointer-events:none}" +
     "@keyframes yqSnow{to{transform:translateY(50%)}}@keyframes yqShine{0%,72%{transform:translateX(-120%)}100%{transform:translateX(120%)}}" +
     "@media (prefers-reduced-motion:reduce){.yqWin::before,.yqWin::after,.yqWin i{animation:none}}" +
     "#yqHome .lp.q:has(.yqWin){padding:0!important;background:none!important;border:0!important;box-shadow:none!important}#yqHome .lp.q .yqWin{width:44px;height:44px}" +
-    "#yqiGate .lgo:has(.yqWin){background:none!important;box-shadow:none!important;width:96px;height:96px}#yqiGate .lgo .yqWin{width:96px;height:96px;border-radius:24%}" +
-    ".ycpLg .yqWin,.ld4Lg .yqWin,.ld6Lg .yqWin,#yqFl .flH .yqWin{width:36px;height:36px}";
+    "#yqiGate .lgo:has(.yqWin){background:none!important;box-shadow:none!important;width:96px;height:96px}#yqiGate .lgo .yqWin{width:96px;height:96px}" +
+    ".ld4Lg .yqWin{width:52px;height:52px}" +
+    "img[src*='yqi-winter']{border-radius:22%!important;object-fit:cover;box-shadow:0 8px 22px -8px rgba(10,30,50,.5)}" +
+    "#yqIntro img.yq[src*='yqi-winter']{border-radius:22%!important;max-width:min(230px,60vw)!important;aspect-ratio:1}" +
+    ".lg-lit img.yqWImg{display:block;width:min(240px,70%);height:auto;aspect-ratio:1;margin:0 auto}" +
+    ".mtLogo:not(.smLogo),.yf-logo,#yqPin .lg,.yqLogoBox{background:#e9f1f6 url(" + src + ") center/cover no-repeat!important;border-radius:24%!important}";
   document.head.appendChild(st);
   var W = '<span class="yqWin" role="img" aria-label="YQI"><i></i></span>';
-  function fix(root){ try{ var ls = (root.querySelectorAll ? root : document).querySelectorAll(SEL); for(var i = 0; i < ls.length; i++){ var img = ls[i].querySelector("img.yqlogo"); if(img && !ls[i].querySelector(".yqWin")) img.outerHTML = W; } }catch(e){} }
-  var t = 0; function soon(){ if(t) return; t = setTimeout(function(){ t = 0; fix(document); }, 60); }
-  function start(){ fix(document); try{ new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); }catch(e){} }
+  LOGO_Q = W; window.YQ_LOGO_Q = W;
+  // anything drawn from an old copy (or the QA screen, chat and other parts) still holding the normal logo picture: swap it before the screen paints
+  function fix(root){ try{
+    var ls = root.querySelectorAll("img.yqlogo, img[src='icon-192.png'], img[src$='/icon-192.png']");
+    for(var i = 0; i < ls.length; i++){ var im = ls[i]; if(im.closest && im.closest(NOPRINT)) continue;
+      if(im.classList.contains("yqlogo")) im.outerHTML = W; else if(im.getAttribute("src").indexOf("yqi-winter") < 0) im.src = src; }
+    var hs = root.querySelectorAll(".yqa-host"); for(var j = 0; j < hs.length; j++) watch(hs[j].shadowRoot);
+  }catch(e){} }
+  var seen = []; function watch(r){ if(!r || seen.indexOf(r) >= 0) return; seen.push(r); fix(r); try{ new MutationObserver(function(){ fix(r); }).observe(r, { childList: true, subtree: true }); }catch(e){} }
+  function start(){ watch(document.body); }
   if(document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 }catch(e){} })();
 var CO_DOMAIN = "yunustextile.com"; function isCoEmail(e){ e = String(e || "").toLowerCase(); return e.slice(-CO_DOMAIN.length - 1) === "@" + CO_DOMAIN; } function allowedEmail(e){ e = String(e || "").toLowerCase(); return e === OWNER_EMAIL || isCoEmail(e) || /@gmail\.com$/.test(e); }
@@ -205,6 +220,7 @@ function showGate(html){ if(EARLY && /^<h1>(YQI<\/h1>|Loading…<\/h1>|Opening a
 
 // ---------- opening intro: department leaves turn into names; "QUALITY" turns into the leaf on the I ----------
 var YQ_WHITE = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTM2IDEyNCA5OCIgd2lkdGg9IjYyMCIgaGVpZ2h0PSI0OTAiPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMSI+PHBhdGggZD0iTTggNiBMMjYgMjkgTDQ0IDYiLz48cGF0aCBkPSJNMjYgMjggTDI2IDUyIi8+PGNpcmNsZSBjeD0iNzUiIGN5PSIyOCIgcj0iMTYuNSIvPjxwYXRoIGQ9Ik0xMDcgNiBMMTA3IDUwIi8+PC9nPjxwYXRoIGQ9Ik03OSAzNCBMOTIgNTIiIHN0cm9rZT0iIzdEQjgyRSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=", YQ_QLEAF = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDggMTEyIiB3aWR0aD0iNDMyIiBoZWlnaHQ9IjQ0OCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAwKSBzY2FsZSgxKSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJxMSIgeDE9IjAiIHkxPSIxIiB4Mj0iMSIgeTI9IjAiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzdEQjgyRSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0I5REM0RiIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJxMiIgeDE9IjAiIHkxPSIxIiB4Mj0iMSIgeTI9IjAiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzhDQzMzOCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0M2RTM2QSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPgo8cGF0aCBkPSJNMzAgMTEwIEMxMCA4MiAxNCAzOCA4OCA0IEM4MCA0MiA2MiA3NCAzNCAxMDAgWiIgZmlsbD0idXJsKCNxMSkiLz4KPHBhdGggZD0iTTI3IDk4IEMyMCA3MiAzMiA0MiA2NiAxOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjgiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik0zMyAxMDYgQzUyIDc2IDc4IDU4IDEwNyA1MCBDOTggODQgNjggMTA0IDMzIDEwNiBaIiBmaWxsPSJ1cmwoI3EyKSIvPgo8cGF0aCBkPSJNNDAgMTAwIEM1OCA4NCA3NiA3MiA5OCA2MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PC9zdmc+";
+if(window.YQ_SEASON === "winter" && window.YQ_WIN_SRC) YQ_WHITE = window.YQ_WIN_SRC;
 var DEPTS = ["Marketing", "Merchandising", "Planning", "Purchase", "Procurement", "Spinning", "Weaving", "Dyeing", "Printing", "Processing", "Stitching", "Packing", "IE", "PE", "HR", "Finance", "Logistics"];
 function yqIntro(){
   if(ssGet("yqi_intro") || /[?&](buyer|nointro)=/.test(location.search)) return;
@@ -898,7 +914,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-232741", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-233619", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
