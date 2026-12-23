@@ -401,7 +401,7 @@ function symFeat(g,b){const h=b.y1-b.y0,w=b.x1-b.x0;if(h<6||w<6)return null;
  /* each number or letter part as a small 16x16 picture, to compare shapes when reading is unsure */
  gl.sort((p,q)=>p.x0-q.x0);const gbm=gl.map(c=>{const cw=c.x1-c.x0+1,ch=c.y1-c.y0+1,k=15/Math.max(cw,ch),o=new Uint8Array(256),ox=(16-Math.round(cw*k))>>1,oy=(16-Math.round(ch*k))>>1;for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.i){const X=ox+Math.floor((x-c.x0)*k),Y=oy+Math.floor((y-c.y0)*k);if(X>=0&&Y>=0&&X<16&&Y<16)o[Y*16+X]=1}return o});
  /* bars may touch the outline at the bottom: count long ink rows below the shape's body */
- if(!bars){let inb=false;for(let y=Math.round(M.y1-MH*.22);y<=M.y1;y++){let run=0,mr=0;for(let q=M.x0;q<=M.x1;q++){if(ink[y*W+q]&&lab[y*W+q]===M.i){run++;if(run>mr)mr=run}else run=0}const on=mr>=MW*.8;if(on&&!inb)bars++;inb=on}bars=Math.max(0,bars-1)}
+ const barsSep=bars>0;if(!bars){let inb=false;for(let y=Math.round(M.y1-MH*.22);y<=M.y1;y++){let run=0,mr=0;for(let q=M.x0;q<=M.x1;q++){if(ink[y*W+q]&&lab[y*W+q]===M.i){run++;if(run>mr)mr=run}else run=0}const on=mr>=MW*.8;if(on&&!inb)bars++;inb=on}bars=Math.max(0,bars-1)}
  /* a cross: ink along both corner-to-corner lines of the shape */
  const diag=(ax,ay,bx,by)=>{let k=0,n=0;for(let t=.12;t<=.88;t+=.02){const px=Math.round(ax+(bx-ax)*t),py=Math.round(ay+(by-ay)*t);n++;let hit=0;for(let dy=-2;dy<=2&&!hit;dy++)for(let dx=-2;dx<=2&&!hit;dx++){const qx=px+dx,qy=py+dy;if(qx>=0&&qy>=0&&qx<W&&qy<H&&ink[qy*W+qx])hit=1}k+=hit}return k/n};
  const cross=diag(M.x0,M.y0,M.x1,M.y1)>=.85&&diag(M.x1,M.y0,M.x0,M.y1)>=.85;
@@ -409,7 +409,7 @@ function symFeat(g,b){const h=b.y1-b.y0,w=b.x1-b.x0;if(h<6||w<6)return null;
  /* the glyph area as a small picture with the outline taken out, for reading the number or letter */
  let gc=null;if(g0){const gw=g0.x1-g0.x0+1,gh=g0.y1-g0.y0+1,k=Math.min(3,Math.max(1,48/gh)),P=10;gc=mkC(Math.round(gw*k)+2*P,Math.round(gh*k)+2*P);const gx=ctx2(gc);gx.fillStyle='#fff';gx.fillRect(0,0,gc.width,gc.height);
   const im=gx.getImageData(0,0,gc.width,gc.height),q=im.data;for(let yy=0;yy<gc.height-2*P;yy++)for(let xx=0;xx<gc.width-2*P;xx++){const sx=g0.x0+Math.floor(xx/k),sy=g0.y0+Math.floor(yy/k),l=lab[sy*W+sx];if(l>=0&&gl.some(c=>c.i===l)){const j=((yy+P)*gc.width+xx+P)*4;q[j]=q[j+1]=q[j+2]=0}}gx.putImageData(im,0,0)}
- return{dots,bars,rings,cross,strokes:strokes.join(''),glyphs:gl.length,gbm,gc,clean:contrast>=70&&h>=22,mid:+mid.toFixed(3),mfill:+(M.n/(MW*MH)).toFixed(3),h:Math.round(h),contrast:Math.round(contrast)}}
+ return{dots,bars,barsSep,rings,cross,strokes:strokes.join(''),glyphs:gl.length,gbm,gc,clean:contrast>=70&&h>=22,mid:+mid.toFixed(3),mfill:+(M.n/(MW*MH)).toFixed(3),h:Math.round(h),contrast:Math.round(contrast)}}
 /* read the number or letter inside a symbol (only digits and the dry-clean letters) */
 async function symText(f){if(!f||!f.gc)return null;if(f._t!==undefined)return f._t;const w=await worker('eng');await w.setParameters({tessedit_char_whitelist:'0123456789PFWACL'});
  let r;try{r=await readWords(f.gc,'eng',7)}finally{await w.setParameters({tessedit_char_whitelist:''})}const ws=r.lines.flat();f._t=ws.length?{t:ws.map(x=>x.t).join('').replace(/[^0-9PFWACL]/g,''),c:Math.min(...ws.map(x=>x.c))}:{t:'',c:0};return f._t}
@@ -417,6 +417,7 @@ async function symText(f){if(!f||!f.gc)return null;if(f._t!==undefined)return f.
 async function symInside(a,b,gf){gf=gf||1;const fa=a.f,fb=b.f;if(!fa||!fb)return{unk:1};const why=[];
  if(fa.cross!==fb.cross)why.push(fa.cross?'cross gone':'cross added');
  if(fa.dots!==fb.dots)why.push(fa.dots+' dot'+(fa.dots===1?'':'s')+' → '+fb.dots);
+ let weak=false;if(fa.bars!==fb.bars&&!(fa.barsSep&&fb.barsSep)&&!(fa.barsSep&&!fb.bars)&&!(fb.barsSep&&!fa.bars))weak=true;
  if(fa.bars!==fb.bars)why.push((fa.bars||'no')+' bar'+(fa.bars===1?'':'s')+' under → '+(fb.bars||'no'));
  if(fa.rings!==fb.rings)why.push('inner shape changed');
  if(fa.strokes.replace(/d/g,'')!==fb.strokes.replace(/d/g,''))why.push('lines inside changed');
@@ -430,6 +431,61 @@ async function symInside(a,b,gf){gf=gf||1;const fa=a.f,fb=b.f;if(!fa||!fb)return
  /* lines inside the outline that touch it (bleach: non-chlorine lines): more ink in the shape */
  const ma=fa.mfill*gf,fr=Math.max(ma,fb.mfill)/Math.max(.001,Math.min(ma,fb.mfill));if(!why.length&&fr>=1.25){if(fa.clean&&fb.clean&&fa.mid<.095&&fb.mid<.095&&fa.h>=55&&fb.h>=55)why.push('lines inside the shape changed');else return{unk:1,why:['inside of the symbol looks different']}}
  const sharp=fa.clean&&fb.clean&&fa.mid<.11&&fb.mid<.11&&fa.h>=55&&fb.h>=55;
- return why.length?{why,sure:sharp}:null}
-root.YQLC={E,free,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
+ return why.length?{why,sure:sharp&&!(weak&&why.length===1)}:null}
+/* ===== photo clean-up ("magic"), 23 Dec 2026: find the label in the photo, straighten it to its real shape (the frame's length : width),
+   cut away the background and make the print clear (even light, strong contrast, a little sharper). Used by the camera editor and the check. ===== */
+function mgFind(src){const S=Math.min(1,500/Math.max(src.width,src.height)),W=Math.max(8,Math.round(src.width*S)),H=Math.max(8,Math.round(src.height*S)),o=mkC(W,H),x=ctx2(o);x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+ /* the background colour: the outer border of the photo */
+ const bd=[];const bw=Math.max(2,Math.round(Math.min(W,H)*.03));for(let y=0;y<H;y++)for(let q=0;q<W;q++){if(y<bw||y>=H-bw||q<bw||q>=W-bw){const i=(y*W+q)*4;bd.push([d[i],d[i+1],d[i+2]])}}
+ const mc=k=>{const v=bd.map(p=>p[k]).sort((p,q)=>p-q);return v[v.length>>1]},br=mc(0),bgc=mc(1),bb=mc(2);
+ /* the spread of the border, so a patterned table does not count as the label */
+ const bdist=bd.map(p=>Math.hypot(p[0]-br,p[1]-bgc,p[2]-bb)).sort((p,q)=>p-q),bspread=bdist[Math.floor(bdist.length*.9)];
+ const dist=new Float32Array(W*H);for(let i=0;i<W*H;i++)dist[i]=Math.hypot(d[i*4]-br,d[i*4+1]-bgc,d[i*4+2]-bb);
+ const th=Math.max(bspread*1.4+12,40),m=new Uint8Array(W*H);for(let i=0;i<W*H;i++)m[i]=dist[i]>th?1:0;
+ /* close small gaps (text, symbols) so the label is one piece */
+ const r=Math.max(2,Math.round(Math.min(W,H)*.012)),dil=new Uint8Array(W*H);for(let y=0;y<H;y++)for(let q=0;q<W;q++){if(!m[y*W+q])continue;for(let dy=-r;dy<=r;dy++){const yy=y+dy;if(yy<0||yy>=H)continue;for(let dx=-r;dx<=r;dx++){const xx=q+dx;if(xx>=0&&xx<W)dil[yy*W+xx]=1}}}
+ const lab=new Int32Array(W*H).fill(-1);let best=null;const st=[];for(let i=0;i<W*H;i++){if(!dil[i]||lab[i]>=0)continue;let n=0;const pts=[];lab[i]=i;st.push(i);while(st.length){const p=st.pop();n++;const py=(p/W)|0,px=p-py*W;pts.push(px,py);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const qx=px+dx,qy=py+dy;if(qx<0||qy<0||qx>=W||qy>=H)continue;const q=qy*W+qx;if(dil[q]&&lab[q]<0){lab[q]=i;st.push(q)}}}if(!best||n>best.n)best={n,pts}}
+ if(!best||best.n<W*H*.06)return null;
+ /* four corners: the points furthest along the two diagonals */
+ const P=best.pts;let a=[1e9,0,0],b=[-1e9,0,0],c=[-1e9,0,0],e=[1e9,0,0];for(let i=0;i<P.length;i+=2){const px=P[i],py=P[i+1],s=px+py,t=px-py;if(s<a[0])a=[s,px,py];if(s>b[0])b=[s,px,py];if(t>c[0])c=[t,px,py];if(t<e[0])e=[t,px,py]}
+ const q=[[a[1],a[2]],[c[1],c[2]],[b[1],b[2]],[e[1],e[2]]].map(([px,py])=>[px/S,py/S]);/* top-left, top-right, bottom-right, bottom-left */
+ const area=Math.abs(q.reduce((s,p,i)=>{const n=q[(i+1)%4];return s+p[0]*n[1]-n[0]*p[1]},0))/2;if(area<src.width*src.height*.05)return null;
+ /* touching the whole photo edge = the label fills the photo already */
+ /* a solid piece (a label), not a cloud of print on a label that already fills the photo */
+ const solid=best.n/Math.max(1,area*S*S);let mx0=W,my0=H,mx1=0,my1=0;for(let i=0;i<W*H;i++)if(m[i]){const py=(i/W)|0,px=i-py*W;if(px<mx0)mx0=px;if(px>mx1)mx1=px;if(py<my0)my0=py;if(py>my1)my1=py}
+ const spread=(mx1-mx0)/W>.85&&(my1-my0)/H>.8;
+ /* inside the piece, most of it must differ from the photo's border; if not, the border is the label itself (it fills the photo) */
+ const dv=[];for(let i=0;i<P.length;i+=6){dv.push(dist[P[i+1]*W+P[i]])}dv.sort((p,r)=>p-r);const inner=dv[dv.length>>1]||0;
+ const full=area>src.width*src.height*.9||solid<.6||spread||inner<th;return{q,full,area,solid,inner}}
+/* homography from the unit rectangle to the quad */
+function mgH(q,w,h){const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=q;const dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3;let g=0,hh=0;
+ if(Math.abs(sx)>1e-9||Math.abs(sy)>1e-9){const den=dx1*dy2-dx2*dy1;g=(sx*dy2-dx2*sy)/den;hh=(dx1*sy-sx*dy1)/den}
+ const A=x1-x0+g*x1,B=x3-x0+hh*x3,C=x0,D=y1-y0+g*y1,E2=y3-y0+hh*y3,F=y0;return(u,v)=>{u/=w;v/=h;const z=g*u+hh*v+1;return[(A*u+B*v+C)/z,(D*u+E2*v+F)/z]}}
+function mgWarp(src,q,W,H){const s=ctx2(src).getImageData(0,0,src.width,src.height),sd=s.data,SW=src.width,SH=src.height,o=mkC(W,H),ox=ctx2(o),im=ox.createImageData(W,H),od=im.data,f=mgH(q,W,H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[u,v]=f(x+.5,y+.5),x0=Math.floor(u-.5),y0=Math.floor(v-.5),fx=u-.5-x0,fy=v-.5-y0,j=(y*W+x)*4;
+  for(let k=0;k<3;k++){const p=(xx,yy)=>{xx=Math.max(0,Math.min(SW-1,xx));yy=Math.max(0,Math.min(SH-1,yy));return sd[(yy*SW+xx)*4+k]};od[j+k]=(p(x0,y0)*(1-fx)+p(x0+1,y0)*fx)*(1-fy)+(p(x0,y0+1)*(1-fx)+p(x0+1,y0+1)*fx)*fy}od[j+3]=255}
+ ox.putImageData(im,0,0);return o}
+/* even light, strong contrast, a little sharper; colour kept */
+function mgEnhance(c){const W=c.width,H=c.height,x=ctx2(c),im=x.getImageData(0,0,W,H),d=im.data;
+ /* light level: a strong blur of the brightness (small grid, then spread) */
+ const G=24,gw=Math.ceil(W/G),gh=Math.ceil(H/G),bgv=new Float32Array(gw*gh);for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){const v=[];for(let y=gy*G;y<Math.min(H,gy*G+G);y+=3)for(let q=gx*G;q<Math.min(W,gx*G+G);q+=3){const i=(y*W+q)*4;v.push(Math.max(d[i],d[i+1],d[i+2]))}v.sort((p,r)=>p-r);bgv[gy*gw+gx]=v[Math.floor(v.length*.9)]||255}
+ const sm=new Float32Array(gw*gh);for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){let s=0,n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const yy=gy+dy,xx=gx+dx;if(yy>=0&&xx>=0&&yy<gh&&xx<gw){s+=bgv[yy*gw+xx];n++}}sm[gy*gw+gx]=s/n}
+ const bgAt=(q,y)=>{const fx=Math.min(gw-1.001,Math.max(0,q/G-.5)),fy=Math.min(gh-1.001,Math.max(0,y/G-.5)),x0=Math.floor(fx),y0=Math.floor(fy),ax=fx-x0,ay=fy-y0,g=(a,b)=>sm[Math.min(gh-1,b)*gw+Math.min(gw-1,a)];return(g(x0,y0)*(1-ax)+g(x0+1,y0)*ax)*(1-ay)+(g(x0,y0+1)*(1-ax)+g(x0+1,y0+1)*ax)*ay};
+ /* dark labels (light print) keep their look: only even out the light */
+ let lum=0;for(let i=0;i<W*H;i+=7)lum+=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;lum/=Math.ceil(W*H/7);const dark=lum<100;
+ const L=new Float32Array(W*H);for(let y=0;y<H;y++)for(let q=0;q<W;q++){const i=y*W+q,b=dark?255:Math.max(40,bgAt(q,y)),k=255/b;for(let ch=0;ch<3;ch++)d[i*4+ch]=Math.min(255,d[i*4+ch]*k);L[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11}
+ /* stretch: 1% darkest to black, 2% brightest to white */
+ const hs=new Uint32Array(256);for(let i=0;i<W*H;i++)hs[Math.round(L[i])]++;let lo=0,hi=255,acc=0;for(let v=0;v<256;v++){acc+=hs[v];if(acc>=W*H*.01){lo=v;break}}acc=0;for(let v=255;v>=0;v--){acc+=hs[v];if(acc>=W*H*.02){hi=v;break}}
+ const sp=Math.max(30,hi-lo);for(let i=0;i<W*H*4;i++){if((i&3)===3)continue;d[i]=Math.max(0,Math.min(255,(d[i]-lo)*255/sp))}
+ /* light sharpening (unsharp mask, 3x3) */
+ const cp=new Uint8ClampedArray(d);for(let y=1;y<H-1;y++)for(let q=1;q<W-1;q++){const i=(y*W+q)*4;for(let ch=0;ch<3;ch++){const v=cp[i+ch],bl=(cp[i-4+ch]+cp[i+4+ch]+cp[i-W*4+ch]+cp[i+W*4+ch])/4;d[i+ch]=Math.max(0,Math.min(255,v+.6*(v-bl)))}}
+ x.putImageData(im,0,0);return c}
+/* the whole clean-up: ratio = length / width of the real label (frame), or 0 to keep the photo's own shape */
+function magic(src,opt={}){const f=mgFind(src),ratio=+opt.ratio||0;let q=opt.quad||(f&&!f.full?f.q:null),out;
+ if(q){const dd=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1]),w0=(dd(q[0],q[1])+dd(q[3],q[2]))/2,h0=(dd(q[0],q[3])+dd(q[1],q[2]))/2;let w=w0,h=h0;
+  let off=false;if(ratio){const R=w0>=h0?Math.max(ratio,1/ratio):Math.min(ratio,1/ratio);/* keep the label's own orientation, fix its proportions; a shape far from the frame is kept as photographed and reported */if(Math.abs(Math.log(R/(w0/h0)))<=Math.log(1.2)){const a=Math.sqrt(w0*h0);w=a*Math.sqrt(R);h=a/Math.sqrt(R)}else off=true}opt._off=off;
+  const k=Math.min(2.5,Math.max(1,1100/Math.max(w,h)),2400/Math.max(w,h));out=mgWarp(src,q,Math.max(16,Math.round(w*k)),Math.max(16,Math.round(h*k)))}
+ else{const k=Math.min(2.5,Math.max(1,1100/Math.max(src.width,src.height)),2400/Math.max(src.width,src.height));out=mkC(Math.round(src.width*k),Math.round(src.height*k));const x=ctx2(out);x.imageSmoothingEnabled=true;x.drawImage(src,0,0,out.width,out.height)}
+ if(opt.enhance!==false)mgEnhance(out);return{c:out,quad:q,found:!!(f&&!f.full),full:!!(f&&f.full),offFrame:!!opt._off}}
+root.YQLC={E,free,magic,mgFind,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
 })(typeof window!=='undefined'?window:globalThis);
