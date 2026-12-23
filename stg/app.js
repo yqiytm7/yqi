@@ -149,7 +149,12 @@ var LOGO_Q0 = LOGO_Q;
     for(var i = 0; i < ls.length; i++){ var im = ls[i]; if(im.closest && im.closest(NOPRINT)) continue;
       if(im.classList.contains("yqlogo")) im.outerHTML = W; else if(im.getAttribute("src").indexOf("yqi-winter") < 0) im.src = src; }
     var hs = root.querySelectorAll(".yqa-host"); for(var j = 0; j < hs.length; j++) watch(hs[j].shadowRoot);
+    var fs = root.querySelectorAll("iframe"); for(var k = 0; k < fs.length; k++) frm(fs[k]);
   }catch(e){} }
+  // pages that open in a frame (Inspection Summary and others): their logo picture shows the winter logo on screen; printing keeps the normal logo
+  var FCSS = "@media screen{img.logo,img.yqlogo,img[src$='icon-192.png']{content:url(" + location.origin + src + ");border-radius:24%!important;object-fit:cover;background:none!important;padding:0!important;box-shadow:0 4px 12px -5px rgba(20,50,80,.45)}}";
+  function inj(f){ try{ var dc = f.contentDocument; if(!dc || !dc.head || dc.getElementById("yqWinF")) return; var x = dc.createElement("style"); x.id = "yqWinF"; x.textContent = FCSS; dc.head.appendChild(x); }catch(e){} }
+  function frm(f){ if(!f.__yqw){ f.__yqw = 1; f.addEventListener("load", function(){ inj(f); }); } inj(f); }
   var seen = []; function watch(r){ if(!r || seen.indexOf(r) >= 0) return; seen.push(r); fix(r); try{ new MutationObserver(function(){ fix(r); }).observe(r, { childList: true, subtree: true }); }catch(e){} }
   function start(){ watch(document.body); }
   if(document.body) start(); else document.addEventListener("DOMContentLoaded", start);
@@ -7896,7 +7901,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-000153", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-000437", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
