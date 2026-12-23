@@ -1117,6 +1117,12 @@ var YLD_CSS = `
 @keyframes ld4In{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes ld4V{from{opacity:0;transform:translateY(26px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes ld4Fl{50%{transform:translateY(-7px)}}
+/* 23 Dec 2026 smooth video: nothing on the page moves all the time, so the computer only plays the video (the float, the glow and the shimmer made it stutter on office PCs) */
+#yqiGate.yqL4:before{animation:none!important;opacity:.85}
+#yqiGate.yqL4 .ld4V{animation:none!important;transform:translateZ(0);box-shadow:0 24px 60px rgba(10,30,8,.22),0 0 0 1px var(--line)}
+#yqiGate.yqL4 .ld4V video{transform:translateZ(0)}
+#yqiGate.yqL4 .ld8Br .ld4Lg{animation:ld4In .6s both!important}
+#yqiGate.yqL4 .ld8Nm b{animation:none!important}
 @media(prefers-reduced-motion:reduce){#yqiGate.yqL4,#yqiGate.yqL4 *,#yqiGate.yqL4:before{animation:none!important}}
 
 /* ----- B: the form on a YQI green panel, leaves falling ----- */

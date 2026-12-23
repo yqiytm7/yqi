@@ -7069,6 +7069,12 @@ var YLD_CSS = `
 @keyframes ld4In{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes ld4V{from{opacity:0;transform:translateY(26px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes ld4Fl{50%{transform:translateY(-7px)}}
+/* 23 Dec 2026 smooth video: nothing on the page moves all the time, so the computer only plays the video (the float, the glow and the shimmer made it stutter on office PCs) */
+#yqiGate.yqL4:before{animation:none!important;opacity:.85}
+#yqiGate.yqL4 .ld4V{animation:none!important;transform:translateZ(0);box-shadow:0 24px 60px rgba(10,30,8,.22),0 0 0 1px var(--line)}
+#yqiGate.yqL4 .ld4V video{transform:translateZ(0)}
+#yqiGate.yqL4 .ld8Br .ld4Lg{animation:ld4In .6s both!important}
+#yqiGate.yqL4 .ld8Nm b{animation:none!important}
 @media(prefers-reduced-motion:reduce){#yqiGate.yqL4,#yqiGate.yqL4 *,#yqiGate.yqL4:before{animation:none!important}}
 
 /* ----- B: the form on a YQI green panel, leaves falling ----- */
@@ -7730,7 +7736,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-131441", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-131902", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
