@@ -139,6 +139,7 @@ var LOGO_Q0 = LOGO_Q;
     "img[src*='yqi-winter']{border-radius:22%!important;object-fit:cover;box-shadow:0 8px 22px -8px rgba(10,30,50,.5)}" +
     "#yqIntro img.yq[src*='yqi-winter']{border-radius:22%!important;max-width:min(230px,60vw)!important;aspect-ratio:1}" +
     ".lg-lit img.yqWImg{display:block;width:min(240px,70%);height:auto;aspect-ratio:1;margin:0 auto}" +
+    "@media screen{.q2 .hd .lg{background:#e9f1f6 url(" + src + ") center/cover no-repeat!important;border-radius:24%!important;border:0!important;box-shadow:0 4px 12px -5px rgba(20,50,80,.45)}}" +
     ".mtLogo:not(.smLogo),.yf-logo,#yqPin .lg,.yqLogoBox{background:#e9f1f6 url(" + src + ") center/cover no-repeat!important;border-radius:24%!important}";
   document.head.appendChild(st);
   var W = '<span class="yqWin" role="img" aria-label="YQI"><i></i></span>';
@@ -220,7 +221,7 @@ function showGate(html){ if(EARLY && /^<h1>(YQI<\/h1>|Loading…<\/h1>|Opening a
 
 // ---------- opening intro: department leaves turn into names; "QUALITY" turns into the leaf on the I ----------
 var YQ_WHITE = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgLTM2IDEyNCA5OCIgd2lkdGg9IjYyMCIgaGVpZ2h0PSI0OTAiPjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxMSI+PHBhdGggZD0iTTggNiBMMjYgMjkgTDQ0IDYiLz48cGF0aCBkPSJNMjYgMjggTDI2IDUyIi8+PGNpcmNsZSBjeD0iNzUiIGN5PSIyOCIgcj0iMTYuNSIvPjxwYXRoIGQ9Ik0xMDcgNiBMMTA3IDUwIi8+PC9nPjxwYXRoIGQ9Ik03OSAzNCBMOTIgNTIiIHN0cm9rZT0iIzdEQjgyRSIgc3Ryb2tlLXdpZHRoPSI4IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=", YQ_QLEAF = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDggMTEyIiB3aWR0aD0iNDMyIiBoZWlnaHQ9IjQ0OCI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMCAwKSBzY2FsZSgxKSI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJxMSIgeDE9IjAiIHkxPSIxIiB4Mj0iMSIgeTI9IjAiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzdEQjgyRSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0I5REM0RiIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJxMiIgeDE9IjAiIHkxPSIxIiB4Mj0iMSIgeTI9IjAiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzhDQzMzOCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0M2RTM2QSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPgo8cGF0aCBkPSJNMzAgMTEwIEMxMCA4MiAxNCAzOCA4OCA0IEM4MCA0MiA2MiA3NCAzNCAxMDAgWiIgZmlsbD0idXJsKCNxMSkiLz4KPHBhdGggZD0iTTI3IDk4IEMyMCA3MiAzMiA0MiA2NiAxOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjgiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxwYXRoIGQ9Ik0zMyAxMDYgQzUyIDc2IDc4IDU4IDEwNyA1MCBDOTggODQgNjggMTA0IDMzIDEwNiBaIiBmaWxsPSJ1cmwoI3EyKSIvPgo8cGF0aCBkPSJNNDAgMTAwIEM1OCA4NCA3NiA3MiA5OCA2MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utb3BhY2l0eT0iLjciIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PC9zdmc+";
-if(window.YQ_SEASON === "winter" && window.YQ_WIN_SRC) YQ_WHITE = window.YQ_WIN_SRC;
+var YQ_WHITE0 = YQ_WHITE; if(window.YQ_SEASON === "winter" && window.YQ_WIN_SRC) YQ_WHITE = window.YQ_WIN_SRC;
 var DEPTS = ["Marketing", "Merchandising", "Planning", "Purchase", "Procurement", "Spinning", "Weaving", "Dyeing", "Printing", "Processing", "Stitching", "Packing", "IE", "PE", "HR", "Finance", "Logistics"];
 function yqIntro(){
   if(ssGet("yqi_intro") || /[?&](buyer|nointro)=/.test(location.search)) return;
@@ -233,10 +234,18 @@ function yqIntro(){
     "#yqIntro .yqBr{width:150px;height:2px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:30px;overflow:hidden}#yqIntro .yqBr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7ac943,#c9f26b);transition:width 8.6s cubic-bezier(.3,.6,.4,1)}" +
     "#yqIntro .yqCr{position:absolute;z-index:3;left:0;right:0;bottom:26px;text-align:center;color:rgba(255,255,255,.6);font:500 11.5px Manrope,Inter,sans-serif;opacity:0;transition:opacity .8s}#yqIntro .yqCr b{color:#b6e36a}#yqIntro .yqCr.on{opacity:1}" +
     "#yqIntro .yqSk{position:absolute;z-index:3;right:14px;top:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:rgba(255,255,255,.75);border-radius:999px;padding:5px 12px;font:700 11px Manrope,sans-serif;cursor:pointer}";
+  var WIN = window.YQ_SEASON === "winter" && window.YQ_WIN_SRC;
+  // winter: starts as the normal green intro, turns half winter after about 2 seconds, then full winter, then the logo becomes the winter logo
+  if(WIN) st.textContent += "#yqIntro .yqWbg{position:absolute;inset:0;z-index:0;opacity:0;transition:opacity 1.6s ease;background:radial-gradient(120% 80% at 50% 38%,#3d6f8f 0%,#1d3f58 55%,#0c2233 100%)}#yqIntro.w1 .yqWbg{opacity:.6}#yqIntro.w2 .yqWbg{opacity:1}" +
+    "#yqIntro .yqFr{position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 0 0 rgba(225,242,255,0);transition:box-shadow 1.6s ease}#yqIntro.w1 .yqFr{box-shadow:inset 0 0 90px 10px rgba(225,242,255,.28)}#yqIntro.w2 .yqFr{box-shadow:inset 0 0 140px 34px rgba(225,242,255,.6)}" +
+    "#yqIntro .yqGd{position:absolute;left:-15%;right:-15%;bottom:-30px;height:21vh;z-index:2;border-radius:50% 50% 0 0/60% 60% 0 0;background:linear-gradient(#ffffff,#d9e7f1);box-shadow:0 -10px 40px rgba(255,255,255,.35);transform:translateY(110%);transition:transform 1.8s cubic-bezier(.2,.8,.3,1)}#yqIntro.w1 .yqGd{transform:translateY(55%)}#yqIntro.w2 .yqGd{transform:none}" +
+    "#yqIntro.w2 .yqCr{color:#36566b}#yqIntro.w2 .yqCr b{color:#1f6a2c}#yqIntro .yqTt{transition:color 1.4s}#yqIntro.w2 .yqTt{color:#e6f4ff}#yqIntro.w2 .yqBr i{background:linear-gradient(90deg,#bfe3ff,#ffffff)}" +
+    "#yqIntro .yqLw{position:relative;display:block}#yqIntro .yqWl{position:absolute;left:50%;top:46%;width:68%;aspect-ratio:1;height:auto;border-radius:22%;object-fit:cover;opacity:0;transform:translate(-50%,-50%) scale(.55) rotate(-6deg);transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,1.4,.4,1);box-shadow:0 18px 40px -12px rgba(0,20,40,.7),0 0 0 3px rgba(255,255,255,.55)}" +
+    "#yqIntro.w3 .yqWl{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0)}#yqIntro .yq{transition:opacity .7s ease,transform 1.2s cubic-bezier(.2,1.3,.4,1)!important}#yqIntro.w3 .yq.on{opacity:0;transform:scale(.8)}";
   document.head.appendChild(st);
   var d = document.createElement("div"); d.id = "yqIntro";
   var T = "YUNUS QUALITY INTELLIGENCE";
-  d.innerHTML = '<canvas></canvas><div class="yqW"><img class="yq on" src="' + YQ_WHITE + '" alt="YQI"><div class="yqTt">' + T.split("").map(function(c){ return "<span>" + (c === " " ? "&nbsp;" : c) + "</span>"; }).join("") + '</div><div class="yqBr"><i></i></div></div><div class="yqCr">Developed by <b>Hamza Khan</b></div><button class="yqSk">Skip</button>';
+  d.innerHTML = (WIN ? '<div class="yqWbg"></div>' : '') + '<canvas></canvas>' + (WIN ? '<div class="yqFr"></div><div class="yqGd"></div>' : '') + '<div class="yqW"><div class="yqLw"><img class="yq on" src="' + YQ_WHITE0 + '" alt="YQI">' + (WIN ? '<img class="yqWl" src="' + WIN + '" alt="">' : '') + '</div><div class="yqTt">' + T.split("").map(function(c){ return "<span>" + (c === " " ? "&nbsp;" : c) + "</span>"; }).join("") + '</div><div class="yqBr"><i></i></div></div><div class="yqCr">Developed by <b>Hamza Khan</b></div><button class="yqSk">Skip</button>';
   (document.body || document.documentElement).appendChild(d);
   var cv = d.querySelector("canvas"), cx = cv.getContext("2d"), W, H, R = Math.min(window.devicePixelRatio || 1, 2), yq = d.querySelector(".yq");
   function rs(){ W = innerWidth; H = innerHeight; cv.width = W * R; cv.height = H * R; cx.setTransform(R, 0, 0, R, 0, 0); yq.style.width = Math.min(320, W * .74) + "px"; }
@@ -246,6 +255,10 @@ function yqIntro(){
   var lv = DEPTS.map(function(n, i){ return {n: n, x: .1 + ((i * .37) % 1) * .8, d: .2 + i * .19 + rnd() * .12, sp: 3.8 + rnd() * 1.0, s: 24 + rnd() * 10, sw: 14 + rnd() * 22, ph: rnd() * 6.3, r0: (rnd() - .5) * 1.4, vr: (rnd() - .5) * 2}; });
   var TD = new Date().toDateString(), FAST = lsGet("yqi_introd") === TD; lsSet("yqi_introd", TD); if(FAST) lv.forEach(function(o){ o.d *= .22; o.sp *= .5; });
   var QD = FAST ? .15 : 1.6, QL = FAST ? 1.3 : 3.6, t0 = performance.now(), done = false, landed = false;
+  var T1 = FAST ? .45 : 2, T2 = FAST ? 1 : 3.6, T3 = QD + QL + (FAST ? .15 : .7), wl = false, ph = 0;
+  var fl = []; if(WIN) for(var fi = 0; fi < 170; fi++) fl.push({x: rnd(), y: rnd(), r: .8 + rnd() * 2.6, v: .05 + rnd() * .12, dr: rnd() * 6.3, a: .45 + rnd() * .5});
+  function snow(t){ var k = .5 * sm((t - T1) / 1.4) + .5 * sm((t - T2) / 1.4); if(k <= 0) return; var n = Math.floor(fl.length * k); cx.save(); cx.fillStyle = "#fff";
+    for(var i = 0; i < n; i++){ var f = fl[i], y = ((f.y + t * f.v * (1 + f.r * .25)) % 1.05) * H - 10, x = (f.x * W + Math.sin(t * .9 + f.dr) * 18 * f.r) % W; cx.globalAlpha = f.a * Math.min(1, k * 1.5); cx.beginPath(); cx.arc(x, y, f.r, 0, 6.283); cx.fill(); } cx.restore(); }
   function cl(x){ return Math.max(0, Math.min(1, x)); } function ease(x){ x = cl(x); return 1 - Math.pow(1 - x, 3); } function sm(x){ x = cl(x); return x * x * (3 - 2 * x); }
   function leaf(x, y, w, rot, a, glow){ if(!img.naturalWidth || a <= 0) return; var h = w * img.naturalHeight / img.naturalWidth; cx.save(); cx.globalAlpha = a; cx.translate(x, y); cx.rotate(rot);
     if(glow){ cx.shadowColor = "rgba(200,250,120," + Math.min(1, glow) + ")"; cx.shadowBlur = 30 * glow + 4; } cx.drawImage(img, -w / 2, -h / 2, w, h); cx.restore(); }
@@ -255,6 +268,7 @@ function yqIntro(){
   var tts = d.querySelectorAll(".yqTt span");
   setTimeout(function(){ yq.classList.add("on"); d.querySelector(".yqBr i").style.width = "100%"; }, 200);
   function frame(now){ if(done) return; var t = (now - t0) / 1000; cx.clearRect(0, 0, W, H);
+    if(WIN){ if(ph < 1 && t >= T1){ ph = 1; d.classList.add("w1"); } if(ph < 2 && t >= T2){ ph = 2; d.classList.add("w2"); } if(ph < 3 && t >= T3){ ph = 3; wl = true; d.classList.add("w3"); } }
     lv.forEach(function(o){ var k = (t - o.d) / o.sp; if(k < 0 || k > 1) return; var y = -30 + k * (H * .9), x = o.x * W + Math.sin(t * 1.1 + o.ph) * o.sw * (1 - k * .6);
       var m = sm((k - .3) / .25), fade = 1 - sm((y - H * .5) / (H * .28)), fin = cl(k / .08);
       leaf(x, y, o.s * (1 - .55 * m), o.r0 + Math.sin(t * 1.6 + o.ph) * .45 + o.vr * k, (1 - m) * .9 * fin, 0);
@@ -265,9 +279,10 @@ function yqIntro(){
       var m = sm((u - .45) / .35), gl = 0, sc = 1;
       if(u >= 1){ if(!landed){ landed = true; tts.forEach(function(el, i){ setTimeout(function(){ el.classList.add("on"); }, i * 45); }); setTimeout(function(){ var c = d.querySelector(".yqCr"); if(c) c.classList.add("on"); }, 900); }
         var lt = t - QD - QL; gl = .45 + .45 * Math.sin(lt * 3.2); sc = 1 + .08 * Math.exp(-lt * 5) * Math.sin(lt * 20);
-        var rr = 18 + lt * 60, ra = Math.max(0, .55 - lt * .35); if(ra > 0){ cx.strokeStyle = "rgba(201,242,107," + ra + ")"; cx.lineWidth = 2; cx.beginPath(); cx.arc(tg.x, tg.y, rr, 0, 6.283); cx.stroke(); } }
+        var rr = 18 + lt * 60, ra = wl ? 0 : Math.max(0, .55 - lt * .35); if(ra > 0){ cx.strokeStyle = "rgba(201,242,107," + ra + ")"; cx.lineWidth = 2; cx.beginPath(); cx.arc(tg.x, tg.y, rr, 0, 6.283); cx.stroke(); } }
       word(x, y, "QUALITY", 1 - m, 22, "#c9f26b", "rgba(201,242,107,.8)", 1 - .5 * m);
-      leaf(x, y, tg.w * (.4 + .6 * m) * sc, (1 - m) * .9 * Math.sin(u * 7), m, u >= 1 ? gl : .5 * m); }
+      if(!wl) leaf(x, y, tg.w * (.4 + .6 * m) * sc, (1 - m) * .9 * Math.sin(u * 7), m, u >= 1 ? gl : .5 * m); }
+    if(WIN) snow(t);
     requestAnimationFrame(frame); }
   requestAnimationFrame(frame);
   function close(){ if(done) return; d.style.opacity = "0"; setTimeout(function(){ done = true; d.remove(); st.remove(); }, 650); }
@@ -914,7 +929,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-235350", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-000153", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
