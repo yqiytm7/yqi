@@ -146,7 +146,8 @@ var LOGO_Q0 = LOGO_Q;
   var win = ov === "winter" || (ov !== "off" && (m === 11 || m === 0 || (m === 1 && dt <= 15)));
   window.YQ_SEASON = win ? "winter" : "";
   if(!win) return;
-  var src = (document.currentScript && document.currentScript.src || "").indexOf("/stg/") >= 0 ? "/stg/yqi-winter.webp" : "/yqi-winter.webp";
+  // next to app.js wherever YQI is opened from (yqi-app.pages.dev, /staging, and the phone app's yqiytm7.github.io/yqi/)
+  var src = "yqi-winter.webp"; try{ src = new URL("yqi-winter.webp", (document.currentScript && document.currentScript.src) || document.baseURI).href; }catch(e){}
   window.YQ_WIN_SRC = src;
   try{ var pl = document.createElement("link"); pl.rel = "preload"; pl.as = "image"; pl.href = src; document.head.appendChild(pl); }catch(e){}
   var SNOW = "background-image:radial-gradient(circle at 20% 30%,#fff 0 1.3px,transparent 1.8px),radial-gradient(circle at 70% 10%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 45% 65%,#fff 0 1.6px,transparent 2.1px),radial-gradient(circle at 85% 80%,#fff 0 1.1px,transparent 1.6px),radial-gradient(circle at 10% 90%,#fff 0 .9px,transparent 1.4px);";
@@ -922,7 +923,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-004847", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-005036", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
