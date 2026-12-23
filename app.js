@@ -5804,7 +5804,7 @@ var APKCSS = "#yqApk{position:fixed;inset:0;z-index:2147481000;background:#070b0
   "#yqApk .apBell{position:relative;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--pn);color:inherit;display:grid;place-items:center;cursor:pointer;padding:0}#yqApk .apBell svg{width:20px;height:20px}#yqApk .apBell em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5372b;color:#fff;font:800 11px/18px Inter,sans-serif;font-style:normal}#yqApk .apBell em[hidden]{display:none}#yqApk .apR.apNi{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:start;text-align:left;color:inherit;width:100%}#yqApk .apNi i{width:8px;height:8px;border-radius:50%;margin-top:7px;background:var(--line)}#yqApk .apNi.new i{background:var(--lime)}#yqApk .apNi.new b{font-weight:800}#yqApk .apNi small{display:block}#yqApk .apAv{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--pn);color:inherit;font:800 14px var(--fd);display:grid;place-items:center;cursor:pointer;overflow:hidden;padding:0}" +
   "#yqApk h1{margin:18px 0 0;font:700 30px/1.08 var(--fd);letter-spacing:-.6px}#yqApk h1 span{display:block;color:var(--mut)}" +
   "#yqApk .apK{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 0}#yqApk .apK>div{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:12px 14px}#yqApk .apK b{display:block;font:700 28px/1.1 var(--fd);font-variant-numeric:tabular-nums}#yqApk .apK small{color:var(--mut);font-size:12.5px;font-weight:600}#yqApk .apK .g b{color:var(--lime)}#yqApk .apK .r b{color:var(--red)}" +
-  "#yqApk .apQ{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:0 16px 2px;scrollbar-width:none}#yqApk .apQ button{flex:1 0 auto;min-width:96px;min-height:64px;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:16px;padding:10px 12px;display:grid;gap:4px;justify-items:start;font:700 13px Inter,sans-serif;cursor:pointer}#yqApk .apQ svg{width:20px;height:20px;color:var(--lime)}" +
+  "#yqApk .apQ{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:0 16px 2px;scrollbar-width:none}#yqApk .apQ button{flex:1 0 auto;min-width:96px;min-height:64px;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:16px;padding:10px 12px;display:grid;gap:4px;justify-items:start;font:700 13px Inter,sans-serif;cursor:pointer}#yqApk .apQ svg{width:20px;height:20px;color:var(--lime)}#yqApk .apQ:has(>button:nth-child(4)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}#yqApk .apQ:has(>button:nth-child(4)) button{min-width:0}" +
   "#yqApk .apT{display:flex;gap:6px;margin:20px 0 10px;flex-wrap:wrap}#yqApk .apT button{min-height:40px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:inherit;font:700 13.5px Inter,sans-serif;cursor:pointer}#yqApk .apT button.on{background:var(--lime);border-color:var(--lime);color:var(--bt)}#yqApk .apT em{font-style:normal;opacity:.7;margin-left:4px}" +
   "#yqApk .apG{font:700 12px Inter,sans-serif;color:var(--mut);margin:16px 2px 8px;text-transform:uppercase;letter-spacing:.05em}#yqApk .apG.r{color:var(--red)}" +
   "#yqApk .apC{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:14px;margin-bottom:10px}#yqApk .apC.late{border-color:var(--red)}#yqApk .apC .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#yqApk .apB{font:800 11.5px Inter,sans-serif;padding:3px 8px;border-radius:8px;background:rgba(182,243,106,.14);color:var(--lime)}html:not(.yqdk) #yqApk .apB{background:#e6f3dc}" +
@@ -5886,7 +5886,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
     var nl = todo.filter(late).length;
     h = head + '<h1>' + hi + ', ' + esc(first) + '<span>' + (todo.length ? todo.length + (todo.length === 1 ? ' inspection to do' : ' inspections to do') : 'Nothing waiting') + '</span></h1>' +
       '<div class="apK"><div><b>' + (todo.length + next.length) + '</b><small>Pending</small></div><div class="g"><b>' + dnT.length + '</b><small>Done today</small></div><div class="' + (flT.length ? 'r' : '') + '"><b>' + flT.length + '</b><small>Failed today</small></div></div>' +
-      (d.can.bc ? '<div class="apQ">' + (d.can.bc ? '<button type="button" data-ap="#bc">' + apkIc("scan") + 'Barcode scan</button><button type="button" data-ap="#lc">' + apkIc("tag") + 'Label check</button><button type="button" data-ap="#axs">' + apkIc("list") + 'Barcode reports</button>' : '') + '' + '</div>' : '') +
+      (d.can.bc || d.can.sha ? '<div class="apQ">' + (d.can.bc ? '<button type="button" data-ap="#bc">' + apkIc("scan") + 'Barcode scan</button><button type="button" data-ap="#lc">' + apkIc("tag") + 'Label check</button><button type="button" data-ap="#axs">' + apkIc("list") + 'Barcode reports</button>' : '') + (d.can.sha ? '<button type="button" data-ap="#shadow">' + apkIc("list") + 'Shadow audit</button>' : '') + '</div>' : '') +
       '<div class="apT" role="tablist">' + [["todo", "To do", todo.length], ["next", "Upcoming", next.length], ["done", "Done", done.length]].map(function(x){ return '<button type="button" role="tab" aria-selected="' + (APK.f === x[0]) + '" class="' + (APK.f === x[0] ? 'on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<em>' + x[2] + '</em></button>'; }).join("") + '</div>';
     if(APK.f === "todo") h += (nl ? '<div class="apG r">Missed</div>' + todo.filter(late).map(card).join("") + '<div class="apG">Today</div>' : '') + (todo.filter(function(i){ return !late(i); }).map(card).join("") || (nl ? '' : '<div class="apX"><b>All done for today</b>New inspections come here when they are given to you.</div>'));
     else if(APK.f === "next") h += next.map(card).join("") || '<div class="apX"><b>Nothing planned yet</b>Inspections given to you for the coming days show here.</div>';
@@ -7069,6 +7069,12 @@ var YLD_CSS = `
 @keyframes ld4In{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 @keyframes ld4V{from{opacity:0;transform:translateY(26px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes ld4Fl{50%{transform:translateY(-7px)}}
+/* 23 Dec 2026 smooth video: nothing on the page moves all the time, so the computer only plays the video (the float, the glow and the shimmer made it stutter on office PCs) */
+#yqiGate.yqL4:before{animation:none!important;opacity:.85}
+#yqiGate.yqL4 .ld4V{animation:none!important;transform:translateZ(0);box-shadow:0 24px 60px rgba(10,30,8,.22),0 0 0 1px var(--line)}
+#yqiGate.yqL4 .ld4V video{transform:translateZ(0)}
+#yqiGate.yqL4 .ld8Br .ld4Lg{animation:ld4In .6s both!important}
+#yqiGate.yqL4 .ld8Nm b{animation:none!important}
 @media(prefers-reduced-motion:reduce){#yqiGate.yqL4,#yqiGate.yqL4 *,#yqiGate.yqL4:before{animation:none!important}}
 
 /* ----- B: the form on a YQI green panel, leaves falling ----- */
@@ -7237,11 +7243,13 @@ function yld7Panel(){ var P = document.createElement("div"); P.className = "ld7B
 // design 4: compact video card, light and dark (follows the device until the person picks one)
 function yldDark(){ var v = lsGet("yqi_ldt"); if(v) return v === "d"; return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function yld4(A){
-  A.innerHTML = '<div class="ld4V"><video autoplay muted loop playsinline preload="auto" poster="login.jpg" src="login.mp4" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Pause video">❚❚</button></div>';
-  var vd = A.querySelector("video"), pb = A.querySelector(".ld4P"); vd.muted = true;
-  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if(still){ vd.removeAttribute("autoplay"); pb.textContent = "▶"; } else { try{ var pr = vd.play(); if(pr) pr.catch(function(){ pb.textContent = "▶"; }); }catch(e){} }
-  pb.onclick = function(){ if(vd.paused){ vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); } else { vd.pause(); pb.textContent = "▶"; pb.setAttribute("aria-label", "Play video"); } };
+  // 23 Dec 2026: lighter video (960 px, same look, ~1.8 Mbit/s, starts streaming at once); the picture shows first, the video loads after the sign-in form; on a slow or data-saving connection only the picture, the button plays it
+  A.innerHTML = '<div class="ld4V"><video muted loop playsinline preload="none" poster="login.jpg" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Play video">▶</button></div>';
+  var vd = A.querySelector("video"), pb = A.querySelector(".ld4P"), SRC = "login.mp4?v=3"; vd.muted = true;
+  var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, cn = navigator.connection || {}, slow = !!cn.saveData || /(^|-)2g|3g/.test(cn.effectiveType || "") || (cn.downlink && cn.downlink < 1.2);
+  var go = function(){ if(!vd.src) vd.src = SRC; try{ var pr = vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); if(pr) pr.catch(function(){ pb.textContent = "▶"; }); }catch(e){} };
+  if(!still && !slow) setTimeout(function(){ if(document.body.contains(vd)) go(); }, 900);
+  pb.onclick = function(){ if(vd.paused){ go(); } else { vd.pause(); pb.textContent = "▶"; pb.setAttribute("aria-label", "Play video"); } };
   if(yldDark()) gate.classList.add("yqDk");
   var bar = document.createElement("div"); bar.className = "ld4Bar"; bar.innerHTML = '<div class="ld4Lg">' + LOGO_Q + '</div><button type="button" class="ld4T" aria-label="Light or dark"></button>';
   yld4Toggle(bar); gate.appendChild(bar); }
@@ -7728,7 +7736,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-130136", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-142353", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
