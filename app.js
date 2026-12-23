@@ -398,6 +398,26 @@ function yqCamEnhance(){ var f = document.getElementById("f_files"); if(!f || f.
 (function(){ var st = document.createElement("style"); st.textContent = ".yqcam{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:2px 0 10px}.yqcamb{border:0;border-radius:12px;padding:12px 16px;font:800 14px Manrope,system-ui,sans-serif;color:#fff;background:linear-gradient(135deg,#4c8a2a,#2F5A1A);box-shadow:0 6px 16px rgba(47,90,26,.3);cursor:pointer}.yqcamn{font-size:12px;color:#6b7a60}.yqcamt{display:flex;flex-wrap:wrap;gap:8px;width:100%}.yqcamt .ph{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.2)}.yqcamt .ph img{width:100%;height:100%;object-fit:cover}.yqcamt .ph b{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font:700 13px/20px sans-serif;text-align:center;cursor:pointer}";
   (document.head || document.documentElement).appendChild(st);
   try{ new MutationObserver(function(){ yqCamEnhance(); }).observe(document.documentElement, {childList: true, subtree: true}); }catch(e){ setInterval(yqCamEnhance, 800); } })();
+/* 23 Dec 2026 · Camera for every photo field on Android phones and in the YQI phone app: the phone's picker there often has no camera, so tapping a photo field asks Take photo or Choose file. PC and iPhone unchanged. */
+(function(){
+  var andr = /Android/i.test(navigator.userAgent), pass = false, tmp = null;
+  function want(inp){ if(pass || !inp || inp.tagName !== "INPUT" || inp.type !== "file" || inp.disabled || inp.hasAttribute("capture") || inp.hasAttribute("data-nosnap") || /^yc/.test(inp.id || "")) return false;
+    if(!(window.YQNATIVE || andr)) return false; var a = (inp.getAttribute("accept") || "").toLowerCase(); return !a || a.indexOf("image") >= 0; }
+  function put(inp, f){ try{ var dt = new DataTransfer(); dt.items.add(f); inp.files = dt.files; }catch(e){ return; } inp.dispatchEvent(new Event("input", {bubbles: true})); inp.dispatchEvent(new Event("change", {bubbles: true})); }
+  function close(){ var w = document.getElementById("yqSnapS"); if(w) w.remove(); }
+  function sheet(inp){ close(); var w = document.createElement("div"); w.id = "yqSnapS";
+    w.innerHTML = '<div class="yqsnb"><b>Add photo</b><button type="button" class="yqsn1" data-k="cam">📷 Take photo</button><button type="button" class="yqsn2" data-k="file">🖼 Choose file</button><button type="button" class="yqsn3" data-k="x">Cancel</button></div>';
+    w.addEventListener("click", function(e){ var b = e.target.closest ? e.target.closest("button") : null, k = b ? b.getAttribute("data-k") : (e.target === w ? "x" : ""); if(!k) return; close();
+      if(k === "cam"){ if(tmp) tmp.remove(); var c = tmp = document.createElement("input"); c.type = "file"; c.accept = "image/*"; c.setAttribute("capture", "environment"); c.style.display = "none";
+        c.addEventListener("change", function(ev){ ev.stopPropagation(); var f = c.files && c.files[0]; c.remove(); tmp = null; if(f) put(inp, f); }); (document.querySelector("dialog[open]") || document.body).appendChild(c); pass = true; try{ c.click(); }finally{ pass = false; } }
+      else if(k === "file"){ pass = true; try{ inp.click(); }finally{ pass = false; } } });
+    (document.querySelector("dialog[open]") || document.body).appendChild(w); }
+  document.addEventListener("click", function(e){ if(pass) return; var t = e.target, inp = null; if(!t || !t.tagName) return;
+    if(t.tagName === "INPUT") inp = t; else { var lb = t.closest ? t.closest("label") : null; if(lb) inp = lb.control || lb.querySelector('input[type="file"]'); }
+    if(!want(inp)) return; e.preventDefault(); e.stopPropagation(); sheet(inp); }, true);
+  var st = document.createElement("style"); st.textContent = "#yqSnapS{position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,8,.45);display:flex;align-items:flex-end;justify-content:center}#yqSnapS .yqsnb{width:100%;max-width:480px;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;font-family:Manrope,system-ui,sans-serif;box-shadow:0 -8px 28px rgba(0,0,0,.2)}#yqSnapS b{font-size:15px;color:#1d2a17;text-align:center}#yqSnapS button{min-height:50px;border-radius:12px;font:800 15px Manrope,system-ui,sans-serif;cursor:pointer}#yqSnapS .yqsn1{border:0;color:#fff;background:linear-gradient(135deg,#4c8a2a,#2F5A1A)}#yqSnapS .yqsn2{border:1.5px solid #2F5A1A;color:#2F5A1A;background:#fff}#yqSnapS .yqsn3{border:0;background:transparent;color:#6b7a60}html.yqdk #yqSnapS .yqsnb{background:#16201a}html.yqdk #yqSnapS b{color:#e8f0e0}html.yqdk #yqSnapS .yqsn2{background:transparent;color:#CBEA7A;border-color:#CBEA7A}";
+  (document.head || document.documentElement).appendChild(st);
+})();
 // ---------- Sign-in screen helpers ----------
 function hideGate(){ gate.style.display = "none"; }
 function msg(t, bad){ var m = $("yqMsg"); if(m){ m.textContent = t || ""; m.className = "msg " + (bad ? "bad" : "ok"); } }
@@ -7737,7 +7757,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-150009", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-155035", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
