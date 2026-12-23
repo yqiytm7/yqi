@@ -6967,6 +6967,7 @@ var YLD_CSS = `
 #yqiGate.yqL4 .ldArt{order:2;animation:ld4V .9s .15s cubic-bezier(.2,.9,.3,1) both}
 #yqiGate.yqL4 .ld4V{position:relative;width:min(36vw,480px,calc((100vh - 120px) * .8));min-width:300px;aspect-ratio:4/5;border-radius:26px;overflow:hidden;background:#080b07;box-shadow:0 34px 80px rgba(10,30,8,.28),0 0 0 1px var(--line);animation:ld4Fl 7s 1s ease-in-out infinite}
 #yqiGate.yqL4 .ld4V video{width:100%;height:100%;object-fit:cover;display:block}
+#yqiGate .ld4V .ld4P{opacity:0;transition:opacity .2s}#yqiGate .ld4V:hover .ld4P,#yqiGate .ld4V .ld4P:focus-visible,#yqiGate .ld4V.ld4Pz .ld4P{opacity:1}
 #yqiGate.yqL4 .ld4P{position:absolute;right:12px;bottom:12px;margin:0;width:34px;height:34px;padding:0;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border:1px solid rgba(255,255,255,.25);cursor:pointer}
 @media(min-width:861px) and (max-height:820px){
  #yqiGate.yqL4 .bx{padding:22px 40px 14px}
@@ -7265,11 +7266,14 @@ function yld7Panel(){ var P = document.createElement("div"); P.className = "ld7B
 function yldDark(){ var v = lsGet("yqi_ldt"); if(v) return v === "d"; return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
 function yld4(A){
   // 23 Dec 2026: lighter video (960 px, same look, ~1.8 Mbit/s, starts streaming at once); the picture shows first, the video loads after the sign-in form; on a slow or data-saving connection only the picture, the button plays it
-  A.innerHTML = '<div class="ld4V"><video muted loop playsinline preload="none" poster="login.jpg" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Play video">▶</button></div>';
+  A.innerHTML = '<div class="ld4V"><video muted loop playsinline autoplay preload="auto" poster="login.jpg" aria-hidden="true"></video><button type="button" class="ld4P" aria-label="Play video">▶</button></div>';
   var vd = A.querySelector("video"), pb = A.querySelector(".ld4P"), SRC = "login.mp4?v=3"; vd.muted = true;
   var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, cn = navigator.connection || {}, slow = !!cn.saveData || /(^|-)2g|3g/.test(cn.effectiveType || "") || (cn.downlink && cn.downlink < 1.2);
-  var go = function(){ if(!vd.src) vd.src = SRC; try{ var pr = vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); if(pr) pr.catch(function(){ pb.textContent = "▶"; }); }catch(e){} };
-  if(!still && !slow) setTimeout(function(){ if(document.body.contains(vd)) go(); }, 900);
+  var box = A.querySelector(".ld4V"), mark = function(){ box.classList.toggle("ld4Pz", vd.paused); };
+  var go = function(){ if(!vd.src) vd.src = SRC; try{ var pr = vd.play(); pb.textContent = "❚❚"; pb.setAttribute("aria-label", "Pause video"); if(pr) pr.catch(function(){ pb.textContent = "▶"; mark(); }); }catch(e){} };
+  vd.addEventListener("play", mark); vd.addEventListener("pause", mark);
+  // 23 Dec 2026: the video starts as soon as the page opens (only a data-saving phone keeps the picture)
+  if(!cn.saveData) go(); else mark();
   pb.onclick = function(){ if(vd.paused){ go(); } else { vd.pause(); pb.textContent = "▶"; pb.setAttribute("aria-label", "Play video"); } };
   if(yldDark()) gate.classList.add("yqDk");
   var bar = document.createElement("div"); bar.className = "ld4Bar"; bar.innerHTML = '<div class="ld4Lg">' + LOGO_Q + '</div><button type="button" class="ld4T" aria-label="Light or dark"></button>';
@@ -7340,7 +7344,7 @@ function yld9Css(){ if($("yld9Css")) return; var st = document.createElement("st
   var R = [
    " .ld4T{display:none}",
    " .bx{position:absolute;inset:0;max-width:none;min-height:560px;padding:0;margin:0;display:block}",
-   " .ld4Bar{left:8vw;right:9vw;top:calc(var(--u)*18)}",
+   " .ld4Bar{left:calc(var(--u)*26);right:calc(var(--u)*26);top:calc(var(--u)*16)}",
    " .ld8Br .ld4Lg{width:calc(var(--u)*48)!important;height:calc(var(--u)*48)!important;border-radius:calc(var(--u)*12)}",
    " .ld8Br .ld4Lg img{width:calc(var(--u)*38)!important}",
    " .ld8Nm b{font-size:calc(var(--u)*22)}",
@@ -7373,7 +7377,7 @@ function yld9Css(){ if($("yld9Css")) return; var st = document.createElement("st
    " .ld4Alt svg{width:calc(var(--u)*15);height:calc(var(--u)*15)}",
    " .ld4More{display:flex;flex-direction:column;align-items:center;margin-top:calc(var(--u)*24);animation:none}",
    " .ld4More #yqDesk{margin:0!important;width:auto!important;height:calc(var(--u)*40);flex:0 0 auto!important;padding:0 calc(var(--u)*18)!important;border-radius:calc(var(--u)*8);background:var(--soft)!important;border:0!important;color:var(--ink)!important;font-size:calc(var(--u)*15)!important}",
-   " .ld8Ft{left:28.3%;right:auto;transform:translateX(-50%);white-space:nowrap}"
+   " .ld8Ft{left:0;right:0;transform:none;text-align:center;white-space:nowrap}"
   ];
   st.textContent = "@media (min-width:900px){" + R.map(function(r){ return q + r; }).join("") + "}";
   document.head.appendChild(st); }
@@ -7757,7 +7761,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261223-155035", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261223-180848", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
