@@ -145,10 +145,10 @@ var LOGO_Q0 = LOGO_Q;
   LOGO_Q = W; window.YQ_LOGO_Q = W;
   // anything drawn from an old copy (or the QA screen, chat and other parts) still holding the normal logo picture: swap it before the screen paints
   function fix(root){ try{
-    var ls = root.querySelectorAll("img.yqlogo, img[src='icon-192.png'], img[src$='/icon-192.png']");
+    var ls = root.querySelectorAll("img.yqlogo, img[src='icon-192.png'], img[src$='/icon-192.png']" + (root.host && root.host.classList.contains("yqsr") ? ", img.logo" : ""));
     for(var i = 0; i < ls.length; i++){ var im = ls[i]; if(im.closest && im.closest(NOPRINT)) continue;
-      if(im.classList.contains("yqlogo")) im.outerHTML = W; else if(im.getAttribute("src").indexOf("yqi-winter") < 0) im.src = src; }
-    var hs = root.querySelectorAll(".yqa-host"); for(var j = 0; j < hs.length; j++) watch(hs[j].shadowRoot);
+      if(im.classList.contains("yqlogo")) im.outerHTML = W; else if((im.getAttribute("src") || "").indexOf("yqi-winter") < 0){ im.src = src; im.style.borderRadius = "24%"; im.style.objectFit = "cover"; im.style.padding = "0"; im.style.background = "none"; } }
+    var hs = root.querySelectorAll(".yqa-host, .yqsr"); for(var j = 0; j < hs.length; j++) watch(hs[j].shadowRoot);
     var fs = root.querySelectorAll("iframe"); for(var k = 0; k < fs.length; k++) frm(fs[k]);
   }catch(e){} }
   // pages that open in a frame (Inspection Summary and others): their logo picture shows the winter logo on screen; printing keeps the normal logo
@@ -7901,7 +7901,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-000437", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-000945", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
