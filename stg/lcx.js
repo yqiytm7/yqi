@@ -196,7 +196,7 @@ function findSyms(g,lines){const th=med(lines.map(l=>l.h))||12;
    for(let i=0;i<W*H;i++)hs[d[i*4]]++;let sum=0,sB=0,wB=0,mx=0,thr=128;for(let i=0;i<256;i++)sum+=i*hs[i];for(let i=0;i<256;i++){wB+=hs[i];if(!wB)continue;const wF=W*H-wB;if(!wF)break;sB+=i*hs[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>mx){mx=v;thr=i}}
    const ink=new Uint8Array(W*H);for(let i=0;i<W*H;i++)ink[i]=d[i*4]<=thr?1:0;
    const bm=symNorm(ink,W,{x0:0,y0:0,x1:W-1,y1:H-1}),k=symClass(bm,W/H),t=T[k.j],sure=k.s<2.8&&(k.s2-k.s>.12||T[k.j2].c===t.c&&T[k.j2].k===t.k);
-   out.push({b:{...b},bm,dt:k.dt,n:t.n,c:t.c,k:t.k,sure,s:k.s})}}
+   let f=null;try{f=symFeat(g,b)}catch(e){}out.push({b:{...b},bm,dt:k.dt,n:t.n,c:t.c,k:t.k,sure,s:k.s,f})}}
  return out}
 const ovl=(a,b)=>{const ix=Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)),iy=Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));return ix*iy/Math.max(1,(a.x1-a.x0)*(a.y1-a.y0))};
 function blocksOf(lines,syms){const it=[...lines.map(l=>({b:l.b,h:l.h||cH(l.b),l})),...syms.map(s=>({b:s.b,h:cH(s.b)*.6,s}))],n=it.length,P=it.map((_,i)=>i),f=a=>{while(P[a]!==a)a=P[a]=P[P[a]];return a};
@@ -228,6 +228,7 @@ function joinFix(LA,LB,mt){const mA=new Set(),mB=new Set(),out=[];
  for(const i of mt.ua){const a=LA[i];for(const j of LB.keys()){const b=LB[j];if(b.cn.length<=a.cn.length)continue;const r=align(a.cn,b.cn);if(r.lcs>=a.cn.length&&a.cn.every(t=>b.cn.includes(t))){mA.add(i);out.push(['A',i,j]);break}}}
  for(const j of mt.ub){const b=LB[j];for(const i of LA.keys()){const a=LA[i];if(a.cn.length<=b.cn.length)continue;const r=align(b.cn,a.cn);if(r.lcs>=b.cn.length&&b.cn.every(t=>a.cn.includes(t))){mB.add(j);out.push(['B',j,i]);break}}}
  return{ua:mt.ua.filter(i=>!mA.has(i)),ub:mt.ub.filter(j=>!mB.has(j)),out}}
+const KNOWN=t=>FIBERS.has(ALIAS[t]||t)||CARE.has(t)||COUNTRIES.has(ALIAS[t]||t)||isSize(t);
 const kindOf=(t,line)=>isSize(t)&&(line.length<=3||line.includes('SIZE'))?'SIZE':isNum(t)?(/%/.test(t)||line.some(x=>FIBERS.has(ALIAS[x]||x))?'FIBER':'NUMBER'):FIBERS.has(ALIAS[t]||t)?'FIBER':COUNTRIES.has(ALIAS[t]||t)||line[0]==='@ORIGIN'?'ORIGIN':CARE.has(t)?'CARE':'TEXT';
 const SURE=85;
 /* read one word again, closer: both photos, the word's own area made bigger */
@@ -248,6 +249,8 @@ async function compare(A,B,opt={}){const step=opt.step||(()=>{});const LA=prepLi
    diffs.push({x,y,ta:x!==null?cfA(x):null,tb:y!==null?cfB(y):null})}
   /* a word gone and a word come at the same place is one changed word */
   for(let z=0;z<diffs.length-1;z++){const u=diffs[z],v=diffs[z+1];if(u.y===null&&v.x===null&&u.x!==null&&v.y!==null){u.y=v.y;u.tb=v.tb;diffs.splice(z+1,1)}else if(u.x===null&&v.y===null&&u.y!==null&&v.x!==null){u.x=v.x;u.ta=v.ta;diffs.splice(z+1,1)}}
+  /* round 2: the same letters with a space more or less (a word split or joined by the reader) is the same line */
+  if(diffs.length&&a.cn.join('')===b.cn.join(''))diffs.length=0;
   if(!diffs.length){items.push({st:'same',a:a.l,b:b.l});continue}
   const realD=diffs.filter(d=>!((d.x===null||d.y===null)&&((d.x||d.y).length===1&&!isNum(d.x||d.y)&&!isSize(d.x||d.y))));
   /* many words different on one line = misread photo, not a print change; another alphabet read two ways = unsure */
@@ -258,6 +261,12 @@ async function compare(A,B,opt={}){const step=opt.step||(()=>{});const LA=prepLi
    const tiny=t=>t!==null&&t.length===1&&!isNum(t)&&!isSize(t)&&kd==='TEXT';if((d.x===null&&tiny(d.y))||(d.y===null&&tiny(d.x)))continue;
    /* the same digits on both lines, only a letter glued on or split off: a reading slip, not a number change */
    const dg=t=>t?t.replace(/\D/g,''):'';if(dg(a.cn.join(''))===dg(b.cn.join(''))&&dg(a.cn.join('')).length&&/\d/.test((d.x||'')+(d.y||''))){kinds.add(kd);why.push((d.x!==null?d.x:'—')+' → '+(d.y!==null?d.y:'—'));if(st!=='diff')st='eye';continue}
+   /* round 2: a word cut at the start or end of the line (label edge, fold) or a stray 1-2 letter word: not sure */
+   const nearSide=(t,R)=>!!(t&&t.b&&R&&R.w&&(t.b.x0<=R.w*.04||t.b.x1>=R.w*.96));
+   const shortT=d.x!==null&&d.y!==null?(d.x.length<d.y.length?d.ta:d.tb):null,shortR=d.x!==null&&d.y!==null?(d.x.length<d.y.length?A:B):null;
+   const edge=(d.x!==null&&d.y!==null&&d.x!==d.y&&!isSize(d.x)&&!isSize(d.y)&&Math.abs(d.x.length-d.y.length)>=2&&(d.x.startsWith(d.y)||d.x.endsWith(d.y)||d.y.startsWith(d.x)||d.y.endsWith(d.x))&&nearSide(shortT,shortR));
+   const stray=(d.x===null||d.y===null)&&(d.x||d.y).length<=2&&!/\d/.test(d.x||d.y)&&!KNOWN(d.x||d.y);
+   if(edge||stray){kinds.add(kd);why.push((d.x!==null?d.x:'—')+' → '+(d.y!==null?d.y:'—'));if(st!=='diff')st='eye';continue}
    let ok=(d.ta?sure(d.ta):true)&&(d.tb?sure(d.tb):true)&&!(lowA||lowB)&&!messy&&!(mixed&&!(d.ta&&d.tb&&d.ta.c>=92&&d.tb.c>=92&&a.sc===b.sc))&&!(doubt&&!((d.ta?d.ta.c>=93:true)&&(d.tb?d.tb.c>=93:true)));
    /* read both words again, closer, before calling it */
    if(d.ta&&d.tb&&d.ta.b&&d.tb.b&&a.sc==='lat'&&b.sc==='lat'){const ra=await reread(A,d.ta.b,cH(d.ta.b)),rb=await reread(B,d.tb.b,cH(d.tb.b));const na=canon([{k:ra.t}])[0]||ra.t,nb=canon([{k:rb.t}])[0]||rb.t;
@@ -275,7 +284,7 @@ async function compare(A,B,opt={}){const step=opt.step||(()=>{});const LA=prepLi
   jf.ua=jf.ua.filter(i=>!ui.has(i));jf.ub=jf.ub.filter(j=>!uj.has(j))}
  for(const[s,i,j]of jf.out)items.push({st:'same',a:s==='A'?LA[i].l:LA[j].l,b:s==='A'?LB[j].l:LB[i].l,note:'line split or joined'});
  /* lines on one side only */
- const KNOWN=t=>FIBERS.has(ALIAS[t]||t)||CARE.has(t)||COUNTRIES.has(ALIAS[t]||t)||isSize(t);
+
  /* a line of short, weakly read marks only (a symbol or a fold read as letters) is photo noise, not a printed line */
  const noise=l=>l.tk.every(t=>t.k.length<=3&&!/\d/.test(t.k)&&!KNOWN(t.k))&&l.c<88;
  const realL=l=>!noise(l)&&(l.tk.some(t=>t.k.length>=2&&/[\p{L}\p{N}]/u.test(t.k)&&t.c>=50)||l.tk.some(t=>isNum(t.k)||isSize(t.k)));
@@ -297,13 +306,15 @@ async function compare(A,B,opt={}){const step=opt.step||(()=>{});const LA=prepLi
  for(const[a,f]of left){if(!realL(a))continue;const kd=lostA.has(a.blk)?'LABEL':kindOf(a.cn.find(t=>t.length>=2)||a.cn[0],a.cn);items.push({st:sureL(a,A)&&goneSure(a,B,f)?'missing':'eye',a:a.l,kinds:[kd==='LABEL'?'MISSING_LABEL':kd],why:[a.l.w.map(w=>w.t).join(' ')]})}
  for(const[b,f]of leftB){const kd=lostB.has(b.blk)?'LABEL':kindOf(b.cn.find(t=>t.length>=2)||b.cn[0],b.cn);items.push({st:sureL(b,B)&&goneSure(b,A,f)?'extra':'eye',b:b.l,kinds:[kd==='LABEL'?'EXTRA_LABEL':kd],why:[b.l.w.map(w=>w.t).join(' ')]})}
  /* care symbols, row by row in order (ISO order counts) */
- const sy=symCmp(A,B,pa,doubt||lowA||lowB);items.push(...sy);
+ const sy=await symCmp(A,B,pa,doubt||lowA||lowB);items.push(...sy);
  /* verdict */
  const bad=items.filter(x=>['diff','missing','extra'].includes(x.st)),eye=items.filter(x=>x.st==='eye');
  const lowQ=A.q.low||B.q.low;const reasons=new Set();bad.forEach(x=>(x.kinds||[]).forEach(k=>reasons.add(k)));
  let verdict=bad.length?'fail':eye.length||lowQ?'eye':'pass';
  if(lowQ)reasons.add('LOW_CLARITY');if(verdict==='eye')eye.forEach(x=>(x.kinds||[]).forEach(k=>reasons.add('UNSURE_'+k)));
  if(!LA.length)verdict=bad.length?verdict:'eye',reasons.add('NO_TEXT');
+ /* round 2: one label per photo. A photo that seems to hold several labels is not judged: retake it with one label */
+ if(A.blocks.length>=5||B.blocks.length>=5){items.push({st:'eye',kinds:['MULTI_LABEL'],why:['More than one label seems to be in the '+(B.blocks.length>=5?'production':'sample')+' photo. Take one label per photo.']});if(verdict!=='fail'){verdict='eye';reasons.clear()}reasons.add('MULTI_LABEL')}
  return{verdict,reasons:[...reasons],items,nA:LA.length,nB:LB.length,pairs:pa.size,blocksA:A.blocks.length,blocksB:B.blocks.length}}
 
 /* how one photo maps onto the other, from the lines found on both (least squares, outliers dropped) */
@@ -313,15 +324,24 @@ function fitT(P0){let P=P0.map(([a,b])=>[cX(a),cY(a),cX(b),cY(b)]);const solve=P
 const mapB=(T,b)=>{const pts=[[b.x0,b.y0],[b.x1,b.y0],[b.x0,b.y1],[b.x1,b.y1]].map(([x,y])=>[T.x[0]*x+T.x[1]*y+T.x[2],T.y[0]*x+T.y[1]*y+T.y[2]]);return{x0:Math.min(...pts.map(p=>p[0])),y0:Math.min(...pts.map(p=>p[1])),x1:Math.max(...pts.map(p=>p[0])),y1:Math.max(...pts.map(p=>p[1]))}};
 const symKey=s=>s.sure?s.c+':'+s.k:null;
 function symRows(R){const rows=[];for(const s of R.syms.slice().sort((p,q)=>cY(p.b)-cY(q.b))){const r=rows.find(r=>r.blk===s.blk&&Math.abs(r.cy-cY(s.b))<.5*cH(s.b));if(r)r.m.push(s);else rows.push({cy:cY(s.b),blk:s.blk,m:[s]})}rows.forEach(r=>r.m.sort((p,q)=>p.b.x0-q.b.x0));return rows}
-function symCmp(A,B,pa,dbt){const RA=symRows(A),RB=symRows(B),out=[],usedB=new Set();
- const eq=(a,b)=>(a.sure&&b.sure)?(a.c===b.c&&a.k===b.k):symDist(a.bm,a.dt,b.bm,b.dt)<2.3;
+async function symCmp(A,B,pa,dbt){const RA=symRows(A),RB=symRows(B),out=[],usedB=new Set();
+ /* round 2: pair symbols by their outline family (tub, triangle, square, iron, circle); what is inside is checked after pairing */
+ const dd=(a,b)=>symDist(a.bm,a.dt,b.bm,b.dt),FAM={wash:'Washing symbol',bleach:'Bleach symbol',tumble:'Tumble dry symbol',dry:'Drying symbol',iron:'Iron symbol',pro:'Dry / wet clean symbol'},nm=a=>FAM[a.c]||'Care symbol';
+ const eq=(a,b)=>(a.sure&&b.sure)?a.c===b.c:dd(a,b)<2.3;
+ /* the whole photo can make every shape a little thicker or thinner: measure that once and take it out */
+ const mfs=v=>{const x=v.filter(s=>s.f).map(s=>s.f.mfill).sort((p,q)=>p-q);return x.length?x[x.length>>1]:0},ga=mfs(A.syms),gb=mfs(B.syms),gf=ga&&gb?gb/ga:1;
+ const pairSt=async(a,b)=>{const ins=await symInside(a,b,gf),d0=dd(a,b);
+  if(ins&&!ins.unk)return{st:ins.sure&&!dbt&&a.c===b.c?'diff':'eye',sa:a,sb:b,kinds:['SYMBOL'],why:[nm(a)+': '+ins.why.join(', ')]};
+  if(ins&&ins.unk){if(a.n===b.n&&d0<.6)return{st:'same',sa:a,sb:b};return{st:'eye',sa:a,sb:b,kinds:['SYMBOL'],why:[nm(a)+': '+(ins.why||['not read for sure']).join(', ')]}}
+  if(a.n!==b.n&&a.sure&&b.sure&&d0>1.2)return{st:'eye',sa:a,sb:b,kinds:['SYMBOL'],why:[a.n+' → '+b.n]};
+  return{st:'same',sa:a,sb:b}};
  for(const ra of RA){let bj=-1,bs=-1;RB.forEach((rb,j)=>{if(usedB.has(j))return;let s=0;for(const a of ra.m)if(rb.m.some(b=>eq(a,b)))s++;s+=(pa.get(ra.blk)===rb.blk?.5:0);if(s>bs){bs=s;bj=j}});
   if(bj<0||bs<1){ra.m.forEach(a=>out.push({st:'eye',sa:a,kinds:['SYMBOL'],why:[a.n]}));continue}
   usedB.add(bj);const rb=RB[bj],m=ra.m.length,n=rb.m.length,L=Array.from({length:m+1},()=>new Int16Array(n+1));
   for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)L[i][j]=eq(ra.m[i],rb.m[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
-  let i=0,j=0;const la=[],lb=[];while(i<m||j<n){if(i<m&&j<n&&eq(ra.m[i],rb.m[j])){out.push({st:'same',sa:ra.m[i],sb:rb.m[j]});i++;j++}else if(j<n&&(i===m||L[i][j+1]>=L[i+1][j])){lb.push(rb.m[j]);j++}else{la.push(ra.m[i]);i++}}
+  let i=0,j=0;const la=[],lb=[];while(i<m||j<n){if(i<m&&j<n&&eq(ra.m[i],rb.m[j])&&L[i][j]===L[i+1][j+1]+1){out.push(await pairSt(ra.m[i],rb.m[j]));i++;j++}else if(j<n&&(i===m||L[i][j+1]>=L[i+1][j])){lb.push(rb.m[j]);j++}else{la.push(ra.m[i]);i++}}
   /* the same symbols in another order */
-  const used=new Set();for(const a of la){const k=lb.findIndex((b,x)=>!used.has(x)&&eq(a,b));if(k>=0){used.add(k);out.push({st:a.sure&&lb[k].sure&&!dbt?'diff':'eye',sa:a,sb:lb[k],kinds:['SYMBOL_ORDER'],why:['order: '+a.n]});a._u=1}}
+  const used=new Set();for(const a of la){const k=lb.findIndex((b,x)=>!used.has(x)&&eq(a,b)&&!a._u);if(k>=0){const ps=await pairSt(a,lb[k]);if(ps.st==='same'){used.add(k);out.push({st:a.sure&&lb[k].sure&&!dbt?'diff':'eye',sa:a,sb:lb[k],kinds:['SYMBOL_ORDER'],why:['order: '+a.n]});a._u=1}}}
   const ra2=la.filter(a=>!a._u),rb2=lb.filter((b,x)=>!used.has(x));
   for(let q=0;q<Math.max(ra2.length,rb2.length);q++){const a=ra2[q],b=rb2[q];if(a&&b)out.push({st:!dbt&&a.sure&&b.sure?'diff':'eye',sa:a,sb:b,kinds:['SYMBOL'],why:[a.n+' → '+b.n]});else if(a)out.push({st:a.sure&&!dbt?'missing':'eye',sa:a,kinds:['SYMBOL'],why:[a.n]});else out.push({st:b.sure&&!dbt?'extra':'eye',sb:b,kinds:['SYMBOL'],why:[b.n]})}}
  RB.forEach((rb,j)=>{if(usedB.has(j))return;rb.m.forEach(b=>out.push({st:'eye',sb:b,kinds:['SYMBOL'],why:[b.n]}))});
@@ -354,5 +374,62 @@ async function check(srcA,srcB,opt={}){const T=opt.timeout||150000,t0=Date.now()
 const scriptsOf=A=>new Set(A.lines.map(l=>l.sc).filter(s=>s!=='lat'));
 /* let go of the other-alphabet readers after a check (phone memory); the English reader stays ready */
 function free(){for(const k of Object.keys(OCRW)){if(k==='eng')continue;const p=OCRW[k];delete OCRW[k];Promise.resolve(p).then(w=>w&&w.terminate&&w.terminate()).catch(()=>{})}}
-root.YQLC={E,free,zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
+/* ===== round 2 (23 Dec 2026): read inside a care symbol, as in the care symbols reference: dots, a number (30/40/60/95), a letter (P/F/W),
+   bars under the shape (mild / very mild) and a cross (do not). Two symbols with the same outline but other insides are different symbols. ===== */
+function symFeat(g,b){const h=b.y1-b.y0,w=b.x1-b.x0;if(h<6||w<6)return null;
+ const box={x0:Math.max(0,b.x0-.12*w),y0:Math.max(0,b.y0-.08*h),x1:Math.min(g.width,b.x1+.12*w),y1:Math.min(g.height,b.y1+.5*h)};
+ const s=Math.max(1,Math.min(4,110/Math.max(1,h))),W=Math.max(4,Math.round((box.x1-box.x0)*s)),H=Math.max(4,Math.round((box.y1-box.y0)*s)),o=mkC(W,H),x=ctx2(o);
+ x.imageSmoothingEnabled=true;x.drawImage(g,box.x0,box.y0,box.x1-box.x0,box.y1-box.y0,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+ const hs=new Uint32Array(256);for(let i=0;i<W*H;i++)hs[d[i*4]]++;let sum=0,sB=0,wB=0,mx=0,thr=128;for(let i=0;i<256;i++)sum+=i*hs[i];
+ for(let i=0;i<256;i++){wB+=hs[i];if(!wB)continue;const wF=W*H-wB;if(!wF)break;sB+=i*hs[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>mx){mx=v;thr=i}}
+ let f0=0,n0=0,f1=0,n1=0;const ink=new Uint8Array(W*H);for(let i=0;i<W*H;i++){const v=d[i*4];if(v<=thr){ink[i]=1;f0+=v;n0++}else{f1+=v;n1++}}const contrast=(n1?f1/n1:255)-(n0?f0/n0:0);let mid=0;for(let i=0;i<W*H;i++){const v=d[i*4];if(v>thr-contrast*.35&&v<thr+contrast*.35)mid++}mid/=W*H;
+ /* connected parts (8 ways) */
+ const lab=new Int32Array(W*H).fill(-1),C=[];const st=[];for(let i=0;i<W*H;i++){if(!ink[i]||lab[i]>=0)continue;const c={x0:1e9,y0:1e9,x1:-1,y1:-1,n:0,i:C.length};lab[i]=c.i;st.push(i);
+  while(st.length){const p=st.pop(),py=(p/W)|0,px=p-py*W;c.n++;if(px<c.x0)c.x0=px;if(px>c.x1)c.x1=px;if(py<c.y0)c.y0=py;if(py>c.y1)c.y1=py;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const qx=px+dx,qy=py+dy;if(qx<0||qy<0||qx>=W||qy>=H)continue;const q=qy*W+qx;if(ink[q]&&lab[q]<0){lab[q]=c.i;st.push(q)}}}C.push(c)}
+ if(!C.length)return null;const M=C.reduce((p,q)=>(q.x1-q.x0)*(q.y1-q.y0)>(p.x1-p.x0)*(p.y1-p.y0)?q:p),MH=M.y1-M.y0+1,MW=M.x1-M.x0+1;
+ const noise=Math.max(3,MH*.035);
+ let dots=0,bars=0,rings=0;const gl=[],strokes=[];
+ for(const c of C){if(c===M)continue;const ch=c.y1-c.y0+1,cw=c.x1-c.x0+1;if(ch<noise&&cw<noise)continue;
+  const cy=(c.y0+c.y1)/2,cx=(c.x0+c.x1)/2;
+  if(c.y0>M.y1-MH*.04&&cw>=MW*.45&&ch<=MH*.16){bars++;continue}
+  if(cx<M.x0||cx>M.x1||cy<M.y0||cy>M.y1)continue;
+  if(ch>=MH*.42&&cw>=MW*.3){rings++;continue}
+  const fill=c.n/(ch*cw),ar=cw/ch;if(ch<=MH*.2&&ar>=.55&&ar<=1.8&&fill>=.5){dots++;continue}
+  if(ch>=MH*.12){if((ar>=3.5||ar<=.28)&&fill<.75){strokes.push(ar>=3.5?'h':'v');continue}if(fill<.3&&ch>=MH*.25&&cw>=MW*.18){strokes.push('d');continue}gl.push(c)}}
+ strokes.sort();
+ /* each number or letter part as a small 16x16 picture, to compare shapes when reading is unsure */
+ gl.sort((p,q)=>p.x0-q.x0);const gbm=gl.map(c=>{const cw=c.x1-c.x0+1,ch=c.y1-c.y0+1,k=15/Math.max(cw,ch),o=new Uint8Array(256),ox=(16-Math.round(cw*k))>>1,oy=(16-Math.round(ch*k))>>1;for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.i){const X=ox+Math.floor((x-c.x0)*k),Y=oy+Math.floor((y-c.y0)*k);if(X>=0&&Y>=0&&X<16&&Y<16)o[Y*16+X]=1}return o});
+ /* bars may touch the outline at the bottom: count long ink rows below the shape's body */
+ if(!bars){let inb=false;for(let y=Math.round(M.y1-MH*.22);y<=M.y1;y++){let run=0,mr=0;for(let q=M.x0;q<=M.x1;q++){if(ink[y*W+q]&&lab[y*W+q]===M.i){run++;if(run>mr)mr=run}else run=0}const on=mr>=MW*.8;if(on&&!inb)bars++;inb=on}bars=Math.max(0,bars-1)}
+ /* a cross: ink along both corner-to-corner lines of the shape */
+ const diag=(ax,ay,bx,by)=>{let k=0,n=0;for(let t=.12;t<=.88;t+=.02){const px=Math.round(ax+(bx-ax)*t),py=Math.round(ay+(by-ay)*t);n++;let hit=0;for(let dy=-2;dy<=2&&!hit;dy++)for(let dx=-2;dx<=2&&!hit;dx++){const qx=px+dx,qy=py+dy;if(qx>=0&&qy>=0&&qx<W&&qy<H&&ink[qy*W+qx])hit=1}k+=hit}return k/n};
+ const cross=diag(M.x0,M.y0,M.x1,M.y1)>=.85&&diag(M.x1,M.y0,M.x0,M.y1)>=.85;
+ const g0=gl.length?{x0:Math.min(...gl.map(c=>c.x0)),y0:Math.min(...gl.map(c=>c.y0)),x1:Math.max(...gl.map(c=>c.x1)),y1:Math.max(...gl.map(c=>c.y1))}:null;
+ /* the glyph area as a small picture with the outline taken out, for reading the number or letter */
+ let gc=null;if(g0){const gw=g0.x1-g0.x0+1,gh=g0.y1-g0.y0+1,k=Math.min(3,Math.max(1,48/gh)),P=10;gc=mkC(Math.round(gw*k)+2*P,Math.round(gh*k)+2*P);const gx=ctx2(gc);gx.fillStyle='#fff';gx.fillRect(0,0,gc.width,gc.height);
+  const im=gx.getImageData(0,0,gc.width,gc.height),q=im.data;for(let yy=0;yy<gc.height-2*P;yy++)for(let xx=0;xx<gc.width-2*P;xx++){const sx=g0.x0+Math.floor(xx/k),sy=g0.y0+Math.floor(yy/k),l=lab[sy*W+sx];if(l>=0&&gl.some(c=>c.i===l)){const j=((yy+P)*gc.width+xx+P)*4;q[j]=q[j+1]=q[j+2]=0}}gx.putImageData(im,0,0)}
+ return{dots,bars,rings,cross,strokes:strokes.join(''),glyphs:gl.length,gbm,gc,clean:contrast>=70&&h>=22,mid:+mid.toFixed(3),mfill:+(M.n/(MW*MH)).toFixed(3),h:Math.round(h),contrast:Math.round(contrast)}}
+/* read the number or letter inside a symbol (only digits and the dry-clean letters) */
+async function symText(f){if(!f||!f.gc)return null;if(f._t!==undefined)return f._t;const w=await worker('eng');await w.setParameters({tessedit_char_whitelist:'0123456789PFWACL'});
+ let r;try{r=await readWords(f.gc,'eng',7)}finally{await w.setParameters({tessedit_char_whitelist:''})}const ws=r.lines.flat();f._t=ws.length?{t:ws.map(x=>x.t).join('').replace(/[^0-9PFWACL]/g,''),c:Math.min(...ws.map(x=>x.c))}:{t:'',c:0};return f._t}
+/* what differs inside two symbols of the same outline: null = the same inside, else the words for it */
+async function symInside(a,b,gf){gf=gf||1;const fa=a.f,fb=b.f;if(!fa||!fb)return{unk:1};const why=[];
+ if(fa.cross!==fb.cross)why.push(fa.cross?'cross gone':'cross added');
+ if(fa.dots!==fb.dots)why.push(fa.dots+' dot'+(fa.dots===1?'':'s')+' → '+fb.dots);
+ if(fa.bars!==fb.bars)why.push((fa.bars||'no')+' bar'+(fa.bars===1?'':'s')+' under → '+(fb.bars||'no'));
+ if(fa.rings!==fb.rings)why.push('inner shape changed');
+ if(fa.strokes.replace(/d/g,'')!==fb.strokes.replace(/d/g,''))why.push('lines inside changed');
+ if((fa.glyphs>0)!==(fb.glyphs>0))why.push(fa.glyphs?'mark inside gone (number, letter or line)':'mark inside added (number, letter or line)');
+ else if(fa.glyphs&&fb.glyphs){
+  /* shapes of the parts: same count and each part alike = the same number or letter */
+  const gd=(p,q)=>{let a=0,b=0,i=0;for(;i<256;i++){if(p[i]||q[i])a++;if(p[i]!==q[i])b++}return a?b/a:0};
+  const shapeSame=fa.glyphs===fb.glyphs&&fa.gbm.every((p,i)=>gd(p,fb.gbm[i])<=.42),shapeFar=fa.glyphs!==fb.glyphs||fa.gbm.some((p,i)=>gd(p,fb.gbm[i])>=.6);
+  const ta=await symText(fa),tb=await symText(fb),rd=ta&&tb&&ta.t&&tb.t&&ta.c>=60&&tb.c>=60;
+  if(rd&&ta.t===tb.t){}else if(rd&&ta.t!==tb.t&&!shapeSame)why.push(ta.t+' → '+tb.t);else if(shapeSame){}else if(shapeFar&&fa.clean&&fb.clean)why.push('number or letter inside changed'+(ta&&tb&&ta.t&&tb.t?' ('+ta.t+' → '+tb.t+')':''));else return{unk:1,why:['number or letter inside not read for sure']}}
+ /* lines inside the outline that touch it (bleach: non-chlorine lines): more ink in the shape */
+ const ma=fa.mfill*gf,fr=Math.max(ma,fb.mfill)/Math.max(.001,Math.min(ma,fb.mfill));if(!why.length&&fr>=1.25){if(fa.clean&&fb.clean&&fa.mid<.095&&fb.mid<.095&&fa.h>=55&&fb.h>=55)why.push('lines inside the shape changed');else return{unk:1,why:['inside of the symbol looks different']}}
+ const sharp=fa.clean&&fb.clean&&fa.mid<.11&&fb.mid<.11&&fa.h>=55&&fb.h>=55;
+ return why.length?{why,sure:sharp}:null}
+root.YQLC={E,free,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
 })(typeof window!=='undefined'?window:globalThis);
