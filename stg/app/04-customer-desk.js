@@ -442,7 +442,7 @@ function cdFileOpen(wid, f){ var t = cdFtype(f), urlP = f.aid ? cdBlobUrl(wid, f
         o.querySelectorAll("[data-xlsheet]").forEach(function(b){ b.onclick = function(){ show(b.dataset.xlsheet); }; }); };
       xlrLoad().then(function(){ var el = o.querySelector("#yqSpXl"); el.innerHTML = ""; return window.YQXL.open(el, buf, X); }).catch(function(){ show(names[0]); }); }); }).catch(function(e){ var el = o.querySelector("#yqSpXl"); if(el) el.textContent = "Could not open: " + (e && e.message || e); });
     return; }
-  urlP.then(function(u){ window.open(u, "_blank", "noopener"); }).catch(function(e){ yqAsk("Could not open this file: " + (e && e.message || e), {title: "Not available", alert: 1}); }); }
+  urlP.then(function(u){ yqOpenFile(u, f.name || "file", f.type || ""); }).catch(function(e){ yqAsk("Could not open this file: " + (e && e.message || e), {title: "Not available", alert: 1}); }); }
 function cdSpDel(wid, list, after){ list = (list || []).filter(Boolean); if(!list.length) return;
   var go = function(){ var ref = FS.collection("ws").doc(wid);
     Promise.all(list.map(function(f){ return ref.collection("specs").doc(f._id).delete().then(function(){ return f.aid ? cdBlobDel(wid, f.aid) : null; }); })).then(function(){

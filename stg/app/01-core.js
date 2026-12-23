@@ -96,6 +96,32 @@ window.YQBACK = (function(){
     has: function(tag){ return st.some(function(x){ return x.t === tag && !x.dead; }); }, count: function(tag){ return st.filter(function(x){ return x.t === tag && !x.dead; }).length; },
     killTag: function(tag){ st.forEach(function(x){ if(x.t === tag) x.dead = true; }); }, purge: function(){ if(st.length && st[st.length - 1].dead && !purging){ purging = true; try{ history.back(); }catch(e){ purging = false; } } }, depth: function(){ return st.length; }, busy: function(){ return inBack; }, top: function(){ for(var i = st.length - 1; i >= 0; i--) if(!st[i].dead) return st[i]; return null; }};
 })();
+// ---------- files open inside YQI (no new tab or window): pictures, PDFs, videos, sound; other kinds offer Download ----------
+window.yqOpenFile = function(src, name, type){
+  name = String(name || "file"); var ext = (name.split(".").pop() || "").toLowerCase(), blob = null;
+  var o = document.createElement("div"); o.id = "yqFV";
+  o.innerHTML = '<style>#yqFV{position:fixed;inset:0;z-index:2147483000;background:rgba(8,14,11,.94);display:flex;flex-direction:column;font-family:Manrope,Inter,system-ui,sans-serif;color:#fff}#yqFV .fvb{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:#0c1a14;border-bottom:1px solid rgba(255,255,255,.1)}#yqFV .fvb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}#yqFV .fvb button,#yqFV .fvb a{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 12px;font:700 13px inherit;cursor:pointer;text-decoration:none}#yqFV .fvc{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}#yqFV img.fvi{max-width:100%;max-height:100%;object-fit:contain;margin:auto;touch-action:pinch-zoom}#yqFV canvas{max-width:min(100%,1000px);height:auto;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}#yqFV video{max-width:100%;max-height:100%;margin:auto}#yqFV .fvm{margin:auto;text-align:center;opacity:.85;font-size:14px;line-height:1.6}</style>' +
+    '<div class="fvb"><button type="button" data-fvx aria-label="Back">‹ Back</button><b></b><a data-fvd>Download</a></div><div class="fvc"><div class="fvm">Opening…</div></div>';
+  o.querySelector("b").textContent = name; document.body.appendChild(o);
+  var C = o.querySelector(".fvc"), D = o.querySelector("[data-fvd]"), url = src, made = null;
+  D.href = src; D.setAttribute("download", name);
+  function close(){ try{ o.remove(); }catch(e){} if(made) setTimeout(function(){ try{ URL.revokeObjectURL(made); }catch(e){} }, 3000); }
+  try{ if(window.YQBACK){ YQBACK.push(close, "fv"); o.querySelector("[data-fvx]").onclick = function(){ YQBACK.back(); }; } else o.querySelector("[data-fvx]").onclick = close; }catch(e){ o.querySelector("[data-fvx]").onclick = close; }
+  function kind(t){ t = String(t || ""); if(/^image\//.test(t) || /^(png|jpe?g|gif|webp|bmp|svg|heic|avif)$/.test(ext)) return "img"; if(/pdf/.test(t) || ext === "pdf") return "pdf"; if(/^video\//.test(t) || /^(mp4|webm|mov|m4v)$/.test(ext)) return "vid"; if(/^audio\//.test(t) || /^(mp3|m4a|wav|ogg|aac|opus)$/.test(ext)) return "aud"; return ""; }
+  function js(u){ return new Promise(function(res, rej){ var x = document.createElement("script"); x.src = u; x.onload = res; x.onerror = rej; document.head.appendChild(x); }); }
+  function pdf(){ var P = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+    (window.pdfjsLib ? Promise.resolve() : js(P + "pdf.min.js")).then(function(){ pdfjsLib.GlobalWorkerOptions.workerSrc = P + "pdf.worker.min.js";
+      return (blob ? blob.arrayBuffer().then(function(b){ return pdfjsLib.getDocument({data: b}).promise; }) : pdfjsLib.getDocument(url).promise); }).then(function(doc){ C.innerHTML = "";
+      var w = Math.min(C.clientWidth - 28, 1000), n = 0; (function next(){ if(++n > doc.numPages || !o.isConnected) return; doc.getPage(n).then(function(pg){ var v = pg.getViewport({scale: 1}), k = w / v.width * Math.min(2, window.devicePixelRatio || 1), vp = pg.getViewport({scale: k}), cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height; cv.style.width = Math.round(vp.width / Math.min(2, window.devicePixelRatio || 1)) + "px"; C.appendChild(cv); return pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise; }).then(next, next); })(); })
+      .catch(function(){ C.innerHTML = '<div class="fvm">This PDF could not be shown here.<br>Press Download to keep it.</div>'; }); }
+  function show(t){ var k = kind(t); C.innerHTML = "";
+    if(k === "img"){ var im = document.createElement("img"); im.className = "fvi"; im.alt = name; im.src = url; C.appendChild(im); }
+    else if(k === "pdf") pdf();
+    else if(k === "vid" || k === "aud"){ var v = document.createElement(k === "vid" ? "video" : "audio"); v.controls = true; v.src = url; C.appendChild(v); }
+    else C.innerHTML = '<div class="fvm">This kind of file opens in its own app.<br>Press Download to keep it and open it.</div>'; }
+  if(type || kind("")) show(type || "");
+  else fetch(src).then(function(r){ return r.blob(); }).then(function(b){ blob = b; made = URL.createObjectURL(b); url = made; D.href = made; show(b.type); }).catch(function(){ show(""); });
+};
 // old "yqUpdate" message from earlier app versions: ignored (it used to reload the page by itself)
 // ======= 1) PASTE YOUR FIREBASE CONFIG HERE (Firebase console → Project settings → Your apps → Web app) =======
 var FIREBASE_CONFIG = {
@@ -934,7 +960,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-000945", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-002535", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

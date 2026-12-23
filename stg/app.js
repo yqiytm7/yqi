@@ -95,6 +95,32 @@ window.YQBACK = (function(){
     has: function(tag){ return st.some(function(x){ return x.t === tag && !x.dead; }); }, count: function(tag){ return st.filter(function(x){ return x.t === tag && !x.dead; }).length; },
     killTag: function(tag){ st.forEach(function(x){ if(x.t === tag) x.dead = true; }); }, purge: function(){ if(st.length && st[st.length - 1].dead && !purging){ purging = true; try{ history.back(); }catch(e){ purging = false; } } }, depth: function(){ return st.length; }, busy: function(){ return inBack; }, top: function(){ for(var i = st.length - 1; i >= 0; i--) if(!st[i].dead) return st[i]; return null; }};
 })();
+// ---------- files open inside YQI (no new tab or window): pictures, PDFs, videos, sound; other kinds offer Download ----------
+window.yqOpenFile = function(src, name, type){
+  name = String(name || "file"); var ext = (name.split(".").pop() || "").toLowerCase(), blob = null;
+  var o = document.createElement("div"); o.id = "yqFV";
+  o.innerHTML = '<style>#yqFV{position:fixed;inset:0;z-index:2147483000;background:rgba(8,14,11,.94);display:flex;flex-direction:column;font-family:Manrope,Inter,system-ui,sans-serif;color:#fff}#yqFV .fvb{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:#0c1a14;border-bottom:1px solid rgba(255,255,255,.1)}#yqFV .fvb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px}#yqFV .fvb button,#yqFV .fvb a{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:7px 12px;font:700 13px inherit;cursor:pointer;text-decoration:none}#yqFV .fvc{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}#yqFV img.fvi{max-width:100%;max-height:100%;object-fit:contain;margin:auto;touch-action:pinch-zoom}#yqFV canvas{max-width:min(100%,1000px);height:auto;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}#yqFV video{max-width:100%;max-height:100%;margin:auto}#yqFV .fvm{margin:auto;text-align:center;opacity:.85;font-size:14px;line-height:1.6}</style>' +
+    '<div class="fvb"><button type="button" data-fvx aria-label="Back">‹ Back</button><b></b><a data-fvd>Download</a></div><div class="fvc"><div class="fvm">Opening…</div></div>';
+  o.querySelector("b").textContent = name; document.body.appendChild(o);
+  var C = o.querySelector(".fvc"), D = o.querySelector("[data-fvd]"), url = src, made = null;
+  D.href = src; D.setAttribute("download", name);
+  function close(){ try{ o.remove(); }catch(e){} if(made) setTimeout(function(){ try{ URL.revokeObjectURL(made); }catch(e){} }, 3000); }
+  try{ if(window.YQBACK){ YQBACK.push(close, "fv"); o.querySelector("[data-fvx]").onclick = function(){ YQBACK.back(); }; } else o.querySelector("[data-fvx]").onclick = close; }catch(e){ o.querySelector("[data-fvx]").onclick = close; }
+  function kind(t){ t = String(t || ""); if(/^image\//.test(t) || /^(png|jpe?g|gif|webp|bmp|svg|heic|avif)$/.test(ext)) return "img"; if(/pdf/.test(t) || ext === "pdf") return "pdf"; if(/^video\//.test(t) || /^(mp4|webm|mov|m4v)$/.test(ext)) return "vid"; if(/^audio\//.test(t) || /^(mp3|m4a|wav|ogg|aac|opus)$/.test(ext)) return "aud"; return ""; }
+  function js(u){ return new Promise(function(res, rej){ var x = document.createElement("script"); x.src = u; x.onload = res; x.onerror = rej; document.head.appendChild(x); }); }
+  function pdf(){ var P = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+    (window.pdfjsLib ? Promise.resolve() : js(P + "pdf.min.js")).then(function(){ pdfjsLib.GlobalWorkerOptions.workerSrc = P + "pdf.worker.min.js";
+      return (blob ? blob.arrayBuffer().then(function(b){ return pdfjsLib.getDocument({data: b}).promise; }) : pdfjsLib.getDocument(url).promise); }).then(function(doc){ C.innerHTML = "";
+      var w = Math.min(C.clientWidth - 28, 1000), n = 0; (function next(){ if(++n > doc.numPages || !o.isConnected) return; doc.getPage(n).then(function(pg){ var v = pg.getViewport({scale: 1}), k = w / v.width * Math.min(2, window.devicePixelRatio || 1), vp = pg.getViewport({scale: k}), cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height; cv.style.width = Math.round(vp.width / Math.min(2, window.devicePixelRatio || 1)) + "px"; C.appendChild(cv); return pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise; }).then(next, next); })(); })
+      .catch(function(){ C.innerHTML = '<div class="fvm">This PDF could not be shown here.<br>Press Download to keep it.</div>'; }); }
+  function show(t){ var k = kind(t); C.innerHTML = "";
+    if(k === "img"){ var im = document.createElement("img"); im.className = "fvi"; im.alt = name; im.src = url; C.appendChild(im); }
+    else if(k === "pdf") pdf();
+    else if(k === "vid" || k === "aud"){ var v = document.createElement(k === "vid" ? "video" : "audio"); v.controls = true; v.src = url; C.appendChild(v); }
+    else C.innerHTML = '<div class="fvm">This kind of file opens in its own app.<br>Press Download to keep it and open it.</div>'; }
+  if(type || kind("")) show(type || "");
+  else fetch(src).then(function(r){ return r.blob(); }).then(function(b){ blob = b; made = URL.createObjectURL(b); url = made; D.href = made; show(b.type); }).catch(function(){ show(""); });
+};
 // old "yqUpdate" message from earlier app versions: ignored (it used to reload the page by itself)
 // ======= 1) PASTE YOUR FIREBASE CONFIG HERE (Firebase console → Project settings → Your apps → Web app) =======
 var FIREBASE_CONFIG = {
@@ -1858,9 +1884,10 @@ function buyerPage(o){
   document.body.appendChild(d);
 }
 function monthReport(d, dl){
-  openIS(); var n = 0;
-  (function f(){ var w = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ if(fr.contentWindow && fr.contentWindow.__yqDeck && fr.contentDocument.getElementById("nav")) w = fr.contentWindow; }catch(e){} });
-    if(w && w.__yqReady && w.__yqReady()){ try{ w.__yqDeck("month", d, dl); }catch(e){} return; } if(++n < 120) setTimeout(f, 250); })();
+  // the monthly deck is made by the presentation builder, which opens inside the Inspection Summary (no separate window)
+  openIS(); var n = 0, asked = false;
+  (function f(){ if(!asked && window.YQ_INSP_OLD){ asked = true; window.YQ_INSP_OLD("builder", false); }
+    if(window.__yqReady && window.__yqReady() && window.__yqDeck){ try{ window.__yqDeck("month", d, dl); }catch(e){} return; } if(++n < 160) setTimeout(f, 250); })();
 }
 function openCust(id){ if(!id) return; lsSet(LSK, id); ssSet("yqi_cur", id); ssSet("yqi_direct", "bed"); showGate('<h1>Opening…</h1>'); location.reload(); }
 function openCustName(n){
@@ -2096,8 +2123,9 @@ function cpHtml(x, U, mode){ var B = mode === "buyer", S = mode === "sum", a = c
   if(ef.length) h += cpSec("Effectiveness check (next 3 lots)", '<div class="g2" style="grid-template-columns:repeat(3,1fr)">' + (x.eff || []).map(function(r, i){ return '<div><span class="pill ' + (r.r === "Pass" ? "ok" : r.r === "Fail" ? "bad" : "wt") + '">' + esc((r.lot || "Lot " + (i + 1)) + " · " + (r.r || "Pending")) + '</span></div>'; }).join("") + '</div>');
   var sg = x.sg || {}; h += cpSec("Closure &amp; sign", '<div class="sg">' + (x.signers || cpDefSign()).map(function(s, i){ var k = sg[String(i)]; return '<div><div class="im">' + (k && k.img ? '<img src="' + esc(k.img) + '" alt="">' : '') + '</div>' + esc(s.role || "") + (B ? '' : (s.name ? '<br>' + esc(s.name) : '')) + (k ? '<br>' + dmy(ymd(new Date(k.at))) : '') + '</div>'; }).join("") + '</div>');
   return h + '<div class="ft"><span>YQI · ' + esc(x.no || "") + ' · ' + esc(M.n) + '</span><span>' + (B ? 'Customer copy' : S ? 'Summary' : 'Full report') + ' · ' + dmy(ymd(new Date())) + '</span></div></div>'; }
-function cpFrame(el, html){ if(!el) return; el.innerHTML = ""; var f = document.createElement("iframe"); f.style.cssText = "width:100%;border:0;display:block;background:#fff;border-radius:6px;min-height:200px"; el.appendChild(f); var d = f.contentDocument; d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#fff}' + CPCSS + '</style><style>.tgl:has([data-th]){display:none!important}</style></head><body>' + html + '</body></html>'); d.close();
-  var fit = function(){ try{ f.style.height = d.documentElement.scrollHeight + "px"; }catch(e){} }; fit(); setTimeout(fit, 120); setTimeout(fit, 600); setTimeout(fit, 1500); [].forEach.call(d.querySelectorAll("img"), function(im){ im.onload = fit; }); }
+// the CAPA report shown on the screen: drawn inside YQI in its own shadow root (its report styles stay inside, nothing outside changes)
+function cpFrame(el, html){ if(!el) return; el.innerHTML = ""; var h = document.createElement("div"); h.style.cssText = "width:100%;display:block;background:#fff;border-radius:6px;min-height:200px;overflow:auto"; el.appendChild(h);
+  var r = h.attachShadow({mode: "open"}); r.innerHTML = '<style>:host{color-scheme:light}' + CPCSS + '.tgl:has([data-th]){display:none!important}</style>' + html; }
 function cpPdf(x, U, mode){ var doc = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(x.no || "CAPA") + '</title><style>@page{size:A4;margin:10mm}body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cpR{border-radius:0;padding:0}' + CPCSS + '</style></head><body>' + cpHtml(x, U, mode) + '</body></html>';
   if(window.YQNATIVE){ var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([doc], {type: "text/html"})); a.download = (x.no || "CAPA") + ".html"; document.body.appendChild(a); a.click(); a.remove(); return; }
   var f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f); f.contentDocument.open(); f.contentDocument.write(doc); f.contentDocument.close(); setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); }, 60000); }, 900); }
@@ -2531,7 +2559,7 @@ function rpForm(o, x, mine){ var v = x || {type: "External", idate: rpToday(), d
     B.querySelectorAll("[data-fa]").forEach(function(inp){ inp.onchange = function(){ var k = inp.dataset.fa, fs = [].slice.call(inp.files).slice(0, FL[k][1] - files[k].length); inp.value = ""; if(!fs.length || !window.YQCHAT || !YQCHAT.putFile) return;
       var lab = inp.parentNode; lab.firstChild.textContent = "Uploading… "; Promise.all(fs.map(function(f){ return YQCHAT.putFile(f, f.name); })).then(function(r){ r.forEach(function(x2){ files[k].push({id: x2.id, name: x2.name || "file"}); }); render(); }).catch(function(e){ lab.firstChild.textContent = "+ Add"; yqAsk(errTxt(e), {title: "Could not upload", alert: 1}); }); }; });
     B.querySelectorAll("[data-fx]").forEach(function(a){ a.onclick = function(e){ e.stopPropagation(); var p = a.dataset.fx.split(":"); files[p[0]].splice(+p[1], 1); render(); }; });
-    B.querySelectorAll("[data-fk]").forEach(function(c){ c.onclick = function(){ var f = files[c.dataset.fk][+c.dataset.fi]; if(f && window.YQCHAT) YQCHAT.fileUrl(f.id).then(function(u){ window.open(u, "_blank"); }).catch(function(){}); }; });
+    B.querySelectorAll("[data-fk]").forEach(function(c){ c.onclick = function(){ var f = files[c.dataset.fk][+c.dataset.fi]; if(f && window.YQCHAT) YQCHAT.fileUrl(f.id).then(function(u){ yqOpenFile(u, f.name || "file", f.type || ""); }).catch(function(){}); }; });
     if($("yqRpC")) $("yqRpC").onclick = function(){ rpLoad(mine).then(function(){ rpList(o, mine); }); };
     if($("yqRpS")) $("yqRpS").onclick = function(){ var d = collect(B), miss = [["dqa", "DQA name"], ["ytm", "YTM#"], ["cust", "Customer name"], ["factory", "Factory"], ["rdate", "Date of repacking"]].concat(x && x.st === "done" && !x.insp ? [] : [["insp", "Inspection (FRI, Re-FRI or Pre-final)"]]).filter(function(m){ return !d[m[0]]; }).map(function(m){ return m[1]; });
       if(miss.length) return yqAsk(miss.join(", "), {title: "Please fill", alert: 1});
@@ -3722,7 +3750,7 @@ function cdFileOpen(wid, f){ var t = cdFtype(f), urlP = f.aid ? cdBlobUrl(wid, f
         o.querySelectorAll("[data-xlsheet]").forEach(function(b){ b.onclick = function(){ show(b.dataset.xlsheet); }; }); };
       xlrLoad().then(function(){ var el = o.querySelector("#yqSpXl"); el.innerHTML = ""; return window.YQXL.open(el, buf, X); }).catch(function(){ show(names[0]); }); }); }).catch(function(e){ var el = o.querySelector("#yqSpXl"); if(el) el.textContent = "Could not open: " + (e && e.message || e); });
     return; }
-  urlP.then(function(u){ window.open(u, "_blank", "noopener"); }).catch(function(e){ yqAsk("Could not open this file: " + (e && e.message || e), {title: "Not available", alert: 1}); }); }
+  urlP.then(function(u){ yqOpenFile(u, f.name || "file", f.type || ""); }).catch(function(e){ yqAsk("Could not open this file: " + (e && e.message || e), {title: "Not available", alert: 1}); }); }
 function cdSpDel(wid, list, after){ list = (list || []).filter(Boolean); if(!list.length) return;
   var go = function(){ var ref = FS.collection("ws").doc(wid);
     Promise.all(list.map(function(f){ return ref.collection("specs").doc(f._id).delete().then(function(){ return f.aid ? cdBlobDel(wid, f.aid) : null; }); })).then(function(){
@@ -5381,7 +5409,9 @@ function qlReportOpen(o, x, S, preview){ qlCss(); var B = o.querySelector("#yqRp
       qlSign(x, st.step, "sign", "", sm.toDataURL("image/png")).then(function(){ qlToast("Signed"); qlView(o, x); }).catch(function(e){ bt.disabled = false; yqAsk(errTxt(e), {title: "Could not sign", alert: 1}); }); };
     $("qlBkS").onclick = function(){ var n = $("qlNt").value.trim(); if(!n) return qlToast("Write what needs fixing"); qlSign(x, st.step, "back", n, "").then(function(){ qlToast("Sent back to " + (x.insp || "the QC")); qlView(o, x); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not send back", alert: 1}); }); }; }
   if(fixMe) $("qlFix").onclick = function(){ var v = JSON.parse(JSON.stringify(x.data || {})); v.ph = JSON.parse(JSON.stringify(x.ph || [])); v.type = x.type; v.q = ""; v.all = false; v.show = {pki: ["T", "A7", "Y", "C3", "I"], chk: ["STC-10", "STC-09", "STC-36", "CHK-09", "STC-12"], stc: ["AZ", "B", "D", "AK", "Z"]}[x.type]; qlForm(o, v, x); }; }
-function qlPrint(html){ var w = window.open("", "_blank"); if(!w) return yqAsk("Allow pop-ups to print.", {alert: 1}); w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>YQI report</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@500;700;800&display=swap"><style>body{margin:0;background:#fff}' + QLCSSRAW + '.rpx{box-shadow:none;border-radius:0}</style></head><body><div class="qlW">' + html + '</div><script>setTimeout(function(){print()},900)<\/script></body></html>'); w.document.close(); }
+// prints from inside YQI (a hidden print page, no new window or pop-up)
+function qlPrint(html){ var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>YQI report</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@500;700;800&display=swap"><style>body{margin:0;background:#fff}' + QLCSSRAW + '.rpx{box-shadow:none;border-radius:0}</style></head><body><div class="qlW">' + html + '</div></body></html>';
+  var f = document.createElement("iframe"); f.setAttribute("aria-hidden", "true"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f); f.contentDocument.open(); f.contentDocument.write(doc); f.contentDocument.close(); setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); }, 60000); }, 900); }
 function qlCSVG(r, std, u, i){ var ok = function(k){ return std[k] !== "" && Math.abs(+r[k] - +std[k]) <= 1; }, col = function(k){ return ok(k) ? "#2f8a14" : "#c4302b"; }, all = ["l", "w", "h"].every(ok);
   return '<div><b style="font-size:12.5px">Carton ' + (i + 1) + ' · <span style="color:' + (all ? "#2f8a14" : "#c4302b") + '">' + (all ? "Within tolerance" : "Out of tolerance") + '</span></b><svg viewBox="-40 0 290 172" style="width:100%;display:block"><polygon points="40,60 150,60 195,32 85,32" fill="#f3e6cf" stroke="#8a6a3a" stroke-width="1.5"/><polygon points="150,60 195,32 195,110 150,138" fill="#e2cca3" stroke="#8a6a3a" stroke-width="1.5"/><rect x="40" y="60" width="110" height="78" fill="#efdcb9" stroke="#8a6a3a" stroke-width="1.5"/><rect x="88" y="60" width="14" height="78" fill="#d9c08f" opacity=".7"/>' +
     '<line x1="40" y1="150" x2="150" y2="150" stroke="' + col("l") + '" stroke-width="3"/><text x="95" y="166" text-anchor="middle" font-size="11.5" font-weight="800" fill="' + col("l") + '">L ' + esc(r.l) + ' ' + u + ' <tspan fill="#5f6f58" font-weight="600">(std ' + esc(std.l) + ')</tspan></text>' +
@@ -7601,11 +7631,12 @@ function openIS(route){
   showHome(false); var t = $("yqTip"); if(t) t.style.display = "none";
   try{ if(!YQBACK.has("is")) YQBACK.push(function(){ if(HOMEON){ YQBACK.back(); return; } showHome(true); }, "is"); }catch(e){}
   if(!started){ window.__yqIsOpening = 1; showGate('<h1>Opening Inspection Summary…</h1>'); runApp(); }
-  var n = 0, isOn = function(){ var ok = false; document.querySelectorAll("iframe").forEach(function(fr){ try{ if(fr.contentDocument && fr.contentDocument.getElementById("nav")) ok = true; }catch(e){} }); return ok; };
+  var n = 0, isOn = function(){ var h = document.querySelector("#app.insp .if"); return !!(h && h.__insp); };
   (function f(){ var b = document.querySelector('[data-v="insp"]'); if(b){ b.click(); hideGate(); if(route) goRoute(route); return; } if(isOn()){ hideGate(); if(route) goRoute(route); return; } if(++n < 150) setTimeout(f, 100); else hideGate(); })();
 }
 window.yqShowHome = function(){ try{ if(YQBACK.has("is")){ YQBACK.back(); return; } }catch(e){} showHome(true); };
-function goRoute(r){ var n = 0; (function f(){ var a = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ var d = fr.contentDocument; if(d && d.getElementById("nav")) a = d.querySelector('a[data-r="' + r + '"]') || a; }catch(e){} }); if(a){ a.click(); return; } if(++n < 80) setTimeout(f, 150); })();
+// a part of the classic summary (Excel import, presentation builder) opens inside the Inspection Summary, as part of YQI
+function goRoute(r){ var n = 0; (function f(){ if(window.YQ_INSP_OLD){ window.YQ_INSP_OLD(r, false); return; } if(++n < 120) setTimeout(f, 150); })();
 }
 // ----- upload: one file, rows go into each customer's article list automatically -----
 function normKey(s){ return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
@@ -7702,6 +7733,7 @@ function startHome(){ try{ if(HCUST && !YQBACK.has("hc")) YQBACK.onGesture(funct
 
 // ---------- Inspection Summary add-ons (company version): customer picker in the side panel ----------
 function addonSoon(w){ try{ if(w.__yqAddP) return; w.__yqAddP = 1; }catch(e){ return; } var n = 0; (function f(){ try{ if(w.__yqAdd) return; if(w.document && w.document.getElementById("nav") && w.document.querySelector('[data-p="import"]')){ isAddon(w); return; } }catch(e){ return; } if(++n < 120) setTimeout(f, 250); })(); }
+window.yqClassicAddon = function(w){ addonSoon(w); };
 function isAddon(w){
   try{ if(!w || w.__yqAdd) return; var d = w.document; if(!d || !d.getElementById("nav")) return; w.__yqAdd = 1; }catch(e){ return; }
   var st = d.createElement("style");
@@ -7901,7 +7933,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-000945", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-002535", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}

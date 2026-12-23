@@ -12,6 +12,7 @@ def setv(app):
     app = "stg/app/01-core.js"; subprocess.check_call([sys.executable, "tools/appjs.py", "check"])
     a = open(app, encoding="utf-8", newline="").read(); a = re.sub(r'var V = "\d{8}-\d{6}"', 'var V = "%s"' % v, a, count=1); open(app, "w", encoding="utf-8", newline="").write(a)
     subprocess.check_call([sys.executable, "tools/appjs.py", "build"])
+    subprocess.check_call([sys.executable, "tools/insp_native.py"])
 h = open("staging.html", encoding="utf-8").read(); h = re.sub(r'(\.js\?v=)\d{8}-\d{6}', r'\g<1>' + v, h)
 if "--release" in sys.argv:
     setv("stg/app.js"); open("staging.html", "w", encoding="utf-8").write(h)

@@ -643,11 +643,12 @@ function openIS(route){
   showHome(false); var t = $("yqTip"); if(t) t.style.display = "none";
   try{ if(!YQBACK.has("is")) YQBACK.push(function(){ if(HOMEON){ YQBACK.back(); return; } showHome(true); }, "is"); }catch(e){}
   if(!started){ window.__yqIsOpening = 1; showGate('<h1>Opening Inspection Summary…</h1>'); runApp(); }
-  var n = 0, isOn = function(){ var ok = false; document.querySelectorAll("iframe").forEach(function(fr){ try{ if(fr.contentDocument && fr.contentDocument.getElementById("nav")) ok = true; }catch(e){} }); return ok; };
+  var n = 0, isOn = function(){ var h = document.querySelector("#app.insp .if"); return !!(h && h.__insp); };
   (function f(){ var b = document.querySelector('[data-v="insp"]'); if(b){ b.click(); hideGate(); if(route) goRoute(route); return; } if(isOn()){ hideGate(); if(route) goRoute(route); return; } if(++n < 150) setTimeout(f, 100); else hideGate(); })();
 }
 window.yqShowHome = function(){ try{ if(YQBACK.has("is")){ YQBACK.back(); return; } }catch(e){} showHome(true); };
-function goRoute(r){ var n = 0; (function f(){ var a = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ var d = fr.contentDocument; if(d && d.getElementById("nav")) a = d.querySelector('a[data-r="' + r + '"]') || a; }catch(e){} }); if(a){ a.click(); return; } if(++n < 80) setTimeout(f, 150); })();
+// a part of the classic summary (Excel import, presentation builder) opens inside the Inspection Summary, as part of YQI
+function goRoute(r){ var n = 0; (function f(){ if(window.YQ_INSP_OLD){ window.YQ_INSP_OLD(r, false); return; } if(++n < 120) setTimeout(f, 150); })();
 }
 // ----- upload: one file, rows go into each customer's article list automatically -----
 function normKey(s){ return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
@@ -744,6 +745,7 @@ function startHome(){ try{ if(HCUST && !YQBACK.has("hc")) YQBACK.onGesture(funct
 
 // ---------- Inspection Summary add-ons (company version): customer picker in the side panel ----------
 function addonSoon(w){ try{ if(w.__yqAddP) return; w.__yqAddP = 1; }catch(e){ return; } var n = 0; (function f(){ try{ if(w.__yqAdd) return; if(w.document && w.document.getElementById("nav") && w.document.querySelector('[data-p="import"]')){ isAddon(w); return; } }catch(e){ return; } if(++n < 120) setTimeout(f, 250); })(); }
+window.yqClassicAddon = function(w){ addonSoon(w); };
 function isAddon(w){
   try{ if(!w || w.__yqAdd) return; var d = w.document; if(!d || !d.getElementById("nav")) return; w.__yqAdd = 1; }catch(e){ return; }
   var st = d.createElement("style");

@@ -946,9 +946,10 @@ function buyerPage(o){
   document.body.appendChild(d);
 }
 function monthReport(d, dl){
-  openIS(); var n = 0;
-  (function f(){ var w = null; document.querySelectorAll("iframe").forEach(function(fr){ try{ if(fr.contentWindow && fr.contentWindow.__yqDeck && fr.contentDocument.getElementById("nav")) w = fr.contentWindow; }catch(e){} });
-    if(w && w.__yqReady && w.__yqReady()){ try{ w.__yqDeck("month", d, dl); }catch(e){} return; } if(++n < 120) setTimeout(f, 250); })();
+  // the monthly deck is made by the presentation builder, which opens inside the Inspection Summary (no separate window)
+  openIS(); var n = 0, asked = false;
+  (function f(){ if(!asked && window.YQ_INSP_OLD){ asked = true; window.YQ_INSP_OLD("builder", false); }
+    if(window.__yqReady && window.__yqReady() && window.__yqDeck){ try{ window.__yqDeck("month", d, dl); }catch(e){} return; } if(++n < 160) setTimeout(f, 250); })();
 }
 function openCust(id){ if(!id) return; lsSet(LSK, id); ssSet("yqi_cur", id); ssSet("yqi_direct", "bed"); showGate('<h1>Opening…</h1>'); location.reload(); }
 function openCustName(n){
