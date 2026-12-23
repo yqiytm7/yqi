@@ -4684,6 +4684,42 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
 
 /* 22 Dec 2026: customer names of the QA records feed YQI's logo finder (logo before every customer name) */
 {const _rnLg=render;let _lgN=-1;render=function(){try{const n=INS.length+POS.length;if(n!==_lgN&&window.yqLogoAdd){_lgN=n;const L=new Set();for(const i of INS)if(i.client)L.add(i.client);for(const p of POS)if(p.client)L.add(p.client);yqLogoAdd([...L])}}catch(e){}return _rnLg.apply(this,arguments)}}
+/* ===== 23 Dec 2026: accessories inspection users (acc-1 … acc-5) — barcode reports also as a real PDF file (Download PDF); Print stays ===== */
+{const PB='<button class="btn pri" data-print>Print / save PDF</button>',fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const _r=V.report;V.report=id=>{const h=_r(id),i=byId(decodeURIComponent(id||''));return i&&i.type==='BC'&&typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode report '+(i.no||i.id)+' '+(i.client||'')+' '+(i.date||'')))}">Download PDF</button>`):h};
+ const _d=V.bcday;V.bcday=arg=>{const h=_d(arg),d=decodeURIComponent(arg||'')||ds(today);return typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode daily report '+d))}">Download PDF</button>`):h};
+ _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-bcpdf]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();if(!navigator.onLine&&!window.jspdf)return toast('Internet is needed the first time to make a PDF');const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  try{const w=document.createElement('div');_yqR.querySelectorAll('.bc-rep').forEach(c=>w.appendChild(c.cloneNode(true)));if(!w.children.length)throw new Error('nothing');await pdfMake(w,b.dataset.bcpdf);toast('PDF downloaded')}catch(x){console.warn(x);toast('The PDF could not be made. Check the internet and try again.')}
+  b.disabled=false;b.textContent=old},true)}
+
+/* ===== 23 Dec 2026: Label check for the accessories inspection users — every saved check has its own report with Download PDF and Print;
+   QA management can pick one person in Label check records ===== */
+{/* the Label check styles must be inside QA's own box (shadow root), or its screens show unstyled */
+ const _vlc=V.lc;V.lc=(...a)=>{const h=_vlc(...a);try{const s=document.getElementById('lxcss');if(s&&_yqSR&&!_yqSR.getElementById('lxcss')&&!_yqSR.getElementById('lxcss2')){const c=document.createElement('style');c.id='lxcss2';c.textContent=s.textContent;_yqSR.appendChild(c)}}catch(e){}return h};
+ const fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const lxPdfName=x=>fn('YQI label check '+(x.no||x.id)+' '+((x.head||{}).client||'')+' '+((x.head||{}).style||''));
+ const lxFind1=id=>LXQ.find(x=>x.id===id)||(LXLIST||[]).find(r=>r.id===id&&r.items)||(LXT&&LXT.id===id?LXT:null);
+ const _rec=lxRec;lxRec=function(id){const h=_rec(id),x=lxFind1(id);if(!x||typeof h!=='string')return h;
+  const bar=`<div class="row lx-pdfbar" style="gap:8px;justify-content:flex-end;margin:0 0 10px">${x.no?`<button type="button" class="btn pri" data-lxpdf="${esc(x.id)}">Download PDF</button>`:'<span class="muted">The report and its PDF are ready once this check reaches the server.</span>'}</div>`;
+  return h.replace('<a href="#lc-rec" class="btn">‹ Records</a>','<a href="#lc-rec" class="btn">‹ Records</a>'+bar)};
+ /* the result of a check just done: a link to its report once saved */
+ const _res=lxResult;lxResult=function(L){const h=_res(L),r=L&&L.rec;if(typeof h!=='string'||!r||r.err||!r.id)return h;
+  return h.replace('<button type="button" class="btn" data-lxnext>',`<a class="btn" href="#lc-rec-${esc(r.id)}">Report · PDF</a><button type="button" class="btn" data-lxnext>`)};
+ /* records: one person (QA management sees everyone's checks) */
+ const _recs=lxRecs;lxRecs=function(L){const by=L.f.by||'',off=lxOffice();if(!off||!by)return sel(_recs(L),L);const a=LXLIST,q=LXQ;if(a)LXLIST=a.filter(x=>x.by===by);LXQ=q.filter(x=>x.by===by);try{return sel(_recs(L),L)}finally{if(LXLIST!==null&&a)LXLIST=a;LXQ=q}};
+ function sel(h,L){if(!lxOffice()||typeof h!=='string')return h;const P=[...new Set([...(LXLIST||[]),...LXQ].map(x=>x.by).filter(Boolean))].sort();if(!P.length&&!L.f.by)return h;
+  const s=`<select data-lxfby aria-label="Person"><option value="">Everyone</option>${P.map(n=>`<option value="${esc(n)}"${L.f.by===n?' selected':''}>${esc(n)}</option>`).join('')}</select>`;const i=h.indexOf('</select>');return i<0?h:h.slice(0,i+9)+s+h.slice(i+9)}
+ _yqON('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.lxfby!==undefined){lxS().f.by=t.value;render()}});
+ _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-lxpdf],[data-lxprint]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.lxprint!==undefined){try{window.print()}catch(x){}return}
+  const x=lxFind1(b.dataset.lxpdf);if(!x)return;if(!navigator.onLine&&!window.jspdf)return toast('Internet is needed the first time to make a PDF');const old=b.textContent;b.disabled=true;b.textContent='Getting photos…';
+  try{const card=b.closest('.card');const c=card.cloneNode(true);c.querySelectorAll('.lx-pdfbar,a.btn,button').forEach(n=>n.remove());
+   for(const k of ['a','b']){const id=(x.photos||{})[k],im=c.querySelector(`img[data-lxph="${k}"]`);if(!im)continue;try{const u=id?await photoURL(id):'';if(u)im.src=u;else im.closest('figure').remove()}catch(z){im.closest('figure').remove()}}
+   const hd=document.createElement('div');hd.style.cssText='border-bottom:1px solid #dde5d6;padding-bottom:10px;margin-bottom:6px';hd.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b style="font-size:20px">Label check report</b><div class="muted">${esc(x.no||'')} · ${esc(CFG().orgName||'YQI')}</div></div><b style="font-size:15px">YQI · Yunus Quality Intelligence</b></div>`;
+   const w=document.createElement('div');const cs=_yqSR.getElementById('lxcss')||document.getElementById('lxcss');if(cs){const st=document.createElement('style');st.textContent=cs.textContent+'.yqa .lx-ph img{max-height:340px}';w.appendChild(st)}c.insertBefore(hd,c.firstChild);w.appendChild(c);b.textContent='Making PDF…';await pdfMake(w,lxPdfName(x));toast('PDF downloaded')}
+  catch(z){console.warn(z);toast('The PDF could not be made. Check the internet and try again.')}
+  b.disabled=false;b.textContent=old},true)}
+
 boot();
 
 };

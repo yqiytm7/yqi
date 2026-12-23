@@ -566,6 +566,7 @@ async function handle(req, env, u, ctx) {
   if (at("POST", "/push")) { const ep = String((await req.json()).endpoint || ""); let o; try { o = new URL(ep); } catch { throw new E("Not valid"); } if (!S.mob || o.protocol !== "https:" || o.port || !PUSHOK(o.hostname) || ep.length > 1000) throw new E("Not valid"); await db.batch([db.prepare("DELETE FROM y1_push WHERE ep=?").bind(ep), db.prepare("INSERT INTO y1_push(uid,ep,at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET ep=excluded.ep,at=excluded.at").bind(S.u.id, ep, Date.now())]); return J({ ok: true }); }
   if (at("POST", "/pushq/take")) { if (!isLead(S)) return J({ list: [] }); const Q = (await kvGet(db, "pushq", [])).filter(x => Date.now() - (x.at || 0) < 864e5); if (Q.length) await kvPut(db, "pushq", []).run(); return J({ list: Q }); }
   if (at("GET", "/ntf")) { const NL = []; for (const nn of (S.names || [S.me.name])) NL.push(...await kvGet(db, "ntf:" + nn, [])); NL.sort((a, b) => (b.at || 0) - (a.at || 0)); return J({ list: NL.slice(0, 60) }); } if (at("POST", "/ntf/read")) { for (const nn of (S.names || [S.me.name])) { const L = await kvGet(db, "ntf:" + nn, []); if (!L.length) continue; L.forEach(n => { n.r = 1; }); await kvPut(db, "ntf:" + nn, L).run(); } return J({ ok: true }); }
+  if (p === "/lc" || p.startsWith("/lc/") || p === "/lcs" || p.startsWith("/lcs/")) return await lcApi(db, S, p, m, req); // 23 Dec 2026 Label check records and locked samples
   if (at("GET", "/shadow")) { if (!isLead(S)) throw new E("Only leads can do shadow audits", 403); const r = await shadowFor(db, S.me.name, false), man = await kvGet(db, "shman", []); r.man = ["admin", "planner"].includes(S.u.role) ? man : man.filter(x => x.by === S.me.name); r.cl = await kvGet(db, "shcl", {}); return J(r); }
   // 23 Dec 2026: each inspection type has its own shadow-audit checklist; leads can change it (a type's list replaced whole), and audit by hand without an inspection in the app
   if (at("PUT", "/shadow/cl")) { if (!isLead(S)) throw new E("Only leads can change the checklists", 403); const b = await req.json(), t = String(b.type || "").replace(/[^A-Z]/g, "").slice(0, 8); if (!t) throw new E("Type missing"); const C = await kvGet(db, "shcl", {});
@@ -736,4 +737,53 @@ export async function onRequest(ctx) {
   if (!env.DB) return new Response(JSON.stringify({ error: "Database not connected" }), { status: 503, headers: { "content-type": "application/json" } });
   const u = new URL(request.url); u.pathname = u.pathname.replace(/^\/qa\/api\//, "/api/");
   return QAW.fetch(new Request(u.toString(), request), env, ctx);
+}
+// 23 Dec 2026 · Label check records and locked approved samples. Own storage (y1_recs kinds 'lc' and 'lcs', never in the
+// inspections sync), so the 1,000+ label checks a day stay out of every inspection list, count and report.
+const LCP = (S, k) => { const v = ((S.roles[S.u.role] || {}).perms || {})[k]; return S.u.role === "admin" || v === "edit" || v === "view"; };
+const lcUse = S => !["customer", "production"].includes(S.u.role) && ["barcode", "accessories", "inspections", "assign"].some(k => LCP(S, k));
+const lcOffice = S => S.u.role === "admin" || ["inspections", "assign"].some(k => ((S.roles[S.u.role] || {}).perms || {})[k] === "edit");
+async function lcApi(db, S, p, m, req) {
+  if (!lcUse(S)) throw new E("Your role cannot use Label check", 403);
+  const Tx = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n || 120), PH = v => String(v || "").replace(/[^\w-]/g, "").slice(0, 60);
+  const one = (kind, id) => db.prepare("SELECT own,data FROM y1_recs WHERE kind=? AND id=?").bind(kind, id).first();
+  const put = (kind, id, own, d) => db.prepare("INSERT INTO y1_recs (kind,id,seq,own,by_name,data) VALUES (?1,?2,0,?3,?4,?5) ON CONFLICT(kind,id) DO UPDATE SET own=excluded.own,by_name=excluded.by_name,data=excluded.data").bind(kind, id, own, S.me.name, JSON.stringify(d)).run();
+  /* a check: saved once by the person who did it (again from the phone queue is fine), then only the decision by eye can be added */
+  if (p === "/lc" && m === "POST") {
+    const b = await req.json(); const id = String(b.id || "").replace(/[^\w-]/g, "").slice(0, 40); if (!/^LC[\w-]{6,}$/.test(id)) throw new E("Not valid");
+    const o = await one("lc", id), old = o ? JSON.parse(o.data) : null;
+    if (old && old.by !== S.me.name && !lcOffice(S)) throw new E("This check is not yours", 403);
+    // 23 Dec 2026: a check waiting on a shared device is sent only by the person who did it (another sign-in on that device keeps it waiting)
+    if (!old && b.by && !(S.names || [S.me.name]).includes(Tx(b.by, 120))) throw new E("This check was done by " + Tx(b.by, 60) + ". It is sent when they sign in on this device.", 409);
+    const V = ["pass", "fail", "eye"], items = (Array.isArray(b.items) ? b.items : []).slice(0, 120).map(x => ({ st: Tx(x.st, 10), k: Tx(x.k, 60), t: Tx(x.t, 300) }));
+    const d = old ? { ...old } : { id, no: "", by: S.me.name, at: Date.now(), head: {}, photos: {}, auto: V.includes(b.auto) ? b.auto : "eye", reasons: [], items: [], sample: null, q: null, ms: 0, ver: "" };
+    if (!old) { for (const k of ["client", "style", "po", "lt", "fac", "note"]) d.head[k] = Tx((b.head || {})[k]); d.photos = { a: PH((b.photos || {}).a), b: PH((b.photos || {}).b) };
+      d.reasons = (Array.isArray(b.reasons) ? b.reasons : []).slice(0, 30).map(x => Tx(x, 40)); d.items = items; d.ms = Math.max(0, +b.ms || 0); d.ver = Tx(b.ver, 20);
+      d.sample = b.sample && b.sample.key ? { key: Tx(b.sample.key, 160), v: +b.sample.v || 0 } : null; d.at0 = Math.min(Date.now(), +b.at || Date.now());
+      const C = await kvGet(db, "lcno", {}), ym = new Date(Date.now() + 5 * 36e5).toISOString().slice(2, 7).replace("-", ""); C[ym] = (C[ym] || 0) + 1; await kvPut(db, "lcno", C).run(); d.no = "LC-" + ym + "-" + String(C[ym]).padStart(5, "0"); }
+    /* a person's decision on a "check by eye" result, kept next to the app's own result */
+    if (b.human && V.includes(b.human.v) && b.human.v !== "eye") d.human = { v: b.human.v, by: S.me.name, at: Date.now(), note: Tx(b.human.note, 300) };
+    d.result = d.human ? d.human.v : d.auto;
+    await put("lc", id, d.by, d); return J({ ok: true, rec: d });
+  }
+  if (p === "/lc" && m === "GET") {
+    const u = new URL(req.url), from = +u.searchParams.get("from") || 0, to = +u.searchParams.get("to") || Date.now() + 864e5, all = lcOffice(S) && u.searchParams.get("mine") !== "1";
+    const q = all ? db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 500").bind(from, to)
+      : db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND own=?3 AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 500").bind(from, to, S.me.name);
+    return J({ list: (await q.all()).results.map(r => { const d = JSON.parse(r.data); delete d.items; return d; }), all });
+  }
+  const one1 = /^\/lc\/(LC[\w-]{6,40})$/.exec(p);
+  if (one1 && m === "GET") { const o = await one("lc", one1[1]); if (!o) throw new E("Not found", 404); const d = JSON.parse(o.data); if (d.by !== S.me.name && !lcOffice(S)) throw new E("This check is not yours", 403); return J({ rec: d }); }
+  /* approved samples: locked by QA management; a new photo is a new version, the old ones stay in the history */
+  if (p === "/lcs" && m === "GET") { const L = (await db.prepare("SELECT data FROM y1_recs WHERE kind='lcs' ORDER BY json_extract(data,'$.at') DESC LIMIT 2000").all()).results.map(r => JSON.parse(r.data)); return J({ list: L, office: lcOffice(S) }); }
+  if (p === "/lcs" && m === "POST") {
+    if (!lcOffice(S)) throw new E("Only QA management can lock an approved sample", 403);
+    const b = await req.json(), client = Tx(b.client, 80), style = Tx(b.style, 80), lt = Tx(b.lt, 20) || "care", photo = PH(b.photo); if (!client || !style || !photo) throw new E("Customer, style and the sample photo are needed");
+    const key = (client + "|" + style + "|" + lt).toUpperCase().replace(/[^A-Z0-9|]+/g, " ").trim().slice(0, 160), o = await one("lcs", key), d = o ? JSON.parse(o.data) : { key, client, style, lt, vers: [] };
+    const v = (d.vers.length ? Math.max(...d.vers.map(x => x.v)) : 0) + 1, read = b.read && typeof b.read === "object" ? JSON.stringify(b.read).slice(0, 60000) : "";
+    d.vers.unshift({ v, photo, by: S.me.name, at: Date.now(), note: Tx(b.note, 300), read: read ? JSON.parse(read) : null, size: b.size && +b.size.l > 0 && +b.size.w > 0 ? { l: String(+b.size.l), w: String(+b.size.w), u: b.size.u === "cm" ? "cm" : "in" } : null }); d.vers = d.vers.slice(0, 30); d.cur = v; d.at = Date.now(); d.off = false;
+    await put("lcs", key, S.me.name, d); return J({ ok: true, rec: d });
+  }
+  if (p === "/lcs/off" && m === "POST") { if (!lcOffice(S)) throw new E("Only QA management can do this", 403); const b = await req.json(), o = await one("lcs", Tx(b.key, 160)); if (!o) throw new E("Not found", 404); const d = JSON.parse(o.data); d.off = !!b.off; d.at = Date.now(); await put("lcs", d.key, o.own, d); return J({ ok: true, rec: d }); }
+  throw new E("Not found", 404);
 }

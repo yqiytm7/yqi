@@ -4365,6 +4365,14 @@ const BCG={
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-bcg]');if(!b)return;e.preventDefault();e.stopPropagation();const g=BCG[b.dataset.bcg];if(!g)return;
  dlg(`<h2>${esc(g[0])} — what the options mean</h2><div class="bcg-g">${g[1].map(([t,d,svg])=>`<div class="bcg-o"><div class="bcg-p">${svg}</div><b>${esc(t)}</b><p>${esc(d)}</p></div>`).join('')}</div><div class="row" style="margin-top:12px"><button type="button" class="btn pri" data-dlgclose>OK</button></div>`)},true);
 
+/* ===== 23 Dec 2026: accessories inspection users (acc-1 … acc-5) — barcode reports also as a real PDF file (Download PDF); Print stays ===== */
+{const PB='<button class="btn pri" data-print>Print / save PDF</button>',fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const _r=V.report;V.report=id=>{const h=_r(id),i=byId(decodeURIComponent(id||''));return i&&i.type==='BC'&&typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode report '+(i.no||i.id)+' '+(i.client||'')+' '+(i.date||'')))}">Download PDF</button>`):h};
+ const _d=V.bcday;V.bcday=arg=>{const h=_d(arg),d=decodeURIComponent(arg||'')||ds(today);return typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode daily report '+d))}">Download PDF</button>`):h};
+ _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-bcpdf]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();if(!navigator.onLine&&!window.jspdf)return toast('Internet is needed the first time to make a PDF');const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  try{const w=document.createElement('div');_yqR.querySelectorAll('.bc-rep').forEach(c=>w.appendChild(c.cloneNode(true)));if(!w.children.length)throw new Error('nothing');await pdfMake(w,b.dataset.bcpdf);toast('PDF downloaded')}catch(x){console.warn(x);toast('The PDF could not be made. Check the internet and try again.')}
+  b.disabled=false;b.textContent=old},true)}
+
 boot();
 }
 </script>
