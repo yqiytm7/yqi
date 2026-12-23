@@ -3820,9 +3820,9 @@ addEventListener('online',()=>setTimeout(shFlush,1500));setInterval(()=>{if(ME&&
 /* shadow audit report: opens right after submit, and from any row of the record */
 const SHV=sc=>sc==null?['—','p-grey']:sc>=90?['Good','p-pass']:sc>=70?['Needs coaching','p-amb']:['Not reliable','p-fail'];
 const shRecs=()=>{const me=ME&&ME.name;return[...shQueue().map(q=>({...q,by:me,wait:q.err||'Waiting for internet',no:q.head.no,sno:''})),
- ...INS.filter(i=>i.shadow&&!i.deleted&&(ME.role==='admin'||i.shadow.by===me)).map(i=>({...i.shadow,id:i.id,head:{type:i.type,no:insNo(i),client:i.client,po:i.po,fac:i.fac,inspector:i.inspector,...(i.shadow.head||{}),type:i.type},sno:i.shadow.no||'',lnk:1})),
+ ...INS.filter(i=>i.shadow&&!i.deleted&&(['admin','planner'].includes(ME.role)||i.shadow.by===me)).map(i=>({...i.shadow,id:i.id,head:{type:i.type,no:insNo(i),client:i.client,po:i.po,fac:i.fac,inspector:i.inspector,...(i.shadow.head||{}),type:i.type},sno:i.shadow.no||'',lnk:1})),
  ...(((SHA.d&&SHA.d.man)||[]).map(m=>({...m,sno:m.no||''})))].sort((a,b)=>b.at-a.at)};
-const shTodayN=()=>{const t=addD(0);return shRecs().filter(r=>ds(new Date(r.at))===t).length};
+const shTodayN=()=>{const t=addD(0);return shRecs().filter(r=>r.by===ME.name&&ds(new Date(r.at))===t).length};
 function shRep(r){if(!r)return;const H=r.head||{},it=r.items||[],v=SHV(r.agree==='N'&&r.score!=null?Math.min(r.score,69):r.score),y=it.filter(x=>x.a==='Y').length,n=it.filter(x=>x.a==='N').length,na=it.filter(x=>x.a==='NA').length;
  const kv=(l,x)=>x?`<div><span>${l}</span><b>${esc(x)}</b></div>`:'',ph=L=>(L||[]).length?`<div class="sha-ph">${L.map(p=>`<span><img data-pid="${esc(p)}" alt="Photo" data-shbig="${esc(p)}"></span>`).join('')}</div>`:'';
  dlg(`<div class="shr"><div class="shr-h"><div><small>SHADOW AUDIT REPORT</small><h2>${esc(SDTN(H.type||''))}</h2><span class="sha-no">${esc(r.sno||'Number comes when it reaches the web')}</span>${r.wait?`<em class="ow-err">${esc(r.wait)}</em>`:''}</div><div class="shr-sc"><b>${r.score==null?'—':r.score+'%'}</b><span class="pill ${v[1]}">${v[0]}</span></div></div>
