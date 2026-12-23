@@ -2,7 +2,7 @@
 // ---------- CAPA tracker: complaint → root cause → action → closed ----------
 var CAPA = null;
 function capaLoad(){ return FS.collection("ws").doc("_all").collection("capa").get().then(function(q){ CAPA = q.docs.map(function(d){ var x = d.data(); x._id = d.id; return x; }); return CAPA; }); }
-var CAPAF = "open";
+
 // ---------- CAPA v2: 6 methods · step forms · preview (full / summary / buyer) · PDF · share · sign ----------
 var CP_SRC = ["Buyer complaint", "Inspection fail", "Internal audit", "Customer audit", "Process / risk", "Other"];
 var CP_ST = ["Open", "In progress", "Verification", "Closed"];

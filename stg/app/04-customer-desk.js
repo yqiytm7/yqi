@@ -290,7 +290,7 @@ function wlPlace(raw){ var t = String(raw || "").toUpperCase().replace(/\s+/g, "
   wlLearn(); var L = WL_LEARN && WL_LEARN[raw]; if(L){ b = L.b; f = L.f; }
   [["MULTI NEEDLE", "Multi needle"], ["WATER-JET", "Water-jet"], ["TEXPA", "Texpa"], ["SUNDAY", "Sunday"], ["AMAZON", "Amazon"], ["BFF", "BFF"], ["UNIT2", "Unit 2"], ["CMT", "CMT"]].forEach(function(k){ if(t.indexOf(k[0]) >= 0) sx.push(k[1]); });
   return {u: u, b: b, f: f, s: sx.join(" · ")}; }
-var WL_LV = ["u", "b", "f"], WL_LN = ["Unit", "Building", "Floor"], WL_FIRST = null, WL_HIST = null, WL_FM = null, WL_FN = -1;
+var WL_LN = ["Unit", "Building", "Floor"], WL_FIRST = null, WL_HIST = null, WL_FM = null, WL_FN = -1;
 window.yqWorkload = function(cust){ WLF.c = cust ? canonC(cust) : ""; var t = new Date(), m0 = ymd(new Date(t.getFullYear(), t.getMonth(), 1)), m1 = ymd(new Date(t.getFullYear(), t.getMonth() + 1, 0)); if(!WLF.f){ WLF.f = m0; WLF.t = m1; }
   var O = ycOpen("Workload", "Sets planned for inspection · from the one-liner", '<div class="c">Loading the one-liner…</div>'), B = O.querySelector("[data-yb]");
   // the One-liner / Workload switch is pinned to the same spot of the screen on both pages (the One-liner uses the same .olSwF place)

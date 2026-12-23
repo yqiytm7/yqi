@@ -3,8 +3,8 @@
 
   python3 tools/insp_native.py
 
-  stg/insp.js     (the Inspection Summary page)          ->  stg/inspn.js     window.YQ_INSP_MOUNT(host)
-  stg/inspold.js  (classic summary: presentation, import) ->  stg/inspoldn.js  window.YQ_INSPOLD_MOUNT(host, {claude})
+  tools/insp_src/insp.js     (the Inspection Summary page)          ->  stg/inspn.js     window.YQ_INSP_MOUNT(host)
+  tools/insp_src/inspold.js  (classic summary: presentation, import) ->  stg/inspoldn.js  window.YQ_INSPOLD_MOUNT(host, {claude})
 
 insp.js and inspold.js stay the sources (edit them as before), then run this (bump.py runs it too).
 Each page is drawn in its host's own shadow root (its styles stay inside) and its scripts run in their own
@@ -96,7 +96,7 @@ function yqMountPage(host, P, opts){
 
 
 def build(src, var, out, glob, code_fix=None, extra_css="", after=""):
-    styles, scripts, fonts, body = page(os.path.join(ROOT, "stg", src), var)
+    styles, scripts, fonts, body = page(os.path.join(ROOT, "tools", "insp_src", src), var)
     css = ".ihtml{min-height:100%;-webkit-text-size-adjust:100%}.ibody{min-height:var(--ivh,100%)}" + "".join(scope(s) for s in styles)
     code = code_fix(scripts) if code_fix else ";\n".join(scripts)
     P = "{css: %s, extraCss: %s, body: %s, fonts: %s, code: %s}" % (json.dumps(css), json.dumps(extra_css), json.dumps(body), json.dumps(fonts), json.dumps(code))

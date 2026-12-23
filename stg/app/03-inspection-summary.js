@@ -309,8 +309,6 @@ var FRI_DEF = {
 };
 var FRI_ST = [["Info", "info"], ["Ready & docs", "docs"], ["Sample selection", "sel"], ["Product overview", "ov"], ["Packaging", "pack"], ["Workmanship", "work"], ["Measurements", "meas"], ["Barcode & site", "site"], ["Sign & finish", "sign"]];
 // General inspection level I sample size (ISO 2859-1)
-function friN(lot){ var T = [[8, 2], [15, 2], [25, 3], [50, 5], [90, 5], [150, 8], [280, 13], [500, 20], [1200, 32], [3200, 50], [10000, 80], [35000, 125], [150000, 200], [500000, 315]]; lot = +lot || 0; if(!lot) return 0; for(var i = 0; i < T.length; i++) if(lot <= T[i][0]) return Math.min(T[i][1], lot); return 500; }
-function friAc(n, aql){ var L = QI_AQL[aql]; if(!L || !n) return 0; for(var i = 0; i < L.length; i++) if(L[i][0] >= n) return L[i][1]; return L[L.length - 1][1]; }
 function friTol(t){ var s = String(t || "").replace(/[()\s]/g, ""), m = s.split(","), a = [], i; for(i = 0; i < m.length; i++){ var x = parseFloat(m[i].replace(/^\+/, "")); if(!isNaN(x)) a.push(x); } if(!a.length) return null; if(a.length === 1) return [Math.abs(a[0]), Math.abs(a[0])]; return [Math.abs(a[0]), Math.abs(a[1])]; }
 function friOut(p, val){ var sp = parseFloat(p.std), t = friTol(p.tol), v = parseFloat(val); if(isNaN(sp) || !t || val === "" || val == null || isNaN(v)) return false; return v > sp + t[0] + 1e-9 || v < sp - t[1] - 1e-9; }
 function friTn(t){ return t === "pfri" ? "Partial Final Random Inspection" : t === "fri" ? "Final Random Inspection" : qiName(t); }

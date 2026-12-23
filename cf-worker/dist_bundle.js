@@ -1,8 +1,8 @@
-// NOTE: deployed via the Cloudflare dashboard editor from this file (dist_bundle.js is the live source; src/ is older).
+// NOTE: deployed via the Cloudflare dashboard editor from this file (dist_bundle.js is the live source).
 // Bundled single-file version of the YQI Jarvis Cloudflare Worker.
-// Generated from cf-worker/src/*.js for pasting into the Cloudflare dashboard's
+// Pasted as-is into the Cloudflare dashboard's
 // Quick Edit (which only runs a single module), so no wrangler/npm install is needed.
-// Source of truth is cf-worker/src/*.js - regenerate this if those change.
+// This file is the only source of the worker (the older src/ folder was removed on 24 Dec 2026).
 
 
 // ===== from src/jwt.js =====

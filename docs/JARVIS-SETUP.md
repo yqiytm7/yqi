@@ -43,7 +43,7 @@ does not touch any of those.
 https://dash.cloudflare.com/sign-up — email + password only.
 
 ### 4. Deploy the Worker
-From the `cf-worker/` folder in this repo:
+From the `cf-worker/` folder in this repo (the code is `dist_bundle.js`, the same file that is pasted into the Cloudflare dashboard):
 ```bash
 npm install
 npx wrangler login

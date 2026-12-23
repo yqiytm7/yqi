@@ -1,5 +1,5 @@
 name = "yqi-jarvis"
-main = "src/index.js"
+main = "dist_bundle.js"
 compatibility_date = "2024-11-01"
 
 # Daily proactive scan (Cron Triggers are free on Cloudflare Workers' free plan).
