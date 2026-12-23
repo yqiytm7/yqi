@@ -183,7 +183,7 @@ async function saveRec(db, S, kind, id, d) {
   if (kind === "cfg" && id === "main") { const o = await cfgMain(db); for (const k in o.listAt || {}) if ((d.listAt || {})[k] !== o.listAt[k]) { d.lists = { ...(d.lists || {}), [k]: (o.lists || {})[k] || [] }; d.listAt = { ...(d.listAt || {}), [k]: o.listAt[k] }; } if (o.pomAt && d.pomAt !== o.pomAt) { d.lists = { ...(d.lists || {}), poms: (o.lists || {}).poms || [] }; d.pomAt = o.pomAt; } } // a PC that has not seen the newest charts cannot remove them
   if (kind === "po") { const r = await db.prepare("SELECT json_extract(data,'$.pack') p FROM y1_recs WHERE kind='po' AND id=?").bind(id).first(); if (r && r.p) d.pack = JSON.parse(r.p); else delete d.pack; }
   if (kind === "ins" && d.status === "Completed" && !d.deleted && !d.qr) d.qr = { tok: rnd(16), at: Date.now() }; // every completed report gets its QR
-  if (kind === "ins" && d.status === "Completed" && d.result === "Pass" && !["BC", "AC"].includes(d.type) && !d.deleted && !d.rel) d.rel = await relNew(db, d.inspector || S.me.name, ""); // passed report: release note at once
+  if (kind === "ins" && d.status === "Completed" && d.result === "Pass" && ["FRI", "RFRI", "PFRI"].includes(String(d.type || "").toUpperCase()) && !d.deleted && !d.rel) d.rel = await relNew(db, d.inspector || S.me.name, ""); // passed report: release note at once
   if (kind === "ins") await caseNoV2(db, d); // case number: the server gives it once; an existing one never changes
   const s = JSON.stringify(d); if (s.length > 15e5) throw new E("This record is too big", 413);
   const r = await db.prepare("INSERT INTO y1_recs(kind,id,seq,own,by_name,data) VALUES(?1,?2,(SELECT COALESCE(MAX(seq),0)+1 FROM y1_recs),?3,?4,?5) ON CONFLICT(kind,id) DO UPDATE SET seq=excluded.seq,own=excluded.own,by_name=excluded.by_name,data=excluded.data RETURNING seq").bind(kind, id, kind === "ins" ? d.inspector || "" : kind === "acc" ? d.insp || d.name || d.user || "" : null, S.me.name, s).first();
@@ -478,7 +478,7 @@ async function relAct(db, S, id, b) {
   const prod = S.u.role === "production" && d.offer && d.offer.uid === S.u.id; // production that offered these goods may write the ERP transfer numbers
   if (!office && !(S.names || [S.me.name]).includes(o.own) && !(prod && a === "erp")) throw new E("Your role cannot do this", 403);
   if (a === "make") {
-    if (d.status !== "Completed" || d.result !== "Pass" || d.deleted) throw new E("Only a passed inspection gets a release note", 409);
+    if (d.status !== "Completed" || d.result !== "Pass" || d.deleted) throw new E("Only a passed inspection gets a release note", 409); if (!["FRI", "RFRI", "PFRI"].includes(String(d.type || "").toUpperCase())) throw new E("A release note is made only for FRI, Re-FRI and Pre-final (PFRI) inspections", 409);
     if (!R || R.cancel) R = d.rel = await relNew(db, S.me.name, d.rel && d.rel.cancel ? d.rel.no : "");
   } else {
     if (!R || R.cancel) throw new E("This inspection has no valid release note", 409);
@@ -498,7 +498,7 @@ async function demo(db, S, b) {
   const po = b.po || {}, L = Array.isArray(b.ins) ? b.ins.slice(0, 10) : [];
   if (!po.dummy || !/^DUMMY-/.test(po.po || "") || !L.length || L.some(d => !d || !d.dummy || !/^INS-\d\d-DUMMY-[A-Z]{2,6}$/.test(d.id || "") || d.po !== po.po || JSON.stringify(d).length > 3e5)) throw new E("Not valid");
   await put("po", po.po, po);
-  for (const d of L) { const o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first(), old = o && JSON.parse(o.data); d.status = ["Aborted", "In progress"].includes(d.status) ? d.status : "Completed"; delete d.deleted; if (d.status !== "Completed") { delete d.result; delete d.done; } d.qr = d.status !== "Completed" ? undefined : old && old.qr && !old.deleted ? old.qr : { tok: rnd(16), at: Date.now() }; if (!d.qr) delete d.qr; d.rel = d.status !== "Completed" ? undefined : old && old.rel && !old.rel.cancel && !old.deleted ? old.rel : d.result === "Pass" && !["BC", "AC"].includes(d.type) ? await relNew(db, d.inspector || S.me.name, "") : undefined; if (!d.rel) delete d.rel; await put("ins", d.id, d); }
+  for (const d of L) { const o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first(), old = o && JSON.parse(o.data); d.status = ["Aborted", "In progress"].includes(d.status) ? d.status : "Completed"; delete d.deleted; if (d.status !== "Completed") { delete d.result; delete d.done; } d.qr = d.status !== "Completed" ? undefined : old && old.qr && !old.deleted ? old.qr : { tok: rnd(16), at: Date.now() }; if (!d.qr) delete d.qr; d.rel = d.status !== "Completed" ? undefined : old && old.rel && !old.rel.cancel && !old.deleted ? old.rel : d.result === "Pass" && ["FRI", "RFRI", "PFRI"].includes(String(d.type || "").toUpperCase()) ? await relNew(db, d.inspector || S.me.name, "") : undefined; if (!d.rel) delete d.rel; await put("ins", d.id, d); }
   return { ok: true, made: L.length };
 }
 async function qrMake(db, S, id) { // QR for a report that was completed before v1.47
