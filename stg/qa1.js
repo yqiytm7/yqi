@@ -3808,7 +3808,7 @@ const shLS=(k,v)=>{const K='yqSh'+k+':'+((ME&&ME.name)||'');try{if(v===undefined
 const shCl=()=>(SHA.d&&SHA.d.cl)||shLS('cl')||{};
 const shList=t=>{const c=shCl()[t];return c&&c.list&&c.list.length?c.list:shStd(t)};
 const shDrafts=()=>shLS('d')||[],shQueue=()=>shLS('q')||[];
-const shLoad=f=>{if((SHA.d&&!f)||SHA.busy||!navigator.onLine)return;SHA.busy=true;api('/shadow').then(r=>{SHA.d=r;SHA.err='';shLS('cl',r.cl||{})}).catch(e=>{SHA.err=e.message}).finally(()=>{SHA.busy=false;if(/^#shadow/.test(location.hash))render()})};
+const shLoad=f=>{if((SHA.d&&!f)||SHA.busy||!navigator.onLine)return;SHA.busy=true;api('/shadow').then(r=>{SHA.d=r;SHA.err='';shLS('cl',r.cl||{})}).catch(e=>{SHA.err=e.message}).finally(()=>{SHA.busy=false;render()})};setTimeout(()=>{if(ME&&isLeadMe())shLoad()},5e3);setInterval(()=>{if(ME&&isLeadMe()&&!document.hidden&&navigator.onLine)shLoad(1)},3e5);
 const shPick=()=>INS.filter(i=>!i.deleted&&i.status!=='Canceled'&&i.status!=='Rejected'&&i.inspector&&(i.date||'')>=addD(-14)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const SHL=[['Y','Satisfactory'],['N','Not satisfactory'],['NA','N/A']];
 const shPill=(sc,ag)=>sc==null?'—':`<span class="pill ${sc>=90&&ag!=='N'?'p-pass':sc>=70&&ag!=='N'?'p-warn':'p-fail'}">${sc}%</span>`;
@@ -3820,7 +3820,7 @@ addEventListener('online',()=>setTimeout(shFlush,1500));setInterval(()=>{if(ME&&
 /* shadow audit report: opens right after submit, and from any row of the record */
 const SHV=sc=>sc==null?['—','p-grey']:sc>=90?['Good','p-pass']:sc>=70?['Needs coaching','p-amb']:['Not reliable','p-fail'];
 const shRecs=()=>{const me=ME&&ME.name;return[...shQueue().map(q=>({...q,by:me,wait:q.err||'Waiting for internet',no:q.head.no,sno:''})),
- ...INS.filter(i=>i.shadow&&!i.deleted&&(ME.role==='admin'||i.shadow.by===me)).map(i=>({...i.shadow,id:i.id,head:{type:i.type,no:insNo(i),client:i.client,po:i.po,fac:i.fac,inspector:i.inspector,...(i.shadow.head||{}),type:i.type},sno:i.shadow.no||''})),
+ ...INS.filter(i=>i.shadow&&!i.deleted&&(ME.role==='admin'||i.shadow.by===me)).map(i=>({...i.shadow,id:i.id,head:{type:i.type,no:insNo(i),client:i.client,po:i.po,fac:i.fac,inspector:i.inspector,...(i.shadow.head||{}),type:i.type},sno:i.shadow.no||'',lnk:1})),
  ...(((SHA.d&&SHA.d.man)||[]).map(m=>({...m,sno:m.no||''})))].sort((a,b)=>b.at-a.at)};
 const shTodayN=()=>{const t=addD(0);return shRecs().filter(r=>ds(new Date(r.at))===t).length};
 function shRep(r){if(!r)return;const H=r.head||{},it=r.items||[],v=SHV(r.agree==='N'&&r.score!=null?Math.min(r.score,69):r.score),y=it.filter(x=>x.a==='Y').length,n=it.filter(x=>x.a==='N').length,na=it.filter(x=>x.a==='NA').length;
@@ -3830,7 +3830,7 @@ function shRep(r){if(!r)return;const H=r.head||{},it=r.items||[],v=SHV(r.agree==
  <div class="kv5 shr-d">${kv('Auditor',r.by)}${kv('Date and time',new Date(r.at).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}))}${kv('Inspection type',H.type)}${kv('Inspection no.',H.no||'Manual')}${kv('Customer',H.client)}${kv('PO',H.po)}${kv('Style / program',H.style)}${kv('Floor / unit',H.fac)}${kv('Line',H.line)}${kv('Inspector audited',H.inspector)}${kv('Audited when',H.stage)}</div>
  <h3 class="shr-s">Checklist</h3><div class="shr-l">${it.map((x,k)=>`<div class="shr-i"><div class="shr-q"><span>${k+1}.</span><p>${esc(x.q)}</p><i class="pill ${x.a==='Y'?'p-pass':x.a==='N'?'p-fail':'p-grey'}">${x.a==='Y'?'Satisfactory':x.a==='N'?'Not satisfactory':'N/A'}</i></div>${x.n?`<p class="shr-n">${esc(x.n)}</p>`:''}${ph(x.ph)}</div>`).join('')}</div>
  ${r.remark?`<h3 class="shr-s">Remarks</h3><p class="shr-r">${esc(r.remark)}</p>`:''}${(r.photos||[]).length?`<h3 class="shr-s">General photos</h3>${ph(r.photos)}`:''}
- <div class="row" style="margin-top:14px">${r.id&&!r.wait?`<a class="btn" href="#report-${esc(r.id)}" data-dlgclose>Open inspection</a>`:''}<button type="button" class="btn pri" data-dlgclose>Close</button></div></div>`);hydrate()}
+ <div class="row" style="margin-top:14px">${r.lnk&&r.id&&!r.wait?`<a class="btn" href="#report-${esc(r.id)}" data-dlgclose>Open inspection</a>`:''}<button type="button" class="btn pri" data-dlgclose>Close</button></div></div>`);hydrate()}
 V.shadow=()=>{shLoad();shFlush();if(!isLeadMe())return`<div class="card"><h3>Shadow audit</h3><p class="muted">Only leads and managers can do shadow audits.</p></div>`;
  const L=(SHA.d&&SHA.d.list)||[],P=shPick(),man=(SHA.d&&SHA.d.man)||[],D=shDrafts(),Q=shQueue();
  const hist=shRecs().map(r=>({at:r.at,by:r.by,type:(r.head||{}).type,no:(r.head||{}).no||'Manual',id:r.id,client:(r.head||{}).client,inspector:(r.head||{}).inspector,score:r.score,agree:r.agree,remark:r.remark,sno:r.sno,ph:shPhN(r),wait:r.wait,key:r.cid||r.sno||String(r.at)}));
