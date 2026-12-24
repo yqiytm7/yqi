@@ -1963,11 +1963,11 @@ function yqNetPaint(){ try{ var b = document.getElementById("yqNet");
 function yqNetHook(){ try{ var F = firebase.firestore, D = F.DocumentReference.prototype, Q = F.Query.prototype, C = F.CollectionReference.prototype, B = F.WriteBatch && F.WriteBatch.prototype; if(D.__yqN) return; D.__yqN = 1;
   // reads: the server first (as before); if it refuses or cannot be reached, this device's copy
   var rd = function(P){ var g = P.get; if(P === D) YQNET.g0 = g; P.get = function(o){ var self = this; if(o && o.source) return g.call(self, o);
-      return g.call(self).then(function(r){ if(r && r.metadata){ if(!r.metadata.fromCache) yqNetUp(); else if(!YQNET.down) yqNetCheck(); } return r; }, function(e){ if(!yqNetSoft(e)) throw e; yqNetDown(e); return g.call(self, {source: "cache"}).catch(function(){ throw e; }); }); }; };
+      return g.call(self).then(function(r){ if(r && r.metadata){ if(!r.metadata.fromCache){ if(YQNET.down === "limit") yqNetCheck(); else yqNetUp(); } else if(!YQNET.down) yqNetCheck(); } return r; }, function(e){ if(!yqNetSoft(e)) throw e; yqNetDown(e); return g.call(self, {source: "cache"}).catch(function(){ throw e; }); }); }; };
   rd(D); rd(Q); if(Object.prototype.hasOwnProperty.call(C, "get")) rd(C);
   // saves: Firebase keeps them on this device and sends them when it can; the screen goes on after a moment
   var wr = function(p){ YQNET.pend++; yqNetPaint(); var fin = 0, local = 0;
-    p.then(function(){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); yqNetUp(); yqNetPaint(); },
+    p.then(function(){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); if(YQNET.down !== "limit") yqNetUp(); yqNetPaint(); },
       function(e){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); yqNetPaint(); if(local) try{ yqAsk("A change made while YQI's server was away could not be saved: " + ((e && e.message) || e) + "\nPlease do it again.", {title: "Not saved", alert: 1}); }catch(x){} });
     var wait = YQNET.down || navigator.onLine === false ? 600 : 8000;
     return Promise.race([p, new Promise(function(ok){ setTimeout(function(){ if(!fin){ local = 1; if(!YQNET.down) yqNetDown({code: navigator.onLine === false ? "" : "unavailable"}); } ok(); }, wait); })]); };
@@ -7686,7 +7686,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-111629", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-111817", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
