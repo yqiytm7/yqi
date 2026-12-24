@@ -1939,7 +1939,12 @@ function yqNetSoft(e){ var c = e && e.code; return c === "resource-exhausted" ||
 function yqNetReset(){ try{ var now = new Date(), la = new Date(now.toLocaleString("en-US", {timeZone: "America/Los_Angeles"})), off = now - la, m = new Date(la); m.setHours(24, 0, 0, 0); return new Date(m.getTime() + off); }catch(e){ return null; } }
 function yqNetDown(e){ var c = e && e.code; YQNET.down = navigator.onLine === false ? "offline" : c === "resource-exhausted" ? "limit" : "server"; YQNET.at = Date.now(); yqNetPaint();
   if(!YQNET.probe) YQNET.probe = setInterval(function(){ if(!YQNET.down){ clearInterval(YQNET.probe); YQNET.probe = 0; return; } if(navigator.onLine === false) return;
-    try{ var g = YQNET.g0; if(g) g.call(FS.collection("meta").doc("flags"), {source: "server"}).then(function(){ yqNetUp(); }, function(){}); }catch(e){} }, 180000); }
+    yqNetCheck(1); }, 180000); }
+// asks YQI's server directly (one small read) whether it answers: 429 = its daily limit is used up
+function yqNetCheck(force){ if(!force && Date.now() - (YQNET.chk || 0) < 60000) return; YQNET.chk = Date.now(); if(navigator.onLine === false) return yqNetDown({code: ""});
+  var u = AUTH && AUTH.currentUser; if(!u) return;
+  u.getIdToken().then(function(t){ return fetch("https://firestore.googleapis.com/v1/projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/meta/flags?mask.fieldPaths=at", {headers: {authorization: "Bearer " + t}, cache: "no-store"}); })
+    .then(function(r){ if(r.status === 429) yqNetDown({code: "resource-exhausted"}); else if(r.status >= 500) yqNetDown({code: "unavailable"}); else yqNetUp(); }, function(){ yqNetDown({code: navigator.onLine === false ? "" : "unavailable"}); }); }
 function yqNetUp(){ if(!YQNET.down) return; YQNET.down = ""; YQNET.okT = Date.now(); yqNetPaint(); }
 function yqNetPaint(){ try{ var b = document.getElementById("yqNet");
     if(!b){ var st = document.createElement("style"); st.textContent = "#yqNet{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2147483000;max-width:min(680px,calc(100vw - 16px));display:none;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:14px;font:600 13.5px/1.45 Inter,Manrope,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.22);background:#3a2a06;color:#fff3d6;border:1px solid #8a5a00}#yqNet.ok{background:#12301f;color:#dff1e5;border-color:#1d7a50}#yqNet b{font-weight:800}#yqNet i{font-style:normal;flex:none;font-size:16px;line-height:1.3}#yqNet button{flex:none;background:none;border:0;color:inherit;font:700 18px/1 sans-serif;cursor:pointer;padding:0 0 0 6px;opacity:.8}"; document.head.appendChild(st);
@@ -1958,7 +1963,7 @@ function yqNetPaint(){ try{ var b = document.getElementById("yqNet");
 function yqNetHook(){ try{ var F = firebase.firestore, D = F.DocumentReference.prototype, Q = F.Query.prototype, C = F.CollectionReference.prototype, B = F.WriteBatch && F.WriteBatch.prototype; if(D.__yqN) return; D.__yqN = 1;
   // reads: the server first (as before); if it refuses or cannot be reached, this device's copy
   var rd = function(P){ var g = P.get; if(P === D) YQNET.g0 = g; P.get = function(o){ var self = this; if(o && o.source) return g.call(self, o);
-      return g.call(self).then(function(r){ if(r && r.metadata && !r.metadata.fromCache) yqNetUp(); return r; }, function(e){ if(!yqNetSoft(e)) throw e; yqNetDown(e); return g.call(self, {source: "cache"}).catch(function(){ throw e; }); }); }; };
+      return g.call(self).then(function(r){ if(r && r.metadata){ if(!r.metadata.fromCache) yqNetUp(); else if(!YQNET.down) yqNetCheck(); } return r; }, function(e){ if(!yqNetSoft(e)) throw e; yqNetDown(e); return g.call(self, {source: "cache"}).catch(function(){ throw e; }); }); }; };
   rd(D); rd(Q); if(Object.prototype.hasOwnProperty.call(C, "get")) rd(C);
   // saves: Firebase keeps them on this device and sends them when it can; the screen goes on after a moment
   var wr = function(p){ YQNET.pend++; yqNetPaint(); var fin = 0, local = 0;
@@ -1970,8 +1975,10 @@ function yqNetHook(){ try{ var F = firebase.firestore, D = F.DocumentReference.p
   C.add = function(d){ var ref = this.doc(); return D.set.call(ref, d).then(function(){ return ref; }); };
   if(B){ var oc = B.commit; B.commit = function(){ return wr(oc.apply(this, arguments)); }; }
   addEventListener("offline", function(){ yqNetDown({code: ""}); });
-  addEventListener("online", function(){ if(YQNET.down === "offline"){ YQNET.down = "server"; yqNetPaint(); try{ YQNET.g0.call(FS.collection("meta").doc("flags"), {source: "server"}).then(function(){ yqNetUp(); }, function(e){ yqNetDown(e); }); }catch(x){} } });
+  addEventListener("online", function(){ if(YQNET.down === "offline"){ YQNET.down = "server"; yqNetPaint(); yqNetCheck(1); } });
   if(navigator.onLine === false) setTimeout(function(){ yqNetDown({code: ""}); }, 1500);
+  // one check a little after sign-in, so the bar shows even when the lists come from this device's copy without an error
+  AUTH.onAuthStateChanged(function(u){ if(u) setTimeout(function(){ yqNetCheck(1); }, 4000); });
 }catch(e){ try{ console.warn("yqNet", e); }catch(_){} } }
 function auditHook(){ try{ var P = firebase.firestore.DocumentReference.prototype, C = firebase.firestore.CollectionReference.prototype, B = firebase.firestore.WriteBatch && firebase.firestore.WriteBatch.prototype; if(P.__yqA) return; P.__yqA = 1; var recent = [];
   var warn = function(op, path, d){ if(/\/is_int\//.test(path) && (op === "set" || op === "add") && d && typeof d === "object" && d.date && !d.customer){ clearTimeout(window.__yqNcT); window.__yqNc = (window.__yqNc || 0) + 1; window.__yqNcT = setTimeout(function(){ var n = window.__yqNc; window.__yqNc = 0; if(!sessionStorage.getItem("yqNcWarn")){ try{ sessionStorage.setItem("yqNcWarn", "1"); }catch(e){} yqAsk(n + " floor (internal) records were saved without a Customer. They count in the overall internal pass, but not when you pick a customer on the home page. Add a Customer column to the floor sheet before uploading.", {title: "Floor sheet has no Customer column", alert: 1}); } }, 2500); } };
@@ -7679,7 +7686,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-111449", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-111629", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
