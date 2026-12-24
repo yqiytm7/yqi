@@ -19,7 +19,7 @@ function custSync(){ var cu = LEVELS.cu || {}; if(Object.keys(cu).some(function(
 function wsOfCust(c){ var k = ckey(c), w = (CLIST || []).filter(function(x){ return ckey(x.name) === k || x.id === k; })[0]; return w ? w.id : ""; }
 var LVRDY = null;
 // a save writes the whole access list, so it first waits until the newest list has arrived
-function saveLevels(fn){ return Promise.resolve(LVRDY).then(function(){ if(window.YQLVFAIL) throw new Error("The access list could not be read from the server just now (its daily limit), so nothing was saved. Try again later."); return saveLevels1(fn); }); }
+function saveLevels(fn){ return Promise.resolve(LVRDY).then(function(){ if(window.YQLVFAIL || window.YQLVRO) throw new Error("Access changes need YQI's server, which cannot be reached just now (no internet or its daily limit). Nothing was changed. Try again when the bar at the top is gone."); return saveLevels1(fn); }); }
 function saveLevels1(fn){ var L = {m: Object.assign({}, LEVELS.m), mg: (LEVELS.mg || []).slice(), cu: Object.assign({}, LEVELS.cu), rj: Object.assign({}, LEVELS.rj || {}), cw: {}, du: JSON.parse(JSON.stringify(LEVELS.du || {})), rl: Object.assign({}, LEVELS.rl || {}), hx: JSON.parse(JSON.stringify(LEVELS.hx || {}))};
   EDITORS.forEach(function(e){ if(!L.m[e]) L.m[e] = "auth"; }); LOCKS.forEach(function(e){ if(!L.m[e]) L.m[e] = "qa"; });
   fn(L); Object.keys(L.cu).forEach(function(e){ var w = wsOfCust(L.cu[e]) || (LEVELS.cw || {})[e]; if(w) L.cw[e] = w; }); var ed = [], lk = []; Object.keys(L.m).forEach(function(e){ if(L.m[e] === "auth"){ ed.push(e); lk.push(e); } else if(L.m[e] === "qa") lk.push(e); });
