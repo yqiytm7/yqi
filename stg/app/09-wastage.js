@@ -728,6 +728,10 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 // 22 Dec 2026: the inspection that was open when the app closed opens again at the same step (once, when QA has its data)
 function qaResumeTry(shown){ if(!qaPhone()) return; var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){}
   if(d && d.me){ clearInterval(t); try{ if(QA_OPT.resume && QA_OPT.resume() && shown) shown(); }catch(e){} } else if(++n > 150) clearInterval(t); }, 100); }
+// 24 Dec 2026: QA (barcode inspection, orders to inspect) keeps its own copy of the one-liner; a new upload here is sent there too, so both show the same file
+function qaOlSync(rows, name){ var go = function(){ var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){} if(!(d && d.me && QA_OPT.olUp)){ if(++n > 300) clearInterval(t); return; } clearInterval(t);
+    QA_OPT.olUp(rows, name).then(function(r){ if(r && r.err) toastQ("QA one-liner not updated: " + r.err); else if(r) toastQ("QA one-liner updated too · " + r.n.toLocaleString() + " lines"); }); }, 200); };
+  try{ if(QA_HOST && !QA_BOOT) go(); else { qaBoot(); (QA_BOOT || Promise.resolve()).then(go, function(){}); } }catch(e){} }
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");

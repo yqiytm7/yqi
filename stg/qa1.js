@@ -2567,7 +2567,7 @@ const OLX={
 };
 const OLCOL={unit:'UNITNAME',cust:'CUSTOMER_NAME',prog:'PROGRAM_NAME',con:'CONTRACT_ID',yr:'YEAR_ID',y:'Y_NO',des:'DESIGN',size:'SETSIZE_NAME',art:'ARTICLE_NAME',sq:'IOC_SET_QTY',sp:'PACKING_SET_QTY',aq:'IOC_ART_QTY',ap:'PACKING_ART_QTY',idt:'INSPECTION_DATE',cat:'CAT',style:'STYLE',st:'SHIPMENT_STATUS_NEW'};
 /* builds compact set-lines: one line per contract/year/Y_NO/design/size */
-async function olBuild(file){const buf=await file.arrayBuffer();let H=null,hr=-1;const M=new Map();let total=0;
+async function olBuild(file){const buf=file.rows?null:await file.arrayBuffer();let H=null,hr=-1;const M=new Map();let total=0;
  const xd=v=>{if(v==null||v==='')return'';if(typeof v==='number'){if(v<2)return'';const d=new Date(Date.UTC(1899,11,30)+v*864e5);return d.toISOString().slice(0,10)}const s=String(v).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];const m2=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);return m2?`${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`:''};
  const num=v=>{const n=+String(v==null?'':v).replace(/,/g,'');return isFinite(n)?n:0};
  const S=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
@@ -2577,7 +2577,7 @@ async function olBuild(file){const buf=await file.arrayBuffer();let H=null,hr=-1
   const key=[unit,con,yr,y,des,size].join('|');let o=M.get(key);
   if(!o){o={unit,cust:S(g('cust')),prog:S(g('prog')),con,yr,y,des,size,arts:new Set(),sq:0,sp:0,aq:0,ap:0,idt:xd(g('idt')),cat:S(g('cat')),style:S(g('style')),st};M.set(key,o)}
   const art=S(g('art'));if(art)o.arts.add(art);o.sq=Math.max(o.sq,num(g('sq')));o.sp=Math.max(o.sp,num(g('sp')));o.aq+=num(g('aq'));o.ap+=num(g('ap'));const d=xd(g('idt'));if(d&&(!o.idt||d<o.idt))o.idt=d};
- if(/\.xlsb$/i.test(file.name))await OLX.xlsb(buf,onRow);else if(/\.csv$/i.test(file.name))OLX.csv(new TextDecoder().decode(buf),onRow);else throw new Error('Use the One Liner as .xlsb or .csv');
+ if(file.rows){for(let r=0;r<file.rows.length;r++){onRow(r,file.rows[r]||[]);if(!(r&4095))await new Promise(z=>setTimeout(z,0))}}else if(/\.xlsb$/i.test(file.name))await OLX.xlsb(buf,onRow);else if(/\.csv$/i.test(file.name))OLX.csv(new TextDecoder().decode(buf),onRow);else throw new Error('Use the One Liner as .xlsb or .csv');
  if(!H)throw new Error('UNITNAME column not found in the first rows');
  const miss=['unit','cust','prog','con','des','size'].filter(k=>H[k]==null);if(miss.length)throw new Error('Columns missing: '+miss.map(k=>OLCOL[k]).join(', '));
  const lines=[...M.values()].filter(o=>o.sq||o.aq).map(o=>({...o,arts:[...o.arts].join(', '),q:o.sq||o.aq,p:o.sq?o.sp:o.ap}));
@@ -2598,6 +2598,8 @@ function olLoad(force){if(OL.busy)return;if(!force&&OL.tried&&Date.now()-OL.trie
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)}
 async function olUpload(file){if(!file)return;OL.busy='read';render();try{const d=await olBuild(file);OL.busy='send';render();const p=olPack(d);const z=await gz(JSON.stringify(p));
  const meta={name:file.name,at:d.at,open:d.open,lines:d.lines.length,by:ME.name,size:z.length};await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';toast('One Liner loaded: '+d.lines.length.toLocaleString()+' lines')}catch(e){OL.err=e.message;toast(e.message)}finally{OL.busy='';render()}}
+/* 24 Dec 2026: a one-liner uploaded in YQI's Upload center is sent here too (barcode inspection, orders to inspect), from the rows YQI already read */
+_yqO.olUp=async(rows,name)=>{try{if(!ME)throw new Error('QA is not signed in');const d=await olBuild({rows,name});const p=olPack(d);const z=await gz(JSON.stringify(p));const meta={name,at:d.at,open:d.open,lines:d.lines.length,by:ME.name,size:z.length};await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';try{kvSet('olc',{meta,z})}catch(x){}return{n:d.lines.length}}catch(e){return{err:e.message||String(e)}}};
 
 /* each inspection type asks for its own details */
 const CIT={
@@ -3360,8 +3362,9 @@ async function lxRun(){const L=lxS();if(!L.A||!L.B){toast('Add the approved samp
   const r=await Y.check(L.A.c,L.B.c,{type:L.lt,invert:L.dark==='dark',step:st,sampleRead:key&&LXR[key]||null,timeout:150000});
   if(L.run!==run)return;if(key&&r.readA)LXR[key]=r.readA;try{Y.free&&Y.free()}catch(e){}
   /* typed sizes (cm): within 0.3 cm */
-  const n=v=>+String(v||'').replace(',','.')||0,sw=n(L.sw),sl=n(L.sl),mw=n(L.mw),ml=n(L.ml);
-  if((sw||sl)&&(mw||ml)){const ok=(!(sw&&mw)||Math.abs(sw-mw)<=.3)&&(!(sl&&ml)||Math.abs(sl-ml)<=.3);r.items.push({st:ok?'same':'diff',kinds:['MEASURE'],why:[`Label ${mw||'—'} × ${ml||'—'} cm · sample ${sw||'—'} × ${sl||'—'} cm`]});if(!ok){r.verdict='fail';r.reasons.push('MEASURE')}}
+  /* the standard is the label size above (in or cm), the measured one is typed in the same unit; compared in cm within 0.3 cm */
+  const n=v=>+String(v||'').replace(',','.')||0,fr=L.fr||{},k=(fr.u||'in')==='in'?2.54:1,sw=n(fr.w)*k,sl=n(fr.l)*k,mw=n(L.mw)*k,ml=n(L.ml)*k,f1=v=>v?(Math.round(v/k*100)/100)+' '+(fr.u||'in'):'—';
+  if((sw||sl)&&(mw||ml)){const ok=(!(sw&&mw)||Math.abs(sw-mw)<=.3)&&(!(sl&&ml)||Math.abs(sl-ml)<=.3);r.items.push({st:ok?'same':'diff',kinds:['MEASURE'],why:[`Label ${f1(ml)} × ${f1(mw)} · standard ${f1(sl)} × ${f1(sw)}`]});if(!ok){r.verdict='fail';r.reasons.push('MEASURE')}}
   r.reasons=[...new Set(r.reasons)];L.res=r;L.prog=100;await lxSave(r)}
  catch(e){if(L.run===run)toast(e.message||'Could not check the label')}
  if(L.run===run){L.busy='';L.prog=0;render();setTimeout(()=>{const k=_yqR.querySelector('.lx-v');if(k)k.scrollIntoView({behavior:'smooth',block:'start'})},120)}}
@@ -3414,7 +3417,8 @@ function lxNew(L){const lk=L.samp,up=(k,t,h)=>{const s=L[k];return`<div class="l
  const ty=`<div class="lx-ty">${Object.entries(LCT).map(([k,t])=>`<button type="button" class="${L.lt===k?'on':''}" data-lxty="${k}">${t.ic} ${t.n}<small>${t.d}</small></button>`).join('')}</div>`;
  const hd=`<div class="lx-f"><label>Customer<input data-lxh="client" value="${esc(L.head.client)}" autocomplete="off"></label><label>Style / item<input data-lxh="style" value="${esc(L.head.style)}" autocomplete="off"></label><label>PO (optional)<input data-lxh="po" value="${esc(L.head.po)}" autocomplete="off" inputmode="numeric"></label></div>`;
  const fu=(L.fr&&L.fr.u)||'in',frm=`<div class="lx-f" style="grid-template-columns:1fr 1fr auto;align-items:end"><label>Label length (for the camera frame)<input data-lxfl="l" inputmode="decimal" value="${esc(L.fr&&L.fr.l||'')}" placeholder="${fu}"${lk&&lk.size?' disabled':''}></label><label>Label width<input data-lxfl="w" inputmode="decimal" value="${esc(L.fr&&L.fr.w||'')}" placeholder="${fu}"${lk&&lk.size?' disabled':''}></label><div class="row" style="gap:4px">${['in','cm'].map(u=>`<button type="button" class="btn${fu===u?' pri':''}" data-lxfu="${u}">${u}</button>`).join('')}</div></div>`;
- const sz=L.lt==='brand'?'':`<div class="lx-f" style="grid-template-columns:repeat(4,1fr)">${[['sw','Sample width'],['sl','Sample length'],['mw','Label width'],['ml','Label length']].map(([k,l])=>`<label>${l}<input data-lxf="${k}" inputmode="decimal" value="${esc(L[k]||'')}" placeholder="cm"></label>`).join('')}</div>`;
+ /* 24 Dec 2026: one label size only. The length and width above are the standard size (they also set the camera frame); here only the production label as measured, compared with it within 0.3 cm */
+ const sz=L.lt==='brand'?'':`<div class="lx-f" style="grid-template-columns:1fr 1fr">${[['ml','Measured length of this label'],['mw','Measured width of this label']].map(([k,l])=>`<label>${l} (${fu}, optional)<input data-lxf="${k}" inputmode="decimal" value="${esc(L[k]||'')}" placeholder="${fu}"></label>`).join('')}</div>`;
  const dk=`<div class="row" style="gap:8px;align-items:center;margin:6px 0"><span class="muted">Label colour</span><button type="button" class="btn${L.dark==='auto'?' pri':''}" data-lxdk="auto">Auto</button><button type="button" class="btn${L.dark==='dark'?' pri':''}" data-lxdk="dark">Dark / woven (light text)</button></div>`;
  const go=L.busy?`<div class="lx-busy"><b>${esc(L.busy)}</b><span><i style="width:${L.prog}%"></i></span><button type="button" class="btn" style="margin-top:8px" data-lxcancel>Cancel</button></div>`:`<button type="button" class="btn pri lc-go" data-lxrun ${L.A&&L.B?'':'disabled'}>🔍 ${L.res?'Check again':'Check label'}</button>`;
  return`${ty}<div class="card"><h3>Sample and production label</h3>${hd}${frm}<div class="lx-g">${up('A','Approved sample','The locked sample, or a photo / customer PDF')}${up('B','Production label','The label from the line')}</div>${dk}${sz}${go}
@@ -3675,8 +3679,10 @@ const NTF={list:[],at:0};
 async function ntfLoad(force){if(!TOKEN||!ME||!navigator.onLine)return;if(!force&&Date.now()-NTF.at<6e4)return;try{const r=await api('/ntf');NTF.list=r.list||[];NTF.at=Date.now();ntfPaint()}catch(e){}}
 const ntfUnread=()=>NTF.list.filter(n=>!n.r).length;
 function ntfPaint(){try{if(_yqO.onNtf)_yqO.onNtf(ME?ntfUnread():0)}catch(e){}}
+/* 24 Dec 2026: a reminder about an inspection that was cancelled or deleted, or a 'not started' one that has started since, is not shown */
+function ntfLive(n){const m=/^#ins-(.+)$/.exec(n.h||'');if(!m)return true;let i=null;try{i=byId(m[1])}catch(e){}if(!i)return true;if(i.deleted||i.status==='Canceled')return false;if(/not started/i.test(n.t||'')&&!['New','Assigned','Released','Draft'].includes(i.status))return false;return true}
 const ntfAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
-V.ntf=()=>{ntfLoad(true);const L=NTF.list;if(ntfUnread()&&navigator.onLine)setTimeout(async()=>{try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}},1500);
+V.ntf=()=>{ntfLoad(true);const L=NTF.list.filter(ntfLive);if(ntfUnread()&&navigator.onLine)setTimeout(async()=>{try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}},1500);
  const body=`<div class="card ntf-l">${L.length?L.map(n=>`<a class="ntf-i${n.r?'':' new'}" href="${esc(n.h||'#')}"><b>${esc(n.t)}</b><span>${esc(n.b||'')}</span><small>${ntfAgo(n.at)}</small></a>`).join(''):'<p class="muted">No notifications.</p>'}</div>`;
  return inspUI()?bcWrap('Notifications','For you',body,'#'):`<div class="top"><div><h1>Notifications</h1><p>Reminders, shadow audits and report comments.</p></div></div>${body}`};
 setInterval(()=>{if(ME&&!document.hidden)ntfLoad()},9e4);setTimeout(()=>ntfLoad(true),2500);addEventListener('hashchange',()=>setTimeout(ntfPaint,50));
@@ -4566,7 +4572,7 @@ _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-cskk]');if(!
 _yqO.ntf=()=>({list:NTF.list.slice(),unread:ntfUnread()});
 _yqO.ntfLoad=f=>ntfLoad(!!f);
 _yqO.ntfRead=async()=>{if(!ntfUnread()||!navigator.onLine)return;try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}};
-V.ntf=()=>{ntfLoad(true);const L=NTF.list;if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
+V.ntf=()=>{ntfLoad(true);const L=NTF.list.filter(ntfLive);if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
  return`<div class="top nobar"><div><h1>Messages</h1><p>Reminders, shadow audits and comments on reports</p></div></div><section class="card yqnt">${L.length?L.map(n=>`<a class="yqnti${n.r?'':' new'}" href="${esc(n.h||'#dashboard')}"><i aria-hidden="true"></i><span><b>${esc(n.t)}</b>${n.b?`<small>${esc(n.b)}</small>`:''}</span><em>${ntfAgo(n.at)}</em></a>`).join(''):'<p class="muted" style="margin:0">No messages yet.</p>'}</section>`};
 
 /* standard QA on the web (22 Dec 2026): sees only their own inspections and reports, changes nothing. The phone app is not touched */

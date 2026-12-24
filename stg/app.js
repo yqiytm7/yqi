@@ -3353,7 +3353,7 @@ async function olUploadFile(file, done){ window.__yqBusy = 1; var st = function(
       done0 += part.length; st("Saving " + done0.toLocaleString() + " / " + L.length.toLocaleString() + " YTMs", 65 + Math.round(done0 / L.length * 33)); }
     var cus = {}; L.forEach(function(o){ cus[o.cust] = 1; });
     await olCol().doc("_info").set({at: at, by: EMAIL, file: file.name, sheet: R.sheet, n: L.length, rows: R.rows.length, cu: Object.keys(cus).length});
-    await olLoad(true); st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
+    await olLoad(true); st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); try{ if(typeof qaOlSync === "function") qaOlSync(R.rows, file.name); }catch(e){} window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
   catch(e){ window.__yqBusy = 0; var b = document.querySelector("#yqWst .olst"); if(b) b.style.display = "none"; yqAsk(errTxt(e), {title: "Could not read the one-liner", alert: 1}); } }
 // the old button calls still work: they open the One-liner screen
 function olUpload(after){ olView(); }
@@ -3806,7 +3806,7 @@ function cdView(name){ var cn = canonC(name), B = cdBrand(cn), old = $("yqCD"); 
   function rng(){ var g = window.yqRng ? yqRng.get() : {f: "", t: ""}; return {f: g.f || "", t: g.t || ""}; }
   function setRng(f, t){ try{ yqRng.sync("cd", function(){ return {f: f, t: t}; }, function(){}); }catch(e){} draw(); }
   function inR(d){ var r = rng(); return (!r.f || d >= r.f) && (!r.t || d <= r.t); }
-  function cdInt(){ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
+  function cdInt(){ var f0 = rng().f ? "" : (typeof HSTART === "string" ? HSTART : ""); /* 24 Dec 2026: same start as the dashboard's "All" */ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && (!f0 || r.date >= f0) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
   function canDel(){ return OWNER || ISED; }
   function isDel(c, ids){ var col = (ISROOT || FS.collection("ws").doc("_all")).collection(c); return Promise.all(ids.map(function(id){ return /^pk[A-Z]\d+_\d+$/.test(id) ? col.doc(id).set({__del: 1}) : col.doc(id).delete(); })); }
   function askDel(c, ids, what){ if(!ids.length) return; var go = function(){ isDel(c, ids).then(function(){ F.sel = {}; try{ yqToast ? 0 : 0; }catch(e){} setTimeout(draw, 600); }).catch(function(e){ alert("Could not delete: " + (e && e.message || e)); }); };
@@ -4809,6 +4809,10 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 // 22 Dec 2026: the inspection that was open when the app closed opens again at the same step (once, when QA has its data)
 function qaResumeTry(shown){ if(!qaPhone()) return; var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){}
   if(d && d.me){ clearInterval(t); try{ if(QA_OPT.resume && QA_OPT.resume() && shown) shown(); }catch(e){} } else if(++n > 150) clearInterval(t); }, 100); }
+// 24 Dec 2026: QA (barcode inspection, orders to inspect) keeps its own copy of the one-liner; a new upload here is sent there too, so both show the same file
+function qaOlSync(rows, name){ var go = function(){ var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){} if(!(d && d.me && QA_OPT.olUp)){ if(++n > 300) clearInterval(t); return; } clearInterval(t);
+    QA_OPT.olUp(rows, name).then(function(r){ if(r && r.err) toastQ("QA one-liner not updated: " + r.err); else if(r) toastQ("QA one-liner updated too · " + r.n.toLocaleString() + " lines"); }); }, 200); };
+  try{ if(QA_HOST && !QA_BOOT) go(); else { qaBoot(); (QA_BOOT || Promise.resolve()).then(go, function(){}); } }catch(e){} }
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
@@ -7607,7 +7611,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-100814", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-101536", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

@@ -536,7 +536,7 @@ function cdView(name){ var cn = canonC(name), B = cdBrand(cn), old = $("yqCD"); 
   function rng(){ var g = window.yqRng ? yqRng.get() : {f: "", t: ""}; return {f: g.f || "", t: g.t || ""}; }
   function setRng(f, t){ try{ yqRng.sync("cd", function(){ return {f: f, t: t}; }, function(){}); }catch(e){} draw(); }
   function inR(d){ var r = rng(); return (!r.f || d >= r.f) && (!r.t || d <= r.t); }
-  function cdInt(){ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
+  function cdInt(){ var f0 = rng().f ? "" : (typeof HSTART === "string" ? HSTART : ""); /* 24 Dec 2026: same start as the dashboard's "All" */ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && (!f0 || r.date >= f0) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
   function canDel(){ return OWNER || ISED; }
   function isDel(c, ids){ var col = (ISROOT || FS.collection("ws").doc("_all")).collection(c); return Promise.all(ids.map(function(id){ return /^pk[A-Z]\d+_\d+$/.test(id) ? col.doc(id).set({__del: 1}) : col.doc(id).delete(); })); }
   function askDel(c, ids, what){ if(!ids.length) return; var go = function(){ isDel(c, ids).then(function(){ F.sel = {}; try{ yqToast ? 0 : 0; }catch(e){} setTimeout(draw, 600); }).catch(function(e){ alert("Could not delete: " + (e && e.message || e)); }); };
