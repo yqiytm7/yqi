@@ -1356,7 +1356,8 @@ function frBuild(){ var F = FRONTEL, card = function(id, c, c2, ic, t, d, ur, vi
   on("yfN6", function(e){ e.stopPropagation(); if(1) return stOpen(); var old = F.querySelector(".smenu"); if(old){ old.__close(); return; } var m = $("yqSm"); if(!m) return; var par = m.parentNode, r = this.getBoundingClientRect(), mob = innerWidth <= 760; var wr = document.createElement("div"); wr.className = "umenu"; wr.style.display = "contents"; F.appendChild(wr); wr.appendChild(m); m.classList.add("on"); m.style.top = "auto"; m.style.bottom = (mob ? innerHeight - r.top + 8 : 12) + "px"; m.style.right = mob ? "8px" : "auto"; m.style.left = mob ? "auto" : (r.right + 8) + "px";
     var off = function(ev){ if(!m.contains(ev.target)) m.__close(); }; m.__close = function(){ document.removeEventListener("click", off, true); m.classList.remove("on"); m.style.top = m.style.bottom = m.style.left = m.style.right = ""; if(par && document.body.contains(par) && !par.querySelector(".smenu")) par.appendChild(m); else m.remove(); wr.remove(); }; setTimeout(function(){ document.addEventListener("click", off, true); }, 0); });
   on("yfDash", function(){ frShow(false); });
-  on("yfW", function(){ frShow(false); setTimeout(function(){ var b = $("yqCpk"); if(b) b.click(); }, 60); });
+  // Orders & specs: pick a customer, then its own desk opens (Overview, Orders with Workload / Master TNA, Specs …)
+  on("yfW", function(){ frShow(false); setTimeout(function(){ var b = $("yqCpk"); if(!b) return; custPick(b, function(n){ if(!n) return; setTimeout(function(){ if(typeof cdUse === "function" && cdUse(n)) cdView(n); else openCustName(n); }, 80); }); }, 60); });
   on("yfDx", function(){ dataExport(); }); on("yfOl", function(){ if(modOff("ol")) return modMsg("One-liner"); olView(); }); on("yfIvl", function(){ var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); try{ qiCss(); }catch(e){} Promise.resolve(typeof qiLoad === "function" ? qiLoad() : 0).then(function(){ friView(o, function(){ qiList(o); }); }); });   on("yfScan", function(e){ e.stopPropagation(); scanView(); });
   on("yfUp", function(){ yqUpCenter(); });
   on("yfPp", function(){ orgOpen(); }); on("yfSc", function(){ yqScorecard(); }); on("yfAct", function(){ stOpen("act"); }); on("yfSha", function(){ qaOpen("#shadow"); }); on("yfSet", function(){ stOpen(); }); // one People page: Settings → People
@@ -1769,7 +1770,7 @@ function clWatch(root){ if(!root || root.__yqcl) return; root.__yqcl = 1; clCss(
   CLQ.push(root.nodeType === 11 ? root : root); clRun(); }
 window.yqLogoWatch = function(r){ try{ if(!CLNN) clSeed(); clWatch(r); }catch(e){} };
 (function(){ var go = function(){ try{ clSeed(); clWatch(document.body); var n = 0, re = setInterval(function(){ var c = CLNN; clSeed(); if(CLNN !== c) clKick(); if(++n > 40) clearInterval(re); }, 3000); }catch(e){} }; if(document.body) setTimeout(go, 0); else document.addEventListener("DOMContentLoaded", go); })();
-function custPick(btn){
+function custPick(btn, onPick){
   var old = $("yqCP"); if(old){ old.remove(); return; }
   var cs = $("yqCs"); if(!cs) return; var names = [].slice.call(cs.options).map(function(o){ return o.value; });
   var p = document.createElement("div"); p.id = "yqCP"; if(yqDarkNow()) p.className = "dk"; p.innerHTML = '<input placeholder="Search customer…"><div class="ls"></div>'; document.body.appendChild(p);
@@ -1777,7 +1778,7 @@ function custPick(btn){
   var ls = p.querySelector(".ls"), inp = p.querySelector("input");
   var draw = function(){ var q = inp.value.trim().toLowerCase(); ls.innerHTML = names.filter(function(n){ return !q || (n || "all customers").toLowerCase().indexOf(q) >= 0; }).map(function(n){ return '<div class="it' + (n === (HCUST || "") ? ' on' : '') + '" data-n="' + esc(n) + '">' + (n ? clogo(n) : '<span class="clg" style="--h:95"><b>All</b></span>') + '<span>' + esc(n || "All customers") + '</span></div>'; }).join("") || '<div style="padding:12px;color:#7b8a70">No customer found</div>'; };
   draw(); inp.oninput = draw; setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 30);
-  ls.onclick = function(e){ var it = e.target.closest(".it"); if(!it) return; p.remove(); cs.value = it.dataset.n; cs.dispatchEvent(new Event("change")); };
+  ls.onclick = function(e){ var it = e.target.closest(".it"); if(!it) return; p.remove(); cs.value = it.dataset.n; cs.dispatchEvent(new Event("change")); if(onPick) try{ onPick(it.dataset.n); }catch(er){ console.warn(er); } };
   inp.onkeydown = function(e){ if(e.key === "Enter"){ var f = ls.querySelector(".it"); if(f) f.click(); } if(e.key === "Escape") p.remove(); };
   setTimeout(function(){ document.addEventListener("click", function cl(e){ if(!p.contains(e.target)){ p.remove(); document.removeEventListener("click", cl); } }); }, 0);
 }
@@ -3352,7 +3353,7 @@ async function olUploadFile(file, done){ window.__yqBusy = 1; var st = function(
       done0 += part.length; st("Saving " + done0.toLocaleString() + " / " + L.length.toLocaleString() + " YTMs", 65 + Math.round(done0 / L.length * 33)); }
     var cus = {}; L.forEach(function(o){ cus[o.cust] = 1; });
     await olCol().doc("_info").set({at: at, by: EMAIL, file: file.name, sheet: R.sheet, n: L.length, rows: R.rows.length, cu: Object.keys(cus).length});
-    await olLoad(true); st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
+    await olLoad(true); st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); try{ if(typeof qaOlSync === "function") qaOlSync(R.rows, file.name); }catch(e){} window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
   catch(e){ window.__yqBusy = 0; var b = document.querySelector("#yqWst .olst"); if(b) b.style.display = "none"; yqAsk(errTxt(e), {title: "Could not read the one-liner", alert: 1}); } }
 // the old button calls still work: they open the One-liner screen
 function olUpload(after){ olView(); }
@@ -3805,7 +3806,7 @@ function cdView(name){ var cn = canonC(name), B = cdBrand(cn), old = $("yqCD"); 
   function rng(){ var g = window.yqRng ? yqRng.get() : {f: "", t: ""}; return {f: g.f || "", t: g.t || ""}; }
   function setRng(f, t){ try{ yqRng.sync("cd", function(){ return {f: f, t: t}; }, function(){}); }catch(e){} draw(); }
   function inR(d){ var r = rng(); return (!r.f || d >= r.f) && (!r.t || d <= r.t); }
-  function cdInt(){ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
+  function cdInt(){ var f0 = rng().f ? "" : (typeof HSTART === "string" ? HSTART : ""); /* 24 Dec 2026: same start as the dashboard's "All" */ return (isRows("is_int") || []).filter(function(r){ return r && r.date && inR(r.date) && (!f0 || r.date >= f0) && canonC(r.customer) === cn; }).sort(function(a, b){ return (b.date + (b.at || "")).localeCompare(a.date + (a.at || "")); }); }
   function canDel(){ return OWNER || ISED; }
   function isDel(c, ids){ var col = (ISROOT || FS.collection("ws").doc("_all")).collection(c); return Promise.all(ids.map(function(id){ return /^pk[A-Z]\d+_\d+$/.test(id) ? col.doc(id).set({__del: 1}) : col.doc(id).delete(); })); }
   function askDel(c, ids, what){ if(!ids.length) return; var go = function(){ isDel(c, ids).then(function(){ F.sel = {}; try{ yqToast ? 0 : 0; }catch(e){} setTimeout(draw, 600); }).catch(function(e){ alert("Could not delete: " + (e && e.message || e)); }); };
@@ -4808,6 +4809,10 @@ function qaPageShow(){ var b = $("stQa"); if(!b) return; b.innerHTML = ""; b.app
 // 22 Dec 2026: the inspection that was open when the app closed opens again at the same step (once, when QA has its data)
 function qaResumeTry(shown){ if(!qaPhone()) return; var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){}
   if(d && d.me){ clearInterval(t); try{ if(QA_OPT.resume && QA_OPT.resume() && shown) shown(); }catch(e){} } else if(++n > 150) clearInterval(t); }, 100); }
+// 24 Dec 2026: QA (barcode inspection, orders to inspect) keeps its own copy of the one-liner; a new upload here is sent there too, so both show the same file
+function qaOlSync(rows, name){ var go = function(){ var n = 0, t = setInterval(function(){ var d = null; try{ d = QA_OPT && QA_OPT.data ? QA_OPT.data() : null; }catch(e){} if(!(d && d.me && QA_OPT.olUp)){ if(++n > 300) clearInterval(t); return; } clearInterval(t);
+    QA_OPT.olUp(rows, name).then(function(r){ if(r && r.err) toastQ("QA one-liner not updated: " + r.err); else if(r) toastQ("QA one-liner updated too · " + r.n.toLocaleString() + " lines"); }); }, 200); };
+  try{ if(QA_HOST && !QA_BOOT) go(); else { qaBoot(); (QA_BOOT || Promise.resolve()).then(go, function(){}); } }catch(e){} }
 function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is chosen when it is ready
   QA_BOOT = Promise.all([qaLoad(), qaSso(false)]).then(function(r){ var v = r[1];
     QA_HOST = document.createElement("div");
@@ -6735,7 +6740,9 @@ function qaUserRows(u){ var R = Object.keys(QARN).filter(function(k){ return k !
 function qaUserWire(v, u, done){ var put = function(b){ var m = v.querySelector(".msg"); m.className = "msg"; m.textContent = "Saving…"; return qaApi("/users/" + u.id, {method: "PUT", body: b}).then(function(){ return qaUsers(true); }).then(function(){ toastQ("Saved"); done(); }).catch(function(e){ m.className = "msg bad"; m.textContent = errTxt(e); }); };
   var s = v.querySelector("[data-qr]"); if(s) s.onchange = function(){ put({role: s.value}); }; var f = v.querySelector("[data-qf]"); if(f) f.onclick = function(){ put({freePhone: true}); }; var a = v.querySelector("[data-qc]"); if(a) a.onclick = function(){ put({active: !u.active}); }; }
 // accounts that were made inside QA inspection and have no YQI email yet
-function qaLoose(all){ return (QAU || []).filter(function(u){ return !u.pending && ![u.yqi, u.username, u.email].some(function(e){ e = String(e || "").toLowerCase(); return e && e in all; }); }); }
+// floor sign-ins and accessories users (user@floors.yqi) live in People › Floor sign-ins, never in "Needs your OK"
+function qaIsFloorUser(u){ var d = "@" + String(window.YQFL_DOM || "floors.yqi").toLowerCase(); return [u.username, u.email].some(function(e){ e = String(e || "").toLowerCase(); return e.length > d.length && e.slice(-d.length) === d; }); }
+function qaLoose(all){ return (QAU || []).filter(function(u){ return !u.pending && !qaIsFloorUser(u) && ![u.yqi, u.username, u.email].some(function(e){ e = String(e || "").toLowerCase(); return e && e in all; }); }); }
 // ---------- My account: opens from the name on the home page (who is signed in, details, photo, sign out) ----------
 var ACCSS = "#yqAcc{position:fixed;inset:0;z-index:2147482400;background:rgba(8,16,6,.42);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);overflow:auto;animation:accF .18s;font:14px/1.45 Inter,Manrope,'Segoe UI',Arial,sans-serif;--pn:#fff;--tx:#15200f;--mu:#56654e;--bd:#dde5d6;--sf:#f2f6ee;--g:#2a7d12;--gt:#fff;--gs:#e6f3dc;--r:#c4302b}#yqAcc.dk{--pn:#111a16;--tx:#e9f1ec;--mu:#9aac93;--bd:#23312a;--sf:#0c1310;--g:#5fe08a;--gt:#06140b;--gs:#16301f;--r:#ff8a8a}@keyframes accF{from{opacity:0}}@keyframes accU{from{opacity:0;transform:translateY(14px)}}" +
   "#yqAcc *{box-sizing:border-box}#yqAcc .acB{position:relative;background:var(--pn);color:var(--tx);border:1px solid var(--bd);border-radius:24px;box-shadow:0 30px 80px -30px rgba(0,0,0,.55);overflow:hidden;animation:accU .22s;width:min(440px,calc(100vw - 24px));margin:24px 24px 24px auto}#yqAcc.b .acB{width:min(680px,calc(100vw - 24px));margin:min(9vh,80px) auto 24px}" +
@@ -7604,7 +7611,12 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-043211", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-103236", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+  // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
+  try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
+  // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
+  var DONE = ""; try{ var mnc = /[?&]nc=([^&#]+)/.exec(location.search); if(mnc){ DONE = decodeURIComponent(mnc[1]); localStorage.setItem("yqi_upd_done", DONE); } else DONE = localStorage.getItem("yqi_upd_done") || ""; }catch(e){}
+  window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -7615,7 +7627,7 @@ setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000)
     var b = document.createElement("div"); b.id = "yqUpd"; b.setAttribute("role", "alert"); b.innerHTML = '<div class="ic"><i>↻</i></div><div class="tx"><b>New version of YQI is ready</b><span>Tap Refresh to get the latest features. Your saved data stays as it is.</span></div><button class="x" aria-label="Later">×</button><button class="go">Refresh now</button>'; document.body.appendChild(b);
     b.querySelector(".go").onclick = function(){ this.disabled = true; this.textContent = "Updating…"; refresh(nv); };
     b.querySelector(".x").onclick = function(){ snooze = Date.now() + 10 * 60e3; b.remove(); }; }
-  function check(){ if(V.indexOf("__") === 0 && !window.__yqVerTest) return; if(/staging/.test(location.pathname) && !window.__yqVerTest) return; try{ fetch(base + "version.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j && j.v && j.v !== (window.__yqVerTest || V)) show(j.v); }).catch(function(){}); }catch(e){} }
+  function check(){ if(V.indexOf("__") === 0 && !window.__yqVerTest) return; if(/staging/.test(location.pathname) && !window.__yqVerTest) return; try{ fetch(base + "version.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j && j.v && j.v !== (window.__yqVerTest || V) && (window.__yqVerTest || (!(j.v <= V) && j.v !== DONE))) show(j.v); }).catch(function(){}); }catch(e){} }
   window.yqVerCheck = check; setTimeout(check, 3000); setInterval(check, 90000);
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) check(); }); window.addEventListener("focus", check); window.addEventListener("online", check);
   try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function(e){ if(e.data && e.data.yqiUpdate) check(); }); }catch(e){}

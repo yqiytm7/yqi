@@ -768,8 +768,8 @@ async function lcApi(db, S, p, m, req) {
   }
   if (p === "/lc" && m === "GET") {
     const u = new URL(req.url), from = +u.searchParams.get("from") || 0, to = +u.searchParams.get("to") || Date.now() + 864e5, all = lcOffice(S) && u.searchParams.get("mine") !== "1";
-    const q = all ? db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 500").bind(from, to)
-      : db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND own=?3 AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 500").bind(from, to, S.me.name);
+    const q = all ? db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 3000").bind(from, to)
+      : db.prepare("SELECT data FROM y1_recs WHERE kind='lc' AND own=?3 AND json_extract(data,'$.at')>=?1 AND json_extract(data,'$.at')<?2 ORDER BY json_extract(data,'$.at') DESC LIMIT 3000").bind(from, to, S.me.name);
     return J({ list: (await q.all()).results.map(r => { const d = JSON.parse(r.data); delete d.items; return d; }), all });
   }
   const one1 = /^\/lc\/(LC[\w-]{6,40})$/.exec(p);
