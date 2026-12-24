@@ -455,7 +455,8 @@ function frBuild(){ var F = FRONTEL, card = function(id, c, c2, ic, t, d, ur, vi
   on("yfN6", function(e){ e.stopPropagation(); if(1) return stOpen(); var old = F.querySelector(".smenu"); if(old){ old.__close(); return; } var m = $("yqSm"); if(!m) return; var par = m.parentNode, r = this.getBoundingClientRect(), mob = innerWidth <= 760; var wr = document.createElement("div"); wr.className = "umenu"; wr.style.display = "contents"; F.appendChild(wr); wr.appendChild(m); m.classList.add("on"); m.style.top = "auto"; m.style.bottom = (mob ? innerHeight - r.top + 8 : 12) + "px"; m.style.right = mob ? "8px" : "auto"; m.style.left = mob ? "auto" : (r.right + 8) + "px";
     var off = function(ev){ if(!m.contains(ev.target)) m.__close(); }; m.__close = function(){ document.removeEventListener("click", off, true); m.classList.remove("on"); m.style.top = m.style.bottom = m.style.left = m.style.right = ""; if(par && document.body.contains(par) && !par.querySelector(".smenu")) par.appendChild(m); else m.remove(); wr.remove(); }; setTimeout(function(){ document.addEventListener("click", off, true); }, 0); });
   on("yfDash", function(){ frShow(false); });
-  on("yfW", function(){ frShow(false); setTimeout(function(){ var b = $("yqCpk"); if(b) b.click(); }, 60); });
+  // Orders & specs: pick a customer, then its own desk opens (Overview, Orders with Workload / Master TNA, Specs …)
+  on("yfW", function(){ frShow(false); setTimeout(function(){ var b = $("yqCpk"); if(!b) return; custPick(b, function(n){ if(!n) return; setTimeout(function(){ if(typeof cdUse === "function" && cdUse(n)) cdView(n); else openCustName(n); }, 80); }); }, 60); });
   on("yfDx", function(){ dataExport(); }); on("yfOl", function(){ if(modOff("ol")) return modMsg("One-liner"); olView(); }); on("yfIvl", function(){ var o = yqSheet("Inspections", '<div id="yqRpB">Loading…</div>', 1); try{ qiCss(); }catch(e){} Promise.resolve(typeof qiLoad === "function" ? qiLoad() : 0).then(function(){ friView(o, function(){ qiList(o); }); }); });   on("yfScan", function(e){ e.stopPropagation(); scanView(); });
   on("yfUp", function(){ yqUpCenter(); });
   on("yfPp", function(){ orgOpen(); }); on("yfSc", function(){ yqScorecard(); }); on("yfAct", function(){ stOpen("act"); }); on("yfSha", function(){ qaOpen("#shadow"); }); on("yfSet", function(){ stOpen(); }); // one People page: Settings → People
@@ -868,7 +869,7 @@ function clWatch(root){ if(!root || root.__yqcl) return; root.__yqcl = 1; clCss(
   CLQ.push(root.nodeType === 11 ? root : root); clRun(); }
 window.yqLogoWatch = function(r){ try{ if(!CLNN) clSeed(); clWatch(r); }catch(e){} };
 (function(){ var go = function(){ try{ clSeed(); clWatch(document.body); var n = 0, re = setInterval(function(){ var c = CLNN; clSeed(); if(CLNN !== c) clKick(); if(++n > 40) clearInterval(re); }, 3000); }catch(e){} }; if(document.body) setTimeout(go, 0); else document.addEventListener("DOMContentLoaded", go); })();
-function custPick(btn){
+function custPick(btn, onPick){
   var old = $("yqCP"); if(old){ old.remove(); return; }
   var cs = $("yqCs"); if(!cs) return; var names = [].slice.call(cs.options).map(function(o){ return o.value; });
   var p = document.createElement("div"); p.id = "yqCP"; if(yqDarkNow()) p.className = "dk"; p.innerHTML = '<input placeholder="Search customer…"><div class="ls"></div>'; document.body.appendChild(p);
@@ -876,7 +877,7 @@ function custPick(btn){
   var ls = p.querySelector(".ls"), inp = p.querySelector("input");
   var draw = function(){ var q = inp.value.trim().toLowerCase(); ls.innerHTML = names.filter(function(n){ return !q || (n || "all customers").toLowerCase().indexOf(q) >= 0; }).map(function(n){ return '<div class="it' + (n === (HCUST || "") ? ' on' : '') + '" data-n="' + esc(n) + '">' + (n ? clogo(n) : '<span class="clg" style="--h:95"><b>All</b></span>') + '<span>' + esc(n || "All customers") + '</span></div>'; }).join("") || '<div style="padding:12px;color:#7b8a70">No customer found</div>'; };
   draw(); inp.oninput = draw; setTimeout(function(){ try{ inp.focus(); }catch(e){} }, 30);
-  ls.onclick = function(e){ var it = e.target.closest(".it"); if(!it) return; p.remove(); cs.value = it.dataset.n; cs.dispatchEvent(new Event("change")); };
+  ls.onclick = function(e){ var it = e.target.closest(".it"); if(!it) return; p.remove(); cs.value = it.dataset.n; cs.dispatchEvent(new Event("change")); if(onPick) try{ onPick(it.dataset.n); }catch(er){ console.warn(er); } };
   inp.onkeydown = function(e){ if(e.key === "Enter"){ var f = ls.querySelector(".it"); if(f) f.click(); } if(e.key === "Escape") p.remove(); };
   setTimeout(function(){ document.addEventListener("click", function cl(e){ if(!p.contains(e.target)){ p.remove(); document.removeEventListener("click", cl); } }); }, 0);
 }

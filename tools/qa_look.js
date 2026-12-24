@@ -828,3 +828,9 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
 
 /* 22 Dec 2026: customer names of the QA records feed YQI's logo finder (logo before every customer name) */
 {const _rnLg=render;let _lgN=-1;render=function(){try{const n=INS.length+POS.length;if(n!==_lgN&&window.yqLogoAdd){_lgN=n;const L=new Set();for(const i of INS)if(i.client)L.add(i.client);for(const p of POS)if(p.client)L.add(p.client);yqLogoAdd([...L])}}catch(e){}return _rnLg.apply(this,arguments)}}
+
+/* 24 Dec 2026: accessories work done by acc-1..acc-5 (or anyone) shows on the owner's screen without waiting: opening Accessories inspection,
+   Barcode inspection or Label check records fetches the newest records (at most every 20 s); while such a page stays open it fetches every 60 s */
+{const ACCH=/^#(axs|bc$|bc-|bcday|lc-rec|over)/;let _accT=0;const fresh=()=>{try{if(!ME||!navigator.onLine||document.hidden)return;if(!ACCH.test(location.hash||''))return;
+ if(Date.now()-_lastPull>2e4)pull();if(/^#lc-rec/.test(location.hash||'')&&!lxRecs.busy&&Date.now()-_accT>2e4){_accT=Date.now();LXLIST=null;render()}}catch(e){}};
+ _yqHC.push(()=>setTimeout(fresh,50));setInterval(()=>{if(_yqR.isConnected)fresh()},6e4)}

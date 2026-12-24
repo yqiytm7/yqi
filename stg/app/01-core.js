@@ -923,7 +923,12 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-044151", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0; window.YQI_VER = V;
+(function(){ var V = "20261224-100221", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+  // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
+  try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
+  // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
+  var DONE = ""; try{ var mnc = /[?&]nc=([^&#]+)/.exec(location.search); if(mnc){ DONE = decodeURIComponent(mnc[1]); localStorage.setItem("yqi_upd_done", DONE); } else DONE = localStorage.getItem("yqi_upd_done") || ""; }catch(e){}
+  window.YQI_VER = V;
   try{ if(/[?&]nc=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash); }catch(e){}
   function refresh(nv){ var go = function(){ location.replace(base + "?nc=" + encodeURIComponent(nv || Date.now())); };
     var jobs = []; try{ if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return /^yqi-page-/.test(k); }).map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -934,7 +939,7 @@ setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000)
     var b = document.createElement("div"); b.id = "yqUpd"; b.setAttribute("role", "alert"); b.innerHTML = '<div class="ic"><i>↻</i></div><div class="tx"><b>New version of YQI is ready</b><span>Tap Refresh to get the latest features. Your saved data stays as it is.</span></div><button class="x" aria-label="Later">×</button><button class="go">Refresh now</button>'; document.body.appendChild(b);
     b.querySelector(".go").onclick = function(){ this.disabled = true; this.textContent = "Updating…"; refresh(nv); };
     b.querySelector(".x").onclick = function(){ snooze = Date.now() + 10 * 60e3; b.remove(); }; }
-  function check(){ if(V.indexOf("__") === 0 && !window.__yqVerTest) return; if(/staging/.test(location.pathname) && !window.__yqVerTest) return; try{ fetch(base + "version.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j && j.v && j.v !== (window.__yqVerTest || V)) show(j.v); }).catch(function(){}); }catch(e){} }
+  function check(){ if(V.indexOf("__") === 0 && !window.__yqVerTest) return; if(/staging/.test(location.pathname) && !window.__yqVerTest) return; try{ fetch(base + "version.json?t=" + Date.now(), {cache: "no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(j && j.v && j.v !== (window.__yqVerTest || V) && (window.__yqVerTest || (!(j.v <= V) && j.v !== DONE))) show(j.v); }).catch(function(){}); }catch(e){} }
   window.yqVerCheck = check; setTimeout(check, 3000); setInterval(check, 90000);
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) check(); }); window.addEventListener("focus", check); window.addEventListener("online", check);
   try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", function(e){ if(e.data && e.data.yqiUpdate) check(); }); }catch(e){}
