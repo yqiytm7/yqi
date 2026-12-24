@@ -623,11 +623,34 @@ function canBook(){ return OWNER || ISED || hasDuty("somos") || hasDuty("lead");
 function isLead(){ return OWNER || ISED || hasDuty("lead"); }
 function lockOk(){ return OWNER || ISED || LV === "qa" || LV === "auth"; }
 function lockMsg(what){ yqAsk("Only the owner, editors and people the owner allows can open this. Ask Hamza Khan for access.", {title: "🔒 " + what + " is locked", alert: 1}); }
+/* 24 Dec 2026: when the server's daily read limit is used up, the access list cannot be read and everyone looked like "no access".
+   The last access list this device read is kept, and without it the person's work in QA inspection (same access, kept by the server) is used.
+   While the list could not be read nothing in People can be saved (a save would write the whole list from an empty copy). */
+function lvKeep(){ try{ var full = EMAIL === OWNER_EMAIL || EDITORS.indexOf(EMAIL) >= 0, L = LEVELS, mine = function(o){ var r = {}; if(o && o[EMAIL] != null) r[EMAIL] = o[EMAIL]; return r; };
+  // the owner and editors keep the whole list (People needs it); everyone else keeps only their own line
+  if(!full) L = {m: mine(L.m), mg: (L.mg || []).indexOf(EMAIL) >= 0 ? [EMAIL] : [], cu: mine(L.cu), rj: {}, cw: mine(L.cw), du: mine(L.du), rl: mine(L.rl), hx: {}};
+  localStorage.setItem("yqi_lvc", JSON.stringify({e: EMAIL, L: L, ed: full ? EDITORS : EDITORS.filter(function(x){ return x === EMAIL; }), lk: full ? LOCKS : LOCKS.filter(function(x){ return x === EMAIL; }), at: Date.now()})); }catch(e){} return null; }
+function lvFallback(){ var c = null; try{ c = JSON.parse(localStorage.getItem("yqi_lvc") || "null"); }catch(e){}
+  if(c && c.e === EMAIL && c.L && c.L.m){ LEVELS = c.L; EDITORS = c.ed || []; LOCKS = c.lk || []; return null; }
+  if(EMAIL === OWNER_EMAIL || typeof yqTok !== "function") return null;
+  var mob = typeof qaPhone === "function" ? qaPhone() : false;
+  return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob})}); })
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(!j || !j.me) return;
+      var r = j.me.role, m = Object.assign({}, LEVELS.m), rl = Object.assign({}, LEVELS.rl || {});
+      if(r === "planner" || r === "admin"){ m[EMAIL] = "auth"; if(EDITORS.indexOf(EMAIL) < 0) EDITORS = EDITORS.concat([EMAIL]); }
+      else if(r === "inspector") m[EMAIL] = "qa";
+      else if(r === "barcode"){ m[EMAIL] = "qa"; rl[EMAIL] = "bc"; }
+      else if(r === "yqview"){ m[EMAIL] = "qa"; rl[EMAIL] = "view"; }
+      else return;
+      LEVELS = Object.assign({}, LEVELS, {m: m, rl: rl});
+      try{ localStorage.setItem("yqa_tok", JSON.stringify({e: EMAIL, t: j.token, mob: !!j.mob, pm: mob, uid: j.me.id})); }catch(e){} })
+    .catch(function(){}); }
 function loadEditors(){ var M = FS.collection("meta");
   return Promise.all([M.doc("locks").get().then(function(d){ LOCKS = ((d.exists && d.data().emails) || []).map(function(x){ return String(x).toLowerCase(); }); }).catch(function(){}),
     M.doc("editors").get().then(function(d){ EDITORS = ((d.exists && d.data().emails) || []).map(function(x){ return String(x).toLowerCase(); }); }).catch(function(){ EDITORS = []; }),
-    M.doc("levels").get().then(function(d){ var x = d.exists ? d.data() : {}; LEVELS = {m: x.m || {}, mg: x.mg || [], cu: x.cu || {}, rj: x.rj || {}, cw: x.cw || {}, du: x.du || {}, rl: x.rl || {}, hx: x.hx || {}}; }).catch(function(){}),
+    M.doc("levels").get().then(function(d){ var x = d.exists ? d.data() : {}; LEVELS = {m: x.m || {}, mg: x.mg || [], cu: x.cu || {}, rj: x.rj || {}, cw: x.cw || {}, du: x.du || {}, rl: x.rl || {}, hx: x.hx || {}}; window.YQLVFAIL = 0; }).catch(function(){ window.YQLVFAIL = 1; }),
     M.doc("flags").get().then(function(d){ FLAGS = d.exists ? d.data() : {}; }).catch(function(){})])
+  .then(function(){ return window.YQLVFAIL ? lvFallback() : lvKeep(); })
   .then(function(){ OWNER = EMAIL === OWNER_EMAIL; ISED = OWNER || EDITORS.indexOf(EMAIL) >= 0; LV = lvOf(EMAIL); window.YQLV = LV; try{ window.__RO = !ISED; }catch(e){} try{ if(window.YQCHAT && YQCHAT.refresh) YQCHAT.refresh(); }catch(e){} homeSoon(); }); }
 function listMyWs(){
   OWNER = EMAIL === OWNER_EMAIL;
@@ -679,7 +702,7 @@ function afterLogin(u){
     chooseWs(list);
   }).catch(function(e){ showGate('<h1>Could not load</h1><div class="sub">' + esc(errTxt(e)) + '</div><button id="yqO">Sign out</button>'); $("yqO").onclick = function(){ AUTH.signOut(); }; });
 }
-function lvWatch(){ var was = LV; try{ FS.collection("meta").doc("levels").onSnapshot(function(d){ var x = d.exists ? d.data() : {}; LEVELS = {m: x.m || {}, mg: x.mg || [], cu: x.cu || {}, rj: x.rj || {}, cw: x.cw || {}, du: x.du || {}, rl: x.rl || {}, hx: x.hx || {}}; if(lvOf(EMAIL) !== was){ lsSet("yqi_lc", ""); location.reload(); } }, function(){}); }catch(e){} }
+function lvWatch(){ var was = LV; try{ FS.collection("meta").doc("levels").onSnapshot(function(d){ var x = d.exists ? d.data() : {}; window.YQLVFAIL = 0; LEVELS = {m: x.m || {}, mg: x.mg || [], cu: x.cu || {}, rj: x.rj || {}, cw: x.cw || {}, du: x.du || {}, rl: x.rl || {}, hx: x.hx || {}}; if(lvOf(EMAIL) !== was){ lsSet("yqi_lc", ""); location.reload(); } }, function(){}); }catch(e){} }
 function guestScreen(u){ try{ if(window.yqApkBootOff) yqApkBootOff(); }catch(e){} try{ if(HOMEON) showHome(false); }catch(e){} lvWatch();
   FS.collection("people").doc(u.uid).get().then(function(d){ return d.exists ? d.data() : null; }).catch(function(){ return null; }).then(function(me){
     var e = (me && me.emp) || {}, rj = LEVELS.rj && LEVELS.rj[EMAIL] && LEVELS.rj[EMAIL] >= (e.at || 0);
@@ -2279,7 +2302,7 @@ function custSync(){ var cu = LEVELS.cu || {}; if(Object.keys(cu).some(function(
 function wsOfCust(c){ var k = ckey(c), w = (CLIST || []).filter(function(x){ return ckey(x.name) === k || x.id === k; })[0]; return w ? w.id : ""; }
 var LVRDY = null;
 // a save writes the whole access list, so it first waits until the newest list has arrived
-function saveLevels(fn){ return Promise.resolve(LVRDY).then(function(){ return saveLevels1(fn); }); }
+function saveLevels(fn){ return Promise.resolve(LVRDY).then(function(){ if(window.YQLVFAIL) throw new Error("The access list could not be read from the server just now (its daily limit), so nothing was saved. Try again later."); return saveLevels1(fn); }); }
 function saveLevels1(fn){ var L = {m: Object.assign({}, LEVELS.m), mg: (LEVELS.mg || []).slice(), cu: Object.assign({}, LEVELS.cu), rj: Object.assign({}, LEVELS.rj || {}), cw: {}, du: JSON.parse(JSON.stringify(LEVELS.du || {})), rl: Object.assign({}, LEVELS.rl || {}), hx: JSON.parse(JSON.stringify(LEVELS.hx || {}))};
   EDITORS.forEach(function(e){ if(!L.m[e]) L.m[e] = "auth"; }); LOCKS.forEach(function(e){ if(!L.m[e]) L.m[e] = "qa"; });
   fn(L); Object.keys(L.cu).forEach(function(e){ var w = wsOfCust(L.cu[e]) || (LEVELS.cw || {})[e]; if(w) L.cw[e] = w; }); var ed = [], lk = []; Object.keys(L.m).forEach(function(e){ if(L.m[e] === "auth"){ ed.push(e); lk.push(e); } else if(L.m[e] === "qa") lk.push(e); });
@@ -7611,7 +7634,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-103236", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-105203", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

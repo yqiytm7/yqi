@@ -674,14 +674,15 @@ const yqFs = v => { if (!v) return null; if ("stringValue" in v) return v.string
   if ("arrayValue" in v) return (v.arrayValue.values || []).map(yqFs); if ("mapValue" in v) { const o = {}; for (const [k, x] of Object.entries(v.mapValue.fields || {})) o[k] = yqFs(x); return o; } return null; };
 async function yqLevels(tok) { // read with the user's own sign-in, so Firestore's rules decide what he may see
   const r = await fetch("https://firestore.googleapis.com/v1/projects/" + YQ_PROJECT + "/databases/(default)/documents/meta/levels", { headers: { authorization: "Bearer " + tok } });
-  if (!r.ok) return null; const d = await r.json(), o = {}; for (const [k, x] of Object.entries(d.fields || {})) o[k] = yqFs(x); return o;
+  if (!r.ok) return { __fail: r.status }; const d = await r.json(), o = {}; for (const [k, x] of Object.entries(d.fields || {})) o[k] = yqFs(x); return o;
 }
 async function yqSso(db, req, ip) {
   await slow(db, "sso:" + ip, 120, 6e5);
   const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), fb = tok.length < 4000 && tok.split(".").length === 3 ? await yqFb(tok).catch(() => null) : null;
   if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401);
   const b = await req.json().catch(() => ({})), em = fb.email, own = em === YQ_OWNER;
-  const L = own ? null : await yqLevels(tok).catch(() => null);
+  // 24 Dec 2026: when YQI's access list cannot be read (e.g. Firebase's daily read limit is used up), a person who already has a QA account keeps the work it has
+  const L0 = own ? null : await yqLevels(tok).catch(() => ({ __fail: 1 })), lvFail = !!(L0 && L0.__fail), L = lvFail ? null : L0;
   const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];
   const rl = String((((L && L.rl) || {})[em]) || ""); // 22 Dec 2026: QA (phone app) and Inspections only are inspectors, Barcode only is barcode (was View only)
   const yrole = own ? "admin" : lv === "auth" || ["am", "dm", "mgr", "head", "srm", "dgm", "gm", "sgm"].includes(rl) || du.includes("lead") || du.includes("somos") ? "planner" : lv === "qc" ? "inspector" : lv === "qa" ? (!rl || rl === "insp" ? "inspector" : rl === "bc" ? "barcode" : "yqview") : lv && lv !== "guest" ? "yqview" : cu ? "customer" : "";
@@ -695,7 +696,8 @@ async function yqSso(db, req, ip) {
       const info = { empid: "", unit: "", email: em, mobile: "", yqi: em, inv: 1 };
       const nu = { id: "u" + rnd(8), username: em, name, role: iv.role, active: 0, pending: 1, pw: await mkpw(rnd(24), 1), info: JSON.stringify(info) }; await addUser(db, nu);
       u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(nu.id).first(); await use(); } }
-  if (!yrole && !(u && JSON.parse(u.info || "{}").inv)) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
+  if (lvFail && !u) throw new E("YQI's server is busy just now. Please try again in a few minutes.", 503);
+  if (!yrole && !(u && JSON.parse(u.info || "{}").inv) && !(lvFail && u)) throw new E("You do not have access to QA inspections. Ask the YQI owner in People & access.", 403);
   if (!u) {
     const n0 = T(b.name || fb.name || em.split("@")[0]).replace(/\s+/g, " ") || em; let name = n0;
     if (await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(name)).first()) name = T(n0 + " · " + em.split("@")[0]);
