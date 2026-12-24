@@ -1163,7 +1163,7 @@ var loginScreenLd0 = loginScreen; loginScreen = function(){ var r = loginScreenL
 // ---------- one link for every team (24 Dec 2026, owner's yes): department tabs beside the logo on the sign-in page ----------
 // QC, QA, SOMOS and Management sign in with email or Google; Floor and Accessories with user name and password (Floor sign-in).
 // A tab only picks the sign-in form: what a person can open still comes from People. "More" lists departments that are not on yet.
-// The device remembers the last tab (a floor computer opens straight on Floor sign-in). The phone app (APK) keeps its own sign-in.
+// The device remembers the last tab (a floor computer opens straight on Floor sign-in). The YQI phone app (APK) shows the same tabs (24 Dec 2026).
 var YQDP = [["qc", "QC", "e"], ["qa", "QA", "e"], ["somos", "SOMOS", "e"], ["mgmt", "Management", "e"], ["floor", "Floor", "u"], ["acc", "Accessories", "u"]];
 var YQDP_MORE = [["dqa", "DQA"], ["qms", "QMS"], ["lab", "Lab"], ["cut", "Cutting"], ["stitch", "Stitching"], ["pack", "Finishing & Packing"], ["merch", "Merchandising"], ["plan", "Planning"], ["ie", "IE"], ["pe", "PE / Pattern"]];
 var YQDP_I = {
@@ -1240,7 +1240,7 @@ function yqDpText(k, fl){ var el = $("yqDp"); if(el) el.querySelectorAll(".dpT[d
   else { if(sub) sub.innerHTML = "Signing in as <b>" + esc(yqDpName(k)) + "</b> · company or Gmail email";
     var fi = $("yqFlIn"); if(fi) fi.style.display = "none"; } }
 function yqDpBar(){ var old = $("yqDp"), lg = gate.querySelector(".lg"), fl = !!$("yqFin"), em = !!$("yqIn");
-  if(window.YQNATIVE || !lg || !(fl || em) || gate.style.display === "none"){ if(old) old.remove(); return; }
+  if(!lg || !(fl || em) || gate.style.display === "none"){ if(old) old.remove(); return; }
   yqDpCss(); var k = yqDpGet() || (fl ? "floor" : "qc"); if(fl && !yqDpUser(k)) k = "floor"; if(em && yqDpUser(k)) k = "qc";
   var ph = gate.classList.contains("yqPh") || !gate.classList.contains("yqL4");
   if(old) old.remove(); var el = document.createElement("div"); el.id = "yqDp"; el.className = ph ? "yqDpPh" : "yqDpPc"; el.setAttribute("role", "tablist"); el.setAttribute("aria-label", "Department");
@@ -1258,7 +1258,7 @@ function yqDpBar(){ var old = $("yqDp"), lg = gate.querySelector(".lg"), fl = !!
 var yldShellDp0 = yldShell; yldShell = function(){ yldShellDp0(); try{ yqDpBar(); }catch(e){} };
 var loginScreenDp0 = loginScreen; loginScreen = function(note){
   // a floor or accessories device opens straight on its own sign-in
-  if(!note && !window.YQNATIVE && !yqFloorTok() && !lsGet("yqi_flnote") && yqDpUser(yqDpGet())) return yqFloorLogin();
+  if(!note && !yqFloorTok() && !lsGet("yqi_flnote") && yqDpUser(yqDpGet())) return yqFloorLogin();
   var r = loginScreenDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
 var yqFloorLoginDp0 = yqFloorLogin; yqFloorLogin = function(){ var r = yqFloorLoginDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
 
