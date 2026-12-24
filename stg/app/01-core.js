@@ -541,6 +541,8 @@ function afterLogin(u){
     try{ document.body.classList.add("yqfu"); if(!$("yqFuCss")){ var fu = document.createElement("style"); fu.id = "yqFuCss"; fu.textContent = "body.yqfu #ycFab{display:none!important}"; document.head.appendChild(fu); } }catch(e){}
     setTimeout(repackRemind, 6000);
     var list = r.list, want = lsGet(LSK), pick = list.filter(function(w){ return w.id === want; })[0];
+    // 24 Dec 2026: the customer list could not be read (Firebase's daily read limit): a person with access still opens YQI
+    if(!list.length && !OWNER && LV !== "guest") list = (lc && lc.email === EMAIL && lc.list && lc.list.length) ? lc.list : [{id: "_all", name: "All customers", role: ISED ? "editor" : "viewer"}];
     if(!list.length){
       if(OWNER) return adminScreen();
       return showGate('<h1>No access yet</h1><div class="sub">Your account <b>' + esc(EMAIL) + '</b> is ready, but it is not added yet. Ask the YQI owner (' + esc(OWNER_EMAIL) + ') to add this email. You will then see all customers (view only).</div><div class="row"><button id="yqRe">Check again</button><button class="g" id="yqO">Sign out</button></div>'), $("yqRe").onclick = function(){ afterLogin(u); }, $("yqO").onclick = function(){ AUTH.signOut(); };
@@ -946,7 +948,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-105246", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-110249", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
