@@ -704,26 +704,29 @@ function yqNetSoft(e){ var c = e && e.code; return c === "resource-exhausted" ||
 function yqNetReset(){ try{ var now = new Date(), la = new Date(now.toLocaleString("en-US", {timeZone: "America/Los_Angeles"})), off = now - la, m = new Date(la); m.setHours(24, 0, 0, 0); return new Date(m.getTime() + off); }catch(e){ return null; } }
 function yqNetDown(e){ var c = e && e.code; YQNET.down = navigator.onLine === false ? "offline" : c === "resource-exhausted" ? "limit" : "server"; YQNET.at = Date.now(); yqNetPaint();
   if(!YQNET.probe) YQNET.probe = setInterval(function(){ if(!YQNET.down){ clearInterval(YQNET.probe); YQNET.probe = 0; return; } if(navigator.onLine === false) return;
-    yqNetCheck(1); }, 180000); }
+    yqNetCheck(1); }, 30000); }
 // asks YQI's server directly (one small read) whether it answers: 429 = its daily limit is used up
 function yqNetCheck(force){ if(!force && Date.now() - (YQNET.chk || 0) < 60000) return; YQNET.chk = Date.now(); if(navigator.onLine === false) return yqNetDown({code: ""});
   var u = AUTH && AUTH.currentUser; if(!u) return;
   u.getIdToken().then(function(t){ return fetch("https://firestore.googleapis.com/v1/projects/" + FIREBASE_CONFIG.projectId + "/databases/(default)/documents/meta/flags?mask.fieldPaths=at", {headers: {authorization: "Bearer " + t}, cache: "no-store"}); })
-    .then(function(r){ if(r.status === 429) yqNetDown({code: "resource-exhausted"}); else if(r.status >= 500) yqNetDown({code: "unavailable"}); else yqNetUp(); }, function(){ yqNetDown({code: navigator.onLine === false ? "" : "unavailable"}); }); }
+    .then(function(r){ if(r.status === 429) yqNetDown({code: "resource-exhausted"}); else if(r.status >= 500) yqNetDown({code: "unavailable"}); else { yqNetUp(); yqNetPaint(); } }, function(){ yqNetDown({code: navigator.onLine === false ? "" : "unavailable"}); }); }
 function yqNetUp(){ if(!YQNET.down) return; YQNET.down = ""; YQNET.okT = Date.now(); yqNetPaint(); }
 function yqNetPaint(){ try{ var b = document.getElementById("yqNet");
-    if(!b){ var st = document.createElement("style"); st.textContent = "#yqNet{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:2147483000;max-width:min(680px,calc(100vw - 16px));display:none;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:14px;font:600 13.5px/1.45 Inter,Manrope,system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.22);background:#3a2a06;color:#fff3d6;border:1px solid #8a5a00}#yqNet.ok{background:#12301f;color:#dff1e5;border-color:#1d7a50}#yqNet b{font-weight:800}#yqNet i{font-style:normal;flex:none;font-size:16px;line-height:1.3}#yqNet button{flex:none;background:none;border:0;color:inherit;font:700 18px/1 sans-serif;cursor:pointer;padding:0 0 0 6px;opacity:.8}"; document.head.appendChild(st);
-      b = document.createElement("div"); b.id = "yqNet"; b.setAttribute("role", "status"); document.body.appendChild(b); }
-    var n = YQNET.pend, w = n ? " <b>" + n + (n === 1 ? " change waits" : " changes wait") + " on this device.</b>" : "", t = "";
-    if(YQNET.down === "offline") t = "<b>No internet.</b> Keep working: what you save stays on this device and goes to YQI by itself when the internet is back." + w;
-    else if(YQNET.down === "limit"){ var r = yqNetReset(), h = r ? r.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : ""; t = "<b>YQI's server has used its free limit for today</b>" + (h ? " and opens again around " + h : "") + ". Keep working: what you save stays on this device and goes up by itself then. Lists show the copy on this device." + w; }
-    else if(YQNET.down === "server") t = "<b>YQI's server cannot be reached just now.</b> Keep working: what you save stays on this device and goes up by itself when it is back." + w;
-    else if(n && YQNET.slow) t = "Sending " + n + (n === 1 ? " change" : " changes") + " saved on this device…";
-    else if(YQNET.okT && Date.now() - YQNET.okT < 6000) t = "<b>YQI's server is back.</b> Everything saved on this device has gone up.";
-    if(!t){ b.style.display = "none"; return; }
-    b.className = YQNET.down || (n && YQNET.slow) ? "" : "ok"; b.innerHTML = "<i>" + (YQNET.down ? "⚠" : n ? "⇡" : "✓") + "</i><span>" + t + "</span><button type='button' aria-label='Hide'>×</button>"; b.style.display = "flex";
-    b.querySelector("button").onclick = function(){ b.style.display = "none"; };
-    if(!YQNET.down && !n){ clearTimeout(YQNET.hideT); YQNET.hideT = setTimeout(yqNetPaint, 6100); }
+    if(!b){ var st = document.createElement("style"); st.textContent = "#yqNet{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2147483000;max-width:min(340px,calc(100vw - 20px));display:none;gap:7px;align-items:center;padding:6px 10px;border-radius:999px;font:600 12.5px/1.35 Inter,Manrope,system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.22);background:#3a2a06;color:#fff3d6;border:1px solid #8a5a00;cursor:pointer;opacity:.94}#yqNet.ok{background:#12301f;color:#dff1e5;border-color:#1d7a50}#yqNet.snd{background:#1f2f3f;color:#dbe9f7;border-color:#3d6a96}#yqNet b{font-weight:800}#yqNet i{font-style:normal;flex:none;font-size:14px}#yqNet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#yqNet.big{border-radius:14px;align-items:flex-start}#yqNet.big span{white-space:normal}#yqNet.mini span{display:none}#yqNet button{flex:none;background:none;border:0;color:inherit;font:700 15px/1 sans-serif;cursor:pointer;padding:0 0 0 4px;opacity:.8}#yqNet.mini button{display:none}"; document.head.appendChild(st);
+      b = document.createElement("div"); b.id = "yqNet"; b.setAttribute("role", "status"); document.body.appendChild(b);
+      b.addEventListener("click", function(e){ if(e.target.tagName === "BUTTON"){ YQNET.hid = YQNET.key; b.style.display = "none"; return; } YQNET.big = !YQNET.big || b.classList.contains("mini"); YQNET.mini = 0; clearTimeout(YQNET.miniT); yqNetPaint(); }); }
+    var n = YQNET.pend, w = n ? " <b>" + n + (n === 1 ? " change waits" : " changes wait") + " on this device.</b>" : "", t = "", s = "", k = "";
+    if(YQNET.down === "offline"){ k = "off"; s = "No internet · saved on this device"; t = "<b>No internet.</b> Keep working: what you save stays on this device and goes to YQI by itself when the internet is back." + w; }
+    else if(YQNET.down === "limit"){ var r = yqNetReset(), h = r ? r.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : ""; k = "lim"; s = "YQI's daily limit used · saved on this device"; t = "<b>YQI's server has used its free limit for today</b>" + (h ? " and opens again around " + h : "") + ". Keep working: what you save stays on this device and goes up by itself then. Lists show the copy on this device." + w; }
+    else if(YQNET.down === "server"){ k = "srv"; s = "YQI's server not reachable · saved on this device"; t = "<b>YQI's server cannot be reached just now.</b> Keep working: what you save stays on this device and goes up by itself when it is back." + w; }
+    else if(n && YQNET.slow){ k = "snd"; s = "Sending " + n + (n === 1 ? " change" : " changes") + "…"; t = "Sending " + n + (n === 1 ? " change" : " changes") + " saved on this device. The internet is slow; it goes up by itself."; }
+    else if(YQNET.okT && Date.now() - YQNET.okT < 5000){ k = "ok"; s = "All saved to YQI"; t = "<b>YQI's server is back.</b> Everything saved on this device has gone up."; }
+    if(!t || YQNET.hid === k){ b.style.display = "none"; if(!t) YQNET.hid = ""; return; }
+    if(YQNET.key !== k){ YQNET.key = k; YQNET.big = 0; YQNET.mini = 0; clearTimeout(YQNET.miniT); if(k !== "ok") YQNET.miniT = setTimeout(function(){ YQNET.mini = 1; YQNET.big = 0; yqNetPaint(); }, 6000); }
+    b.className = (k === "ok" ? "ok" : k === "snd" ? "snd" : "") + (YQNET.big ? " big" : YQNET.mini ? " mini" : "");
+    b.title = String(t).replace(/<[^>]+>/g, "");
+    b.innerHTML = "<i>" + (k === "ok" ? "✓" : k === "snd" ? "⇡" : "⚠") + (YQNET.mini && n ? " " + n : "") + "</i><span>" + (YQNET.big ? t : s + (n && k !== "snd" ? " · " + n + " waiting" : "")) + "</span><button type='button' aria-label='Hide'>×</button>"; b.style.display = "flex";
+    if(k === "ok"){ clearTimeout(YQNET.hideT); YQNET.hideT = setTimeout(yqNetPaint, 5100); }
   }catch(e){} }
 function yqNetHook(){ try{ var F = firebase.firestore, D = F.DocumentReference.prototype, Q = F.Query.prototype, C = F.CollectionReference.prototype, B = F.WriteBatch && F.WriteBatch.prototype; if(D.__yqN) return; D.__yqN = 1;
   // reads: the server first (as before); if it refuses or cannot be reached, this device's copy
@@ -733,9 +736,9 @@ function yqNetHook(){ try{ var F = firebase.firestore, D = F.DocumentReference.p
   // saves: Firebase keeps them on this device and sends them when it can; the screen goes on after a moment
   var wr = function(p){ YQNET.pend++; if(YQNET.down || YQNET.slow) yqNetPaint(); var fin = 0, local = 0;
     p.then(function(){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); if(!YQNET.pend) YQNET.slow = 0; if(YQNET.down !== "limit") yqNetUp(); yqNetPaint(); },
-      function(e){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); if(!YQNET.pend) YQNET.slow = 0; yqNetPaint(); if(local) try{ yqAsk("A change made while YQI's server was away could not be saved: " + ((e && e.message) || e) + "\nPlease do it again.", {title: "Not saved", alert: 1}); }catch(x){} });
+      function(e){ fin = 1; YQNET.pend = Math.max(0, YQNET.pend - 1); if(!YQNET.pend) YQNET.slow = 0; if(e && e.code === "resource-exhausted") yqNetDown(e); yqNetPaint(); if(local) try{ yqAsk("A change made while YQI's server was away could not be saved: " + ((e && e.message) || e) + "\nPlease do it again.", {title: "Not saved", alert: 1}); }catch(x){} });
     var wait = YQNET.down || navigator.onLine === false ? 600 : 8000;
-    return Promise.race([p, new Promise(function(ok){ setTimeout(function(){ if(!fin){ local = 1; YQNET.slow = 1; if(!YQNET.down) yqNetDown({code: navigator.onLine === false ? "" : "unavailable"}); } ok(); }, wait); })]); };
+    return Promise.race([p, new Promise(function(ok){ setTimeout(function(){ if(!fin){ local = 1; YQNET.slow = 1; if(navigator.onLine === false) yqNetDown({code: ""}); else { yqNetPaint(); yqNetCheck(1); } } ok(); }, wait); })]); };
   ["set", "update", "delete"].forEach(function(m){ var o = D[m]; D[m] = function(){ return wr(o.apply(this, arguments)); }; });
   C.add = function(d){ var ref = this.doc(); return D.set.call(ref, d).then(function(){ return ref; }); };
   if(B){ var oc = B.commit; B.commit = function(){ return wr(oc.apply(this, arguments)); }; }
@@ -998,7 +1001,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-155202", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-180031", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
