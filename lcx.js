@@ -456,7 +456,12 @@ function mgFind(src){const S=Math.min(1,500/Math.max(src.width,src.height)),W=Ma
  const spread=(mx1-mx0)/W>.85&&(my1-my0)/H>.8;
  /* inside the piece, most of it must differ from the photo's border; if not, the border is the label itself (it fills the photo) */
  const dv=[];for(let i=0;i<P.length;i+=6){dv.push(dist[P[i+1]*W+P[i]])}dv.sort((p,r)=>p-r);const inner=dv[dv.length>>1]||0;
- const full=area>src.width*src.height*.9||solid<.6||spread||inner<th;return{q,full,area,solid,inner}}
+ /* a real label is a four-sided shape with corners near square; anything else: keep the whole photo */
+ const ang=i=>{const p=q[i],a=q[(i+3)%4],b=q[(i+1)%4],v1=[a[0]-p[0],a[1]-p[1]],v2=[b[0]-p[0],b[1]-p[1]],c=(v1[0]*v2[0]+v1[1]*v2[1])/Math.max(1e-6,Math.hypot(...v1)*Math.hypot(...v2));return Math.acos(Math.max(-1,Math.min(1,c)))*180/Math.PI};
+ const square=[0,1,2,3].every(i=>{const a=ang(i);return a>=62&&a<=118});
+ /* a little room around the label, so a missed edge never cuts the print */
+ const cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4,qm=q.map(p=>[Math.max(0,Math.min(src.width,cx+(p[0]-cx)*1.06)),Math.max(0,Math.min(src.height,cy+(p[1]-cy)*1.06))]);
+ const full=area>src.width*src.height*.9||solid<.6||spread||inner<th||!square;return{q:qm,full,area,solid,inner}}
 /* homography from the unit rectangle to the quad */
 function mgH(q,w,h){const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=q;const dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3;let g=0,hh=0;
  if(Math.abs(sx)>1e-9||Math.abs(sy)>1e-9){const den=dx1*dy2-dx2*dy1;g=(sx*dy2-dx2*sy)/den;hh=(dx1*sy-sx*dy1)/den}
@@ -485,7 +490,15 @@ function magic(src,opt={}){const f=mgFind(src),ratio=+opt.ratio||0;let q=opt.qua
  if(q){const dd=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1]),w0=(dd(q[0],q[1])+dd(q[3],q[2]))/2,h0=(dd(q[0],q[3])+dd(q[1],q[2]))/2;let w=w0,h=h0;
   let off=false;if(ratio){const R=w0>=h0?Math.max(ratio,1/ratio):Math.min(ratio,1/ratio);/* keep the label's own orientation, fix its proportions; a shape far from the frame is kept as photographed and reported */if(Math.abs(Math.log(R/(w0/h0)))<=Math.log(1.2)){const a=Math.sqrt(w0*h0);w=a*Math.sqrt(R);h=a/Math.sqrt(R)}else off=true}opt._off=off;
   const k=Math.min(2.5,Math.max(1,1100/Math.max(w,h)),2400/Math.max(w,h));out=mgWarp(src,q,Math.max(16,Math.round(w*k)),Math.max(16,Math.round(h*k)))}
- else{const k=Math.min(2.5,Math.max(1,1100/Math.max(src.width,src.height)),2400/Math.max(src.width,src.height));out=mkC(Math.round(src.width*k),Math.round(src.height*k));const x=ctx2(out);x.imageSmoothingEnabled=true;x.drawImage(src,0,0,out.width,out.height)}
- if(opt.enhance!==false)mgEnhance(out);return{c:out,quad:q,found:!!(f&&!f.full),full:!!(f&&f.full),offFrame:!!opt._off}}
+ else{/* the label already fills the photo: keep it as it is */out=mkC(src.width,src.height);ctx2(out).drawImage(src,0,0)}
+ /* the print clean-up only where the photo needs it (dull, dark or uneven light); a clear photo is read as it is */
+ const need=opt.enhance===true?true:opt.enhance===false?false:mgNeed(out);if(need)mgEnhance(out);return{c:out,quad:q,found:!!(f&&!f.full),full:!!(f&&f.full),offFrame:!!opt._off,enhanced:need}}
+
+/* does the photo need the clean-up? dull contrast, too dark, or light that changes a lot across the label */
+function mgNeed(c){const k=Math.min(1,300/Math.max(c.width,c.height)),W=Math.max(4,Math.round(c.width*k)),H=Math.max(4,Math.round(c.height*k)),o=mkC(W,H),x=ctx2(o);x.drawImage(c,0,0,W,H);const d=x.getImageData(0,0,W,H).data,L=[];for(let i=0;i<W*H;i++)L.push(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11);
+ const s=L.slice().sort((p,q)=>p-q),p5=s[Math.floor(s.length*.05)],p95=s[Math.floor(s.length*.95)],med=s[s.length>>1];
+ /* light across the label: bright level in each quarter */
+ const qb=[];for(let qy=0;qy<2;qy++)for(let qx=0;qx<2;qx++){const v=[];for(let y=qy*H/2|0;y<(qy+1)*H/2;y++)for(let q=qx*W/2|0;q<(qx+1)*W/2;q++)v.push(L[y*W+q]);v.sort((p,r)=>p-r);qb.push(v[Math.floor(v.length*.9)])}
+ const uneven=Math.max(...qb)-Math.min(...qb);return(p95-p5)<120||med<90&&p95<200||uneven>45}
 root.YQLC={E,free,magic,mgFind,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
 })(typeof window!=='undefined'?window:globalThis);

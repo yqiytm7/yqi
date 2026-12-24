@@ -3525,9 +3525,9 @@ async function lxCamOpen(k){const L=lxS();lxCamClose();
 /* ---------- the editor ---------- */
 async function lxEdOpen(k,src,o={}){const L=lxS();try{await lxLib()}catch(e){/* without the reader the photo is still kept as taken */lxSet(k,src,{});return}
  const Y=window.YQLC,f=Y.mgFind(src),q=f&&!f.full?f.q:[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
- L.ed={k,src,q,magic:true,out:null,off:false};lxEdRun();render();scrollTo({top:0})}
+ L.ed={k,src,q,magic:'auto',out:null,off:false};lxEdRun();render();scrollTo({top:0})}
 function lxEdRun(){const L=lxS(),E=L.ed;if(!E)return;const Y=window.YQLC,full=E.q[0][0]<=1&&E.q[0][1]<=1&&E.q[2][0]>=E.src.width-1&&E.q[2][1]>=E.src.height-1;
- const r=Y.magic(E.src,{quad:full?null:E.q,ratio:E.k==='N'?0:E.k==='A'?lxTyped(L):lxRatio(L),enhance:E.magic});if(full&&!E.magic){r.c=E.src}E.out=r.c;E.off=!!r.offFrame;E.url=r.c.toDataURL('image/jpeg',.88)}
+ const r=Y.magic(E.src,{quad:full?null:E.q,ratio:E.k==='N'?0:E.k==='A'?lxTyped(L):lxRatio(L),enhance:E.magic==='auto'?undefined:E.magic});E.out=r.c;E.enh=r.enhanced;E.off=!!r.offFrame;E.url=r.c.toDataURL('image/jpeg',.88)}
 function lxSet(k,c,o){const L=lxS(),url=c.toDataURL('image/jpeg',.88);if(k==='N'){L.N={c,url};render();return}
  if(k==='A'){L.samp=null;if(!(L.fr&&+L.fr.l&&+L.fr.w))L.frAuto=c.width/c.height}
  L[k]={c,url,src0:o&&o.src0||null};L.res=null;L.rec=null;if(k==='B')L.qw=lxQual(c).w;render()}
@@ -3538,14 +3538,14 @@ function lxEdV(L){const E=L.ed,s=E.src,W=s.width,H=s.height,pts=E.q.map(p=>`${p[
  <polygon points="${pts}" fill="rgba(159,232,112,.15)" stroke="#5aa02c" stroke-width="${Math.max(2,W/200)}"/>${E.q.map((p,i)=>`<circle data-lxcor="${i}" cx="${p[0]}" cy="${p[1]}" r="${Math.max(10,W/30)}" fill="#9fe870" stroke="#2c5a12" stroke-width="${Math.max(2,W/300)}" style="cursor:grab;touch-action:none"/>`).join('')}</svg></div>
  <h3 style="margin-top:12px">Clean copy</h3>${E.off?`<p class="lx-warn">The label's shape does not match the frame (${esc(lxFrTxt(L))}). Check the corners, or the size typed for this label.</p>`:''}
  <img src="${E.url}" alt="Clean copy of the label" style="width:100%;max-width:560px;max-height:420px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px">
- <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn pri" data-lxedok>OK, use this photo</button><button type="button" class="btn" data-lxedmg>${E.magic?'✨ Clean-up on':'Clean-up off'}</button><button type="button" class="btn" data-lxedrot>⟳ Turn</button><button type="button" class="btn" data-lxedfull>Whole photo</button><button type="button" class="btn" data-lxedre>Retake</button><button type="button" class="btn" data-lxedx>Cancel</button></div></div>`}
+ <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn pri" data-lxedok>OK, use this photo</button><button type="button" class="btn" data-lxedmg>${E.magic==='auto'?'✨ Clean-up: auto'+(E.enh?' (on)':' (not needed)'):E.magic?'✨ Clean-up: on':'Clean-up: off'}</button><button type="button" class="btn" data-lxedrot>⟳ Turn</button><button type="button" class="btn" data-lxedfull>Whole photo</button><button type="button" class="btn" data-lxedre>Retake</button><button type="button" class="btn" data-lxedx>Cancel</button></div></div>`}
 _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-lxcam],[data-lxedit],[data-lxedok],[data-lxedmg],[data-lxedrot],[data-lxedfull],[data-lxedre],[data-lxedx],[data-lxfu]');if(!b)return;const L=lxS(),d=b.dataset,E=L.ed;
  if(d.lxcam){lxCamOpen(d.lxcam);return}
  if(d.lxedit){const s=L[d.lxedit];if(s)lxEdOpen(d.lxedit,s.src0||s.c);return}
  if(d.lxfu){L.fr=L.fr||{};L.fr.u=d.lxfu;render();return}
  if(!E)return;
  if(d.lxedok!==undefined){const k=E.k,c=E.out||E.src,src0=E.src;L.ed=null;lxSet(k,c,{src0});scrollTo({top:0});return}
- if(d.lxedmg!==undefined){E.magic=!E.magic;lxEdRun();render();return}
+ if(d.lxedmg!==undefined){E.magic=E.magic==='auto'?true:E.magic===true?false:'auto';lxEdRun();render();return}
  if(d.lxedfull!==undefined){E.q=[[0,0],[E.src.width,0],[E.src.width,E.src.height],[0,E.src.height]];lxEdRun();render();return}
  if(d.lxedrot!==undefined){const s=E.src,o=document.createElement('canvas');o.width=s.height;o.height=s.width;const x=o.getContext('2d');x.translate(o.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);E.src=o;E.surl=null;const f=window.YQLC.mgFind(o);E.q=f&&!f.full?f.q:[[0,0],[o.width,0],[o.width,o.height],[0,o.height]];lxEdRun();render();return}
  if(d.lxedre!==undefined){const k=E.k;L.ed=null;render();lxCamOpen(k);return}
