@@ -3677,7 +3677,7 @@ const _bcmCard82=bcmCard;bcmCard=function(){const h=_bcmCard82();if(!h||!(BCM.re
 /* ---------- notifications ---------- */
 const NTF={list:[],at:0};
 async function ntfLoad(force){if(!TOKEN||!ME||!navigator.onLine)return;if(!force&&Date.now()-NTF.at<6e4)return;try{const r=await api('/ntf');NTF.list=r.list||[];NTF.at=Date.now();ntfPaint()}catch(e){}}
-const ntfUnread=()=>NTF.list.filter(n=>!n.r).length;
+const ntfUnread=()=>NTF.list.filter(n=>!n.r&&ntfLive(n)).length;
 function ntfPaint(){try{if(_yqO.onNtf)_yqO.onNtf(ME?ntfUnread():0)}catch(e){}}
 /* 24 Dec 2026: a reminder about an inspection that was cancelled or deleted, or a 'not started' one that has started since, is not shown */
 function ntfLive(n){const m=/^#ins-(.+)$/.exec(n.h||'');if(!m)return true;let i=null;try{i=byId(m[1])}catch(e){}if(!i)return true;if(i.deleted||i.status==='Canceled')return false;if(/not started/i.test(n.t||'')&&!['New','Assigned','Released','Draft'].includes(i.status))return false;return true}
@@ -4569,7 +4569,7 @@ function csOnLine(R,v){if(CS.kind!=='bc'||!R||!R.length)return R;try{const ln=_y
 function csAsk(){const o0=_yqR.querySelector('#cskask');if(o0)o0.remove();let last='';try{last=localStorage.getItem('yqCsK')||''}catch(e){}const o=document.createElement('div');o.id='cskask';o.className='cskask';o.innerHTML=`<div class="cskb" role="dialog" aria-modal="true" aria-label="What do you scan?"><h3>What do you scan?</h3><p>The camera opens for that kind of code.</p><div class="cskg"><button type="button" data-cskk="qr" class="${last==='qr'?'on':''}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3M14 20h2M20 14v2"/></svg><b>QR code</b><small>Square box</small></button><button type="button" data-cskk="bc" class="${last==='bc'?'on':''}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5v14M7 5v14M9.5 5v14M13 5v14M15 5v14M18 5v14M20 5v14"/><path d="M2 12h20" stroke="#e5372b" stroke-width="2"/></svg><b>Barcode</b><small>Box with a red line</small></button></div><button type="button" class="btn" data-cskk="x">Cancel</button></div>`;_yqR.appendChild(o);const f=o.querySelector('[data-cskk="'+(last||'bc')+'"]');if(f)f.focus()}
 _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-cskk]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.cskk,o=_yqR.querySelector('#cskask');if(o)o.remove();if(k!=='x')csOpen(k)},true);
 /* ===== messages in YQI's own design (22 Dec 2026): the old app's bell is gone. YQI's phone app has its own bell; on the PC the Today bar's bell opens this page ===== */
-_yqO.ntf=()=>({list:NTF.list.slice(),unread:ntfUnread()});
+_yqO.ntf=()=>({list:NTF.list.filter(ntfLive),unread:ntfUnread()});
 _yqO.ntfLoad=f=>ntfLoad(!!f);
 _yqO.ntfRead=async()=>{if(!ntfUnread()||!navigator.onLine)return;try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}};
 V.ntf=()=>{ntfLoad(true);const L=NTF.list.filter(ntfLive);if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
