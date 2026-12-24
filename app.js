@@ -7327,6 +7327,107 @@ var showGateLd0 = showGate; showGate = function(html){ var r = showGateLd0.apply
 // buttons after the email form: same buttons (same ids, same actions), only grouped
 function yldGroup(){ if(!gate.classList.contains("yqL4")) return; var l4 = gate.querySelector(".lg"); if(l4 && $("yqIn")) yld4Group(l4); }
 var loginScreenLd0 = loginScreen; loginScreen = function(){ var r = loginScreenLd0.apply(this, arguments); try{ yldGroup(); }catch(e){} return r; };
+// ---------- one link for every team (24 Dec 2026, owner's yes): department tabs beside the logo on the sign-in page ----------
+// QC, QA, SOMOS and Management sign in with email or Google; Floor and Accessories with user name and password (Floor sign-in).
+// A tab only picks the sign-in form: what a person can open still comes from People. "More" lists departments that are not on yet.
+// The device remembers the last tab (a floor computer opens straight on Floor sign-in). The phone app (APK) keeps its own sign-in.
+var YQDP = [["qc", "QC", "e"], ["qa", "QA", "e"], ["somos", "SOMOS", "e"], ["mgmt", "Management", "e"], ["floor", "Floor", "u"], ["acc", "Accessories", "u"]];
+var YQDP_MORE = [["dqa", "DQA"], ["qms", "QMS"], ["lab", "Lab"], ["cut", "Cutting"], ["stitch", "Stitching"], ["pack", "Finishing & Packing"], ["merch", "Merchandising"], ["plan", "Planning"], ["ie", "IE"], ["pe", "PE / Pattern"]];
+var YQDP_I = {
+  qc: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+  qa: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11h7M8.5 15h4.5"/>',
+  somos: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/>',
+  mgmt: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  floor: '<path d="M3 21V10l5 3V10l5 3V7l8 4v10z"/><path d="M7 21v-3M12 21v-3M17 21v-3"/>',
+  acc: '<path d="M4 9l8-5 8 5v6l-8 5-8-5z"/><circle cx="12" cy="12" r="2"/>',
+  dqa: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11l2 2 3-3.5"/>',
+  qms: '<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/>',
+  lab: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/>',
+  cut: '<circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5L20 19M8.5 15.5L20 5"/>',
+  stitch: '<path d="M4 20L20 4"/><path d="M6 14l4 4M10 10l4 4M14 6l4 4"/>',
+  pack: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  merch: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  plan: '<path d="M4 19h16M7 16V9M12 16V5M17 16v-4"/>',
+  ie: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  pe: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+  grid: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  down: '<path d="M6 9l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', srch: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4-4"/>'};
+function yqDpIc(k, s){ return '<svg viewBox="0 0 24 24" width="' + (s || 16) + '" height="' + (s || 16) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + YQDP_I[k] + '</svg>'; }
+function yqDpGet(){ var k = lsGet("yqi_dpt") || ""; return YQDP.some(function(d){ return d[0] === k; }) ? k : ""; }
+function yqDpUser(k){ return k === "floor" || k === "acc"; }
+function yqDpName(k){ var d = YQDP.filter(function(x){ return x[0] === k; })[0]; return d ? d[1] : ""; }
+function yqDpCss(){ if($("yqDpCss")) return; var st = document.createElement("style"); st.id = "yqDpCss"; st.textContent =
+  "#yqDp{font-family:Manrope,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}" +
+  "#yqDp button{font:inherit;cursor:pointer;border:0;margin:0;-webkit-appearance:none;appearance:none}" +
+  // PC: one row beside the logo, up to the right edge of the video
+  "#yqDp.yqDpPc{position:fixed;z-index:7;top:calc(var(--u,1px)*16);left:calc(var(--u,1px)*300);right:9%;height:calc(var(--u,1px)*52);box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:5px;background:#e8efdf;border-radius:16px}" +
+  "#yqDp.yqDpPc .dpT{flex:none;display:flex;align-items:center;gap:7px;height:100%;padding:0 calc(var(--u,1px)*16);border-radius:12px;background:transparent;color:#56664c;font-weight:700;font-size:calc(var(--u,1px)*13.5);white-space:nowrap}" +
+  "#yqDp.yqDpPc .dpT:hover{color:#1E4514;background:rgba(255,255,255,.5)}" +
+  "#yqDp.yqDpPc .dpT.on{background:#fff;color:#1E4514;box-shadow:0 4px 14px -6px rgba(30,69,20,.45),inset 0 0 0 1.5px #A5CC39}" +
+  "#yqDp.yqDpPc .dpM{margin-left:auto;color:#2F5A1A}#yqDp.yqDpPc .dpM.op{background:#fff}" +
+  "#yqDp .dpDd{position:absolute;right:0;top:calc(100% + 10px);width:440px;background:#fff;border:1px solid #e3eadb;border-radius:18px;box-shadow:0 30px 60px -24px rgba(20,50,20,.45);padding:12px;box-sizing:border-box;z-index:8;color:#2c3b22}" +
+  "#yqDp .dpDh{font-size:13.5px;font-weight:800;color:#1E4514;padding:4px 8px 10px;display:flex;justify-content:space-between;align-items:baseline}#yqDp .dpDh small{font-size:11.5px;font-weight:600;color:#8a977f}" +
+  "#yqDp .dpDg{display:grid;grid-template-columns:1fr 1fr;gap:2px}" +
+  "#yqDp .dpDi{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:10px;font-size:13px}#yqDp .dpDi b{flex:1;font-weight:700}" +
+  "#yqDp .dpDi i,#yqDpSh .dpDi i{font-style:normal;font-size:10.5px;font-weight:700;color:#98a38e;background:#f1f3ee;padding:2px 7px;border-radius:20px}" +
+  "#yqDp .dpDi span,#yqDpSh .dpDi span{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:#f0f5e9;color:#3f6a24;flex:none}" +
+  "@media (max-width:1240px){#yqDp.yqDpPc .dpT{padding:0 10px;font-size:12.5px}#yqDp.yqDpPc .dpT svg{display:none}#yqDp.yqDpPc .dpM svg{display:inline}}" +
+  "#yqiGate.yqDk #yqDp.yqDpPc{background:rgba(255,255,255,.06)}#yqiGate.yqDk #yqDp.yqDpPc .dpT{color:#b9c8bc}#yqiGate.yqDk #yqDp.yqDpPc .dpT.on,#yqiGate.yqDk #yqDp.yqDpPc .dpM.op{background:#1d2a20;color:#CBEA7A}#yqiGate.yqDk #yqDp.yqDpPc .dpM{color:#CBEA7A}" +
+  // phone: all departments at once in big buttons under the logo, "More" opens a panel from the bottom
+  "#yqDp.yqDpPh{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#e8efdf;padding:5px;border-radius:18px;margin:12px 0 6px;width:100%;box-sizing:border-box;text-align:center}" +
+  "#yqDp.yqDpPh .dpT{height:62px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:transparent;color:#4d5d43;font-weight:700;font-size:12.5px;line-height:1.1;padding:0 2px;min-width:0}" +
+  "#yqDp.yqDpPh .dpT span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+  "#yqDp.yqDpPh .dpT.on{background:#fff;color:#1E4514;box-shadow:0 4px 14px -6px rgba(30,69,20,.45),inset 0 0 0 1.5px #A5CC39}" +
+  "#yqDp.yqDpPh .dpM{grid-column:1/-1;height:46px;flex-direction:row;gap:8px;font-size:13px;color:#2F5A1A;background:rgba(255,255,255,.55)}" +
+  "#yqiGate.yqDk #yqDp.yqDpPh{background:#222922}#yqiGate.yqDk #yqDp.yqDpPh .dpT{color:#9dac94}#yqiGate.yqDk #yqDp.yqDpPh .dpT.on{background:#161b16;color:#CBEA7A;box-shadow:inset 0 0 0 1.5px #6FA51F}#yqiGate.yqDk #yqDp.yqDpPh .dpM{background:#1b211b;color:#CBEA7A}" +
+  "#yqDpSh{position:fixed;inset:0;z-index:2147483000;font-family:Manrope,system-ui,sans-serif}#yqDpSh .ov{position:absolute;inset:0;background:rgba(8,16,10,.45)}" +
+  "#yqDpSh .sh{position:absolute;left:0;right:0;bottom:0;max-height:76vh;background:#fff;color:#2c3b22;border-radius:24px 24px 0 0;box-shadow:0 -20px 50px rgba(0,0,0,.25);padding:10px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;box-sizing:border-box}" +
+  "#yqDpSh .gr{width:44px;height:5px;border-radius:5px;background:#d6dfcd;margin:0 auto 12px}#yqDpSh .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}#yqDpSh .hd b{font-size:18px;font-weight:800;color:#1E4514}" +
+  "#yqDpSh .hd button{border:0;background:none;color:#6b7a60;padding:6px;cursor:pointer}" +
+  "#yqDpSh input{width:100%;height:44px;border-radius:12px;border:1px solid #e3eadb;background:#f2f6ec;padding:0 12px;font:500 15px Manrope,system-ui,sans-serif;box-sizing:border-box;margin-bottom:8px;color:#2c3b22}" +
+  "#yqDpSh .ls{overflow:auto;flex:1}#yqDpSh .dpDi{display:flex;align-items:center;gap:12px;height:52px;border-bottom:1px solid #f1f4ee;font-size:15px}#yqDpSh .dpDi b{flex:1;font-weight:700}#yqDpSh .dpDi span{width:36px;height:36px;border-radius:10px}" +
+  "#yqDpSh .ft{font-size:12px;color:#8a977f;text-align:center;padding-top:10px}";
+  document.head.appendChild(st); }
+function yqDpMoreHtml(ph){ return YQDP_MORE.map(function(d){ return '<div class="dpDi" data-n="' + esc(d[1].toLowerCase()) + '"><span>' + yqDpIc(d[0], ph ? 18 : 16) + '</span><b>' + esc(d[1]) + '</b><i>Soon</i></div>'; }).join(""); }
+function yqDpSheet(){ var old = $("yqDpSh"); if(old) old.remove(); var s = document.createElement("div"); s.id = "yqDpSh";
+  s.innerHTML = '<div class="ov"></div><div class="sh" role="dialog" aria-label="More departments"><div class="gr"></div><div class="hd"><b>More departments</b><button type="button" aria-label="Close">' + yqDpIc("x", 20) + '</button></div><input type="search" placeholder="Search department" aria-label="Search department"><div class="ls">' + yqDpMoreHtml(1) + '</div><div class="ft">The YQI owner turns a department on when its team is ready.</div></div>';
+  var shut = function(){ s.remove(); }; s.querySelector(".ov").onclick = shut; s.querySelector(".hd button").onclick = shut;
+  s.querySelector("input").oninput = function(){ var q = this.value.trim().toLowerCase(); s.querySelectorAll(".dpDi").forEach(function(r){ r.style.display = !q || r.dataset.n.indexOf(q) >= 0 ? "" : "none"; }); };
+  (gate.parentNode ? gate : document.body).appendChild(s); }
+function yqDpPick(k){ if(!k) return; lsSet("yqi_dpt", k); var onFl = !!$("yqFin");
+  if(yqDpUser(k)){ if(onFl) yqDpText(k, true); else yqFloorLogin(); return; }
+  if(onFl) loginScreen(); else yqDpText(k, false); }
+// the heading and the hint follow the chosen tab
+function yqDpText(k, fl){ var el = $("yqDp"); if(el) el.querySelectorAll(".dpT[data-k]").forEach(function(b){ var on = b.dataset.k === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+  var lg = gate.querySelector(".lg"); if(!lg) return; var h = lg.querySelector(".lgh h1"), sub = lg.querySelector(".lgh .sub");
+  if(fl){ var acc = k === "acc"; if(h) h.textContent = acc ? "Accessories sign-in" : "Floor sign-in";
+    if(sub) sub.textContent = acc ? "For accessories inspection: user name acc-1 to acc-5 and the password the YQI owner gave you" : "For a production floor: use the user name and password the YQI owner gave you";
+    var u = $("yqFu"); if(u) u.placeholder = acc ? "For example acc-1" : "For example ytm7-a2";
+    var bk = $("yqFbk"); if(bk) bk.style.display = "none"; }
+  else { if(sub) sub.innerHTML = "Signing in as <b>" + esc(yqDpName(k)) + "</b> · company or Gmail email";
+    var fi = $("yqFlIn"); if(fi) fi.style.display = "none"; } }
+function yqDpBar(){ var old = $("yqDp"), lg = gate.querySelector(".lg"), fl = !!$("yqFin"), em = !!$("yqIn");
+  if(window.YQNATIVE || !lg || !(fl || em) || gate.style.display === "none"){ if(old) old.remove(); return; }
+  yqDpCss(); var k = yqDpGet() || (fl ? "floor" : "qc"); if(fl && !yqDpUser(k)) k = "floor"; if(em && yqDpUser(k)) k = "qc";
+  var ph = gate.classList.contains("yqPh") || !gate.classList.contains("yqL4");
+  if(old) old.remove(); var el = document.createElement("div"); el.id = "yqDp"; el.className = ph ? "yqDpPh" : "yqDpPc"; el.setAttribute("role", "tablist"); el.setAttribute("aria-label", "Department");
+  el.innerHTML = YQDP.map(function(d){ return '<button type="button" role="tab" class="dpT" data-k="' + d[0] + '">' + yqDpIc(d[0], ph ? 21 : 16) + '<span>' + d[1] + '</span></button>'; }).join("") +
+    '<button type="button" class="dpT dpM" aria-haspopup="true" aria-expanded="false">' + (ph ? yqDpIc("grid", 20) : "") + '<span>More</span>' + yqDpIc("down", 15) + '</button>';
+  if(ph){ var lgo = lg.querySelector(".lgh .lgo"); if(lgo) lgo.parentNode.insertBefore(el, lgo.nextSibling); else lg.insertBefore(el, lg.firstChild); }
+  else gate.appendChild(el);
+  el.querySelectorAll(".dpT[data-k]").forEach(function(b){ b.onclick = function(){ yqDpPick(b.dataset.k); }; });
+  var mb = el.querySelector(".dpM"); mb.onclick = function(ev){ ev.stopPropagation(); if(ph) return yqDpSheet();
+    var dd = el.querySelector(".dpDd"); if(dd){ dd.remove(); mb.classList.remove("op"); mb.setAttribute("aria-expanded", "false"); return; }
+    dd = document.createElement("div"); dd.className = "dpDd"; dd.innerHTML = '<div class="dpDh">More departments<small>The YQI owner turns each one on</small></div><div class="dpDg">' + yqDpMoreHtml(0) + '</div>';
+    dd.onclick = function(e){ e.stopPropagation(); }; el.appendChild(dd); mb.classList.add("op"); mb.setAttribute("aria-expanded", "true");
+    var off = function(){ var d2 = el.querySelector(".dpDd"); if(d2) d2.remove(); mb.classList.remove("op"); mb.setAttribute("aria-expanded", "false"); document.removeEventListener("click", off); }; setTimeout(function(){ document.addEventListener("click", off); }, 0); };
+  yqDpText(k, fl); }
+var yldShellDp0 = yldShell; yldShell = function(){ yldShellDp0(); try{ yqDpBar(); }catch(e){} };
+var loginScreenDp0 = loginScreen; loginScreen = function(note){
+  // a floor or accessories device opens straight on its own sign-in
+  if(!note && !window.YQNATIVE && !yqFloorTok() && !lsGet("yqi_flnote") && yqDpUser(yqDpGet())) return yqFloorLogin();
+  var r = loginScreenDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
+var yqFloorLoginDp0 = yqFloorLogin; yqFloorLogin = function(){ var r = yqFloorLoginDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
 
 // ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
 // Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same
@@ -7686,7 +7787,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261224-144555", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261224-152812", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
