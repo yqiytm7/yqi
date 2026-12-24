@@ -3544,9 +3544,9 @@ function lxSet(k,c,o){const L=lxS(),url=c.toDataURL('image/jpeg',.88);if(k==='N'
  L[k]={c,url,src0:o&&o.src0||null};L.res=null;L.rec=null;if(k==='B')L.qw=lxQual(c).w;render()}
 function lxEdV(L){const E=L.ed,s=E.src,W=s.width,H=s.height,pts=E.q.map(p=>`${p[0]},${p[1]}`).join(' ');if(!E.surl)E.surl=s.toDataURL('image/jpeg',.8);
  return`<div class="card"><h3>${E.k==='A'?'Approved sample':E.k==='N'?'Sample to lock':'Production label'}: check the photo</h3>
- <p class="muted">Drag the 4 green corners to the corners of the label. The clean copy below is what the app reads.</p>
+ <p class="muted">Drag a green corner, or the middle of a side, onto the label's edge. A magnifier shows what is under your finger. The clean copy below is what the app reads.</p>
  <div class="lx-cw" data-lxedw style="position:relative;max-width:560px"><img src="${E.surl}" alt="Photo as taken" draggable="false" style="width:100%;display:block"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">
- <polygon points="${pts}" fill="rgba(159,232,112,.15)" stroke="#5aa02c" stroke-width="${Math.max(2,W/200)}"/>${E.q.map((p,i)=>`<circle data-lxcor="${i}" cx="${p[0]}" cy="${p[1]}" r="${Math.max(10,W/30)}" fill="#9fe870" stroke="#2c5a12" stroke-width="${Math.max(2,W/300)}" style="cursor:grab;touch-action:none"/>`).join('')}</svg></div>
+ <polygon points="${pts}" fill="rgba(159,232,112,.15)" stroke="#5aa02c" stroke-width="${Math.max(2,W/200)}"/>${E.q.map((p,i)=>`<circle data-lxcor="${i}" cx="${p[0]}" cy="${p[1]}" r="${Math.max(10,W/30)}" fill="#9fe870" stroke="#2c5a12" stroke-width="${Math.max(2,W/300)}" style="cursor:grab;touch-action:none"/>`).join('')}${E.q.map((p,i)=>{const n=E.q[(i+1)%4],mx=(p[0]+n[0])/2,my=(p[1]+n[1])/2,rr=Math.max(8,W/40);return`<rect data-lxside="${i}" x="${mx-rr}" y="${my-rr}" width="${rr*2}" height="${rr*2}" rx="${rr/3}" fill="#fff" stroke="#2c5a12" stroke-width="${Math.max(2,W/300)}" style="cursor:move;touch-action:none"/>`}).join('')}</svg><canvas data-lxloupe width="150" height="150" style="position:absolute;display:none;width:150px;height:150px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px rgba(0,0,0,.45);pointer-events:none;z-index:5;background:#fff"></canvas></div>
  <h3 style="margin-top:12px">Clean copy</h3>${E.off?`<p class="lx-warn">The label's shape does not match the frame (${esc(lxFrTxt(L))}). Check the corners, or the size typed for this label.</p>`:''}
  <img src="${E.url}" alt="Clean copy of the label" style="width:100%;max-width:560px;max-height:420px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px">
  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn pri" data-lxedok>OK, use this photo</button><button type="button" class="btn" data-lxedmg>${E.magic==='auto'?'✨ Clean-up: auto'+(E.enh?' (on)':' (not needed)'):E.magic?'✨ Clean-up: on':'Clean-up: off'}</button><button type="button" class="btn" data-lxedrot>⟳ Turn</button><button type="button" class="btn" data-lxedfull>Whole photo</button><button type="button" class="btn" data-lxedre>Retake</button><button type="button" class="btn" data-lxedx>Cancel</button></div></div>`}
@@ -3561,11 +3561,24 @@ _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-lxcam],[data
  if(d.lxedrot!==undefined){const s=E.src,o=document.createElement('canvas');o.width=s.height;o.height=s.width;const x=o.getContext('2d');x.translate(o.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);E.src=o;E.surl=null;const f=window.YQLC.mgFind(o);E.q=f&&!f.full?f.q:[[0,0],[o.width,0],[o.width,o.height],[0,o.height]];lxEdRun();render();return}
  if(d.lxedre!==undefined){const k=E.k;L.ed=null;render();lxCamOpen(k);return}
  if(d.lxedx!==undefined){L.ed=null;render();return}});
-/* dragging a corner */
+/* dragging a corner or a side, with a magnifier that shows what is under the finger (24 Dec 2026) */
 (function(){let dr=null;const pt=(e,el,W,H)=>{const r=el.getBoundingClientRect();return[Math.max(0,Math.min(W,(e.clientX-r.left)/r.width*W)),Math.max(0,Math.min(H,(e.clientY-r.top)/r.height*H))]};
- _yqON('pointerdown',e=>{const c=e.target.closest&&e.target.closest('[data-lxcor]');if(!c)return;const L=lxS();if(!L.ed)return;e.preventDefault();dr={i:+c.dataset.lxcor,el:c.closest('[data-lxedw]'),c};try{c.setPointerCapture(e.pointerId)}catch(_){}});
- _yqON('pointermove',e=>{if(!dr)return;const L=lxS(),E=L.ed;if(!E)return;const p=pt(e,dr.el,E.src.width,E.src.height);E.q[dr.i]=p;dr.c.setAttribute('cx',p[0]);dr.c.setAttribute('cy',p[1]);const pg=dr.el.querySelector('polygon');if(pg)pg.setAttribute('points',E.q.map(v=>v.join(',')).join(' '))});
- _yqON('pointerup',()=>{if(!dr)return;dr=null;const L=lxS();if(L.ed){lxEdRun();render()}})})();
+ const redraw=(el,E)=>{const W=E.src.width,rr=Math.max(8,W/40);el.querySelectorAll('[data-lxcor]').forEach(c=>{const p=E.q[+c.dataset.lxcor];c.setAttribute('cx',p[0]);c.setAttribute('cy',p[1])});el.querySelectorAll('[data-lxside]').forEach(r=>{const i=+r.dataset.lxside,p=E.q[i],n=E.q[(i+1)%4];r.setAttribute('x',(p[0]+n[0])/2-rr);r.setAttribute('y',(p[1]+n[1])/2-rr)});const pg=el.querySelector('polygon');if(pg)pg.setAttribute('points',E.q.map(v=>v.join(',')).join(' '))};
+ const loupe=(el,E,p,show)=>{const cv=el.querySelector('[data-lxloupe]');if(!cv)return;if(!show){cv.style.display='none';return}
+  const r=el.getBoundingClientRect(),W=E.src.width,H=E.src.height,sc=r.width/W,px=p[0]*sc,py=p[1]*sc,Z=3,S=150,src=S/(Z*sc);
+  let lx=px-S/2,ly=py-S-46;if(ly<-r.top+4&&ly<0)ly=py+46;lx=Math.max(-20,Math.min(r.width-S+20,lx));cv.style.left=lx+'px';cv.style.top=ly+'px';cv.style.display='block';
+  const x=cv.getContext('2d');x.save();x.fillStyle='#fff';x.fillRect(0,0,S,S);x.beginPath();x.arc(S/2,S/2,S/2,0,Math.PI*2);x.clip();x.imageSmoothingEnabled=false;
+  x.drawImage(E.src,p[0]-src/2,p[1]-src/2,src,src,0,0,S,S);
+  const k=S/src;x.strokeStyle='#5aa02c';x.lineWidth=2;x.beginPath();E.q.forEach((v,i)=>{const X=(v[0]-p[0])*k+S/2,Y=(v[1]-p[1])*k+S/2;i?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath();x.stroke();
+  x.strokeStyle='#e0245e';x.lineWidth=1.5;x.beginPath();x.moveTo(S/2,S/2-14);x.lineTo(S/2,S/2+14);x.moveTo(S/2-14,S/2);x.lineTo(S/2+14,S/2);x.stroke();x.restore()};
+ _yqON('pointerdown',e=>{const c=e.target.closest&&e.target.closest('[data-lxcor],[data-lxside]');if(!c)return;const L=lxS(),E=L.ed;if(!E)return;e.preventDefault();const el=c.closest('[data-lxedw]');
+  dr=c.dataset.lxcor!==undefined?{i:+c.dataset.lxcor,el,c}:{side:+c.dataset.lxside,el,c,p0:pt(e,el,E.src.width,E.src.height),q0:E.q.map(v=>v.slice())};try{c.setPointerCapture(e.pointerId)}catch(_){}
+  loupe(el,E,dr.side!==undefined?dr.p0:E.q[dr.i],true)});
+ _yqON('pointermove',e=>{if(!dr)return;const L=lxS(),E=L.ed;if(!E)return;const W=E.src.width,H=E.src.height,p=pt(e,dr.el,W,H);
+  if(dr.side===undefined){E.q[dr.i]=p;loupe(dr.el,E,p,true)}
+  else{const i=dr.side,j=(i+1)%4,dx=p[0]-dr.p0[0],dy=p[1]-dr.p0[1],cl=(v,m)=>Math.max(0,Math.min(m,v));E.q[i]=[cl(dr.q0[i][0]+dx,W),cl(dr.q0[i][1]+dy,H)];E.q[j]=[cl(dr.q0[j][0]+dx,W),cl(dr.q0[j][1]+dy,H)];loupe(dr.el,E,[(E.q[i][0]+E.q[j][0])/2,(E.q[i][1]+E.q[j][1])/2],true)}
+  redraw(dr.el,E)});
+ const up=()=>{if(!dr)return;const el=dr.el;dr=null;const L=lxS();if(L.ed){loupe(el,L.ed,null,false);lxEdRun();render()}};_yqON('pointerup',up);_yqON('pointercancel',up)})();
 /* v1.78 · barcode: team names clear after each check, finished report can be reopened by the same QC and operator to scan more */
 bcState=function(){if(!S.bcf){S.bcf=Object.assign(BC0(),lsGet('yqiBC',null)||{})}return S.bcf};
 const bcClrTeam=()=>{if(S.bcf){Object.assign(S.bcf,{qcN:'',qcId:'',opN:'',opId:''});bcSave()}};

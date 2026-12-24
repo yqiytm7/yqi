@@ -74,13 +74,22 @@ const med=a=>{if(!a.length)return 0;const s=a.slice().sort((p,q)=>p-q);return s[
 const lcCy=cY,lcH=cH;
 
 /* ---------- picture: grey, light and shine evened out, contrast stretched, scaled for the reader ---------- */
-function toGrey(src,{scale=1,invert=false,rot=0}={}){
+function toGrey(src,{scale=1,invert=false,rot=0,lum=false}={}){
  const W0=src.width,H0=src.height,r=rot*Math.PI/180,cs=Math.abs(Math.cos(r)),sn=Math.abs(Math.sin(r));
  const W=Math.round((W0*cs+H0*sn)*scale),H=Math.round((W0*sn+H0*cs)*scale),o=mkC(W,H),x=ctx2(o);
  x.fillStyle='#fff';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';x.save();x.translate(W/2,H/2);if(r)x.rotate(r);x.scale(scale,scale);x.drawImage(src,-W0/2,-H0/2);x.restore();
  if(rot){/* the corners the turn opened are filled white above; the label edge stays */}
  const im=x.getImageData(0,0,W,H),d=im.data,n=W*H,g=new Float32Array(n);
- for(let i=0;i<n;i++){let v=(d[i*4]*299+d[i*4+1]*587+d[i*4+2]*114)/1000;g[i]=invert?255-v:v}
+ /* colour-blind (24 Dec 2026): ink is how far a pixel is from the label's own base colour, whatever the colours are, so red, gold or navy print, a woven dark label and a coloured base all read as dark text on white */
+ if(lum){for(let i=0;i<n;i++){let v=(d[i*4]*299+d[i*4+1]*587+d[i*4+2]*114)/1000;g[i]=invert?255-v:v}}
+ else{const hq=new Uint32Array(32768),x0=Math.round(W*.2),x1=Math.round(W*.8),y0=Math.round(H*.2),y1=Math.round(H*.8);
+  for(let y=y0;y<y1;y+=2)for(let k=x0;k<x1;k+=2){const i=(y*W+k)*4;if(d[i+3]<10)continue;hq[(d[i]>>3)<<10|(d[i+1]>>3)<<5|(d[i+2]>>3)]++}
+  let bi=0;for(let i=1;i<32768;i++)if(hq[i]>hq[bi])bi=i;let sr=0,sg=0,sb=0,sn=0;const R0=bi>>10,G0=(bi>>5)&31,B0=bi&31;
+  for(let y=y0;y<y1;y+=2)for(let k=x0;k<x1;k+=2){const i=(y*W+k)*4;if(Math.abs((d[i]>>3)-R0)<=1&&Math.abs((d[i+1]>>3)-G0)<=1&&Math.abs((d[i+2]>>3)-B0)<=1){sr+=d[i];sg+=d[i+1];sb+=d[i+2];sn++}}
+  const br=sn?sr/sn:255,bg=sn?sg/sn:255,bb=sn?sb/sn:255,dist=new Float32Array(n);
+  for(let i=0;i<n;i++){const a=d[i*4]-br,b=d[i*4+1]-bg,c=d[i*4+2]-bb;dist[i]=Math.sqrt(a*a*.9+b*b*1.2+c*c*.9)}
+  const hs=new Uint32Array(512);for(let i=0;i<n;i++)hs[Math.min(511,dist[i]|0)]++;let acc=0,D=511;for(let i=511;i>=0;i--){acc+=hs[i];if(acc>n*.01){D=i;break}}D=Math.max(60,D);
+  for(let i=0;i<n;i++){const v=255-Math.min(255,dist[i]*255/D);g[i]=invert?255-v:v}}
  /* flat field: divide by a wide box blur, so shine, shadow and uneven light go away */
  const R=Math.max(8,Math.round(Math.max(W,H)/45)),I=new Float64Array((W+1)*(H+1));
  for(let y=0;y<H;y++){let s=0;for(let k=0;k<W;k++){s+=g[y*W+k];I[(y+1)*(W+1)+k+1]=I[y*(W+1)+k+1]+s}}
@@ -164,10 +173,10 @@ async function analyze(src,opt={}){const t0=Date.now(),step=opt.step||(()=>{});
  const ang=opt.noDeskew?0:skewOf(src);
  const tries=[{rot:-ang,invert:!!opt.invert}];
  let best=null;
- for(let i=0;i<tries.length&&i<4;i++){const t=tries[i];step(i?'Trying the photo another way':'Reading the text');await E.yield();
-  const g=toGrey(src,{scale:up,invert:t.invert,rot:t.rot});const r=await readWords(g,'eng');const lines=splitLines(r.lines),sc=readScore(lines);
+ for(let i=0;i<tries.length&&i<5;i++){const t=tries[i];step(i?'Trying the photo another way':'Reading the text');await E.yield();
+  const g=toGrey(src,{scale:up,invert:t.invert,rot:t.rot,lum:!!t.lum});const r=await readWords(g,'eng');const lines=splitLines(r.lines),sc=readScore(lines);
   const cand={g,lines,sc,rot:t.rot,invert:t.invert,conf:r.conf};E.dbg&&E.dbg('try',t,sc,r.conf,lines.map(l=>l.w.map(w=>w.t).join(' ')));if(!best||sc>best.sc)best=cand;
-  if(i===0&&(r.conf<68||sc<4)){tries.push({rot:t.rot+180,invert:t.invert});if(!opt.invert)tries.push({rot:t.rot,invert:true},{rot:t.rot+180,invert:true})}
+  if(i===0&&(r.conf<68||sc<4)){tries.push({rot:t.rot,lum:true},{rot:t.rot+180,invert:t.invert});if(!opt.invert)tries.push({rot:t.rot,invert:true,lum:true})}
   if(i>0&&best===cand&&r.conf>=68)break}
  const g=best.g;let lines=best.lines;
  step('Reading other languages');const opt2={k:0,scripts:opt.scripts||null};
