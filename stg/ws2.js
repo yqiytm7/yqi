@@ -1174,7 +1174,7 @@ return `<div class="sec"><span>T180 spec summary</span><span class="chip nv">${m
 
 function specCtx(p){const g=GN(p);let o='PROGRAM GROUP: '+g+'\n';
 memb(p).forEach(q=>{if(SP[q])o+='\n[Stitching spec - '+q+']\n'+SP[q].map(r=>r.join(': ')).join('\n');if(TECH[q])o+='\n[Technical points - '+q+']\n'+JSON.stringify(TECH[q])});
-const KW={'Solid / Color Block':/solid|color block/i,'Pillowcase':/pillowcase set/i,'Geometric Print':/geometric/i,'Multi Stripes':/stripes/i}[pp];let l0=S.sdat.filter(d=>d.prog===g);if(KW&&l0.some(d=>KW.test(d.name||'')))l0=l0.filter(d=>KW.test(d.name||''));const l=l0.sort((a,b)=>((b.vd||'')>(a.vd||'')?1:(b.vd||'')<(a.vd||'')?-1:(b.ts||0)-(a.ts||0)));
+const KW={'Solid / Color Block':/solid|color block/i,'Pillowcase':/pillowcase set/i,'Geometric Print':/geometric/i,'Multi Stripes':/stripes/i}[p];let l0=S.sdat.filter(d=>d.prog===g);if(KW&&l0.some(d=>KW.test(d.name||'')))l0=l0.filter(d=>KW.test(d.name||''));const l=l0.sort((a,b)=>((b.vd||'')>(a.vd||'')?1:(b.vd||'')<(a.vd||'')?-1:(b.ts||0)-(a.ts||0)));
 l.concat(S.sdat.filter(d=>d.prog==='General')).slice(0,10).forEach(d=>{o+='\n[Spec file: '+d.name+' (version date '+(d.vd||'?')+')]\n';(d.sheets||[]).forEach(sh=>{o+='\n## Sheet: '+sh.name+'\n'+(sh.rows||[]).map(r=>r.filter(Boolean).join(' | ')).filter(Boolean).join('\n')+'\n'})});
 (S.notes||[]).filter(n=>n.prog===g).forEach(n=>{o+='\n[Added by Ask, not official: '+n.title+' ('+(n.date||'')+')]\n'+(n.rows||[]).map(r=>r.join(': ')).join('\n')});return o.slice(0,180000)}
 

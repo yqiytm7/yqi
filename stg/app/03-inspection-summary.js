@@ -624,7 +624,7 @@ function cdUpload(file, cn){ if(!ISED) return Promise.resolve("Only people with 
 //@yqi-piece 0027
 // ---------- inspection fail alert (owner, editors, managers) ----------
 function failAlerts(lots){ if(!(OWNER || ISED || LOCKS.indexOf(EMAIL) >= 0)) return; var key = "yqi_fseen", seen; try{ seen = JSON.parse(lsGet(key) || "null"); }catch(e){ seen = null; }
-  var lim = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10), F = lots.filter(function(l){ return l.final === "fail" && l.date >= lim; });
+  var lim = ymd(new Date(Date.now() - 2 * 864e5)), F = lots.filter(function(l){ return l.final === "fail" && l.date >= lim; });
   if(!seen){ seen = {}; F.forEach(function(l){ seen[l.rid || l.id] = 1; }); lsSet(key, JSON.stringify(seen)); return; }
   var nw = F.filter(function(l){ return !seen[l.rid || l.id]; }); if(!nw.length) return; nw.forEach(function(l){ seen[l.rid || l.id] = 1; }); lsSet(key, JSON.stringify(seen));
   var txt = nw.slice(0, 3).map(function(l){ return l.cust + " " + l.lbl + (l.unit ? " (" + l.unit + ")" : ""); }).join(", ") + (nw.length > 3 ? " +" + (nw.length - 3) + " more" : "");
@@ -668,7 +668,7 @@ function yqiStatus(v){ var s = String(v || "").trim();
   if(/not insp|not offer|pending|short/i.test(s)) return "Not Inspected"; if(/reject/i.test(s)) return "Rejected - Quality Issue";
   if(/fail|ng\b|not ok/i.test(s)) return "Failed 1st inspection - awaiting re-inspection";
   if(/pass|ok|accept|approved/i.test(s)) return /re-?insp|2nd|second/i.test(s) ? "Passed - Re-inspection" : "Passed - 1st Go";
-  return s ? "Not Inspected" : "Passed - 1st Go"; }
+  return "Not Inspected"; }
 function parseCsv(t){ var rows = [], row = [], cell = "", q = false; for(var i = 0; i < t.length; i++){ var c = t[i]; if(q){ if(c === '"'){ if(t[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; } else if(c === '"') q = true; else if(c === "," || c === "\t" || c === ";"){ row.push(cell); cell = ""; } else if(c === "\n" || c === "\r"){ if(c === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; } else cell += c; } if(cell || row.length){ row.push(cell); rows.push(row); } return rows; }
 function readRows(f){
   if(/\.csv$/i.test(f.name)) return f.text().then(function(t){ return [parseCsv(t.replace(/^﻿/, ""))]; });
@@ -676,12 +676,12 @@ function readRows(f){
   return f.arrayBuffer().then(function(b){ var wb = XLSX.read(b, {type: "array", cellDates: true}); return wb.SheetNames.map(function(n){ return XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, raw: true, defval: ""}); }); });
 }
 function uploadInsp(f){
-  HMSG = 'Reading <b>' + esc(f.name) + '</b>…'; renderHome();
-  readRows(f).then(function(sheets){
+  HMSG = 'Reading <b>' + esc(f.name) + '</b>…'; renderHome(); var sum = "";
+  return readRows(f).then(function(sheets){
     var out = [], noCust = 0, bad = 0;
     sheets.forEach(function(rows){
       var hi = -1, cols = null;
-      for(var i = 0; i < Math.min(rows.length, 15); i++){ var m = pickCols(rows[i] || []); if(m.p != null && (m.s != null || m.n != null)){ hi = i; cols = m; break; } }
+      for(var i = 0; i < Math.min(rows.length, 15); i++){ var m = pickCols(rows[i] || []); if(m.p != null && m.s != null){ hi = i; cols = m; break; } }
       if(hi < 0) return;
       rows.slice(hi + 1).forEach(function(r){
         if(!r || !r.some(function(c){ return String(c).trim(); })) return;
@@ -693,27 +693,31 @@ function uploadInsp(f){
         out.push({cust: cust, row: o});
       });
     });
-    if(!out.length) throw new Error(noCust ? "The file has no Customer column. Add one, or pick a customer first and upload again." : "No rows found. The file needs a Shipping plan (or PO) column and a Result or Article column. Use the template.");
-    var byName = {}; CLIST.forEach(function(w){ byName[w.name.toLowerCase()] = w; });
-    var need = {}; out.forEach(function(r){ if(!byName[r.cust.toLowerCase()]) need[r.cust] = 1; });
+    if(!out.length) throw new Error(noCust ? "The file has no Customer column. Add one, or pick a customer first and upload again." : "No rows found. The file needs a Shipping plan (or PO) column and a Result column. Use the template.");
+    // one customer, however the file writes it (aliases, legal names): the same workspace, never a second one
+    var byName = {}, wkey = function(n){ return ckey(canonC(n)); }; CLIST.forEach(function(w){ byName[ckey(w.name)] = w; byName[wkey(w.name)] = byName[wkey(w.name)] || w; });
+    var wOf = function(n){ return byName[wkey(n)] || byName[ckey(n)] || (typeof olCust === "function" ? byName[wkey(olCust(n))] : null) || null; };
+    var need = {}; out.forEach(function(r){ if(!wOf(r.cust)) need[canonC(r.cust) || r.cust] = 1; });
     return Promise.all(Object.keys(need).map(function(n){
       if(!(OWNER || ISED)) return null;
       var id = slug(n), ref = FS.collection("ws").doc(id);
-      return ref.get().then(function(d){ if(d.exists && String(d.data().name || "").toLowerCase() !== n.toLowerCase()){ id = id + "-" + Date.now().toString(36).slice(-4); ref = FS.collection("ws").doc(id); } return ref.set({name: n, members: {}, created: Date.now(), by: EMAIL}, {merge: true}); }).then(function(){ var w = {id: id, name: n, role: "owner", isNew: 1}; CLIST.push(w); byName[n.toLowerCase()] = w; });
+      return ref.get().then(function(d){ if(d.exists && String(d.data().name || "").toLowerCase() !== n.toLowerCase()){ id = id + "-" + Date.now().toString(36).slice(-4); ref = FS.collection("ws").doc(id); } return ref.set({name: n, members: {}, created: Date.now(), by: EMAIL}, {merge: true}); }).then(function(){ var w = {id: id, name: n, role: "owner", isNew: 1}; CLIST.push(w); byName[ckey(n)] = w; byName[wkey(n)] = w; });
     })).then(function(){
       var grp = {}, skip = {};
-      out.forEach(function(r){ var w = byName[r.cust.toLowerCase()]; if(!w){ skip[r.cust] = 1; return; } (grp[w.id] = grp[w.id] || {w: w, rows: []}).rows.push(r.row); });
+      out.forEach(function(r){ var w = wOf(r.cust); if(!w){ skip[r.cust] = 1; return; } (grp[w.id] = grp[w.id] || {w: w, rows: []}).rows.push(r.row); });
       var jobs = [], cnt = {}, err = 0, t0 = Date.now();
       Object.keys(grp).forEach(function(id){ var g = grp[id]; for(var i = 0; i < g.rows.length; i += 250) jobs.push({w: g.w, rows: g.rows.slice(i, i + 250), ts: t0 + i}); });
       return Promise.all(jobs.map(function(j){ return FS.collection("ws").doc(j.w.id).collection("insp").add(enc({rows: j.rows, ts: j.ts, src: "upload", file: f.name, by: EMAIL})).then(function(){ cnt[j.w.name] = (cnt[j.w.name] || 0) + j.rows.length; }, function(){ err += j.rows.length; }); })).then(function(){
-        var plansN = {}; out.forEach(function(r){ plansN[r.cust + "|" + r.row.p] = 1; });
+        var plansN = {}; out.forEach(function(r){ plansN[r.cust + "|" + r.row.p] = 1; }); var saved = Object.keys(cnt).reduce(function(a, k){ return a + cnt[k]; }, 0);
+        if(!saved) throw new Error(err ? "Nothing was saved: you have no edit access for these customers." : "Nothing was saved: " + (Object.keys(skip).length ? "these customers are not shared with you: " + Object.keys(skip).join(", ") : "no rows to save") + ".");
         try{ yqDataPing("is", "an inspection file", f.name); }catch(e){}
-        HMSG = '<span class="hok">Saved ' + Object.keys(cnt).reduce(function(a, k){ return a + cnt[k]; }, 0) + ' articles in ' + Object.keys(plansN).length + ' shipping plans from ' + esc(f.name) + '</span>: ' + Object.keys(cnt).map(function(n){ return esc(n) + ' ' + cnt[n] + (byName[n.toLowerCase()] && byName[n.toLowerCase()].isNew ? ' (new customer added)' : ''); }).join(", ") +
+        sum = "Saved " + saved + " articles in " + Object.keys(plansN).length + " shipping plans" + (err ? " · " + err + " could not be saved" : "") + (Object.keys(skip).length ? " · skipped: " + Object.keys(skip).join(", ") : "");
+        HMSG = '<span class="hok">Saved ' + saved + ' articles in ' + Object.keys(plansN).length + ' shipping plans from ' + esc(f.name) + '</span>: ' + Object.keys(cnt).map(function(n){ return esc(n) + ' ' + cnt[n] + (byName[ckey(n)] && byName[ckey(n)].isNew ? ' (new customer added)' : ''); }).join(", ") +
           (err ? ' · <span class="hbad">' + err + ' could not be saved (no edit access)</span>' : '') + (Object.keys(skip).length ? ' · <span class="hbad">skipped, customer not shared with you: ' + Object.keys(skip).map(esc).join(", ") + '</span>' : '') + (bad ? ' · ' + bad + ' rows without a shipping plan skipped' : '') + (noCust ? ' · ' + noCust + ' rows without a customer skipped' : '') + '. The same article uploaded again replaces the old result.';
-        lsSet("yqi_lc", ""); HDATA = null; renderHome(); loadHomeTry(0);
+        lsSet("yqi_lc", ""); HDATA = null; renderHome(); loadHomeTry(0); return sum;
       });
     });
-  }).catch(function(e){ HMSG = '<span class="hbad">' + esc(e.message || e) + '</span>'; renderHome(); });
+  }).catch(function(e){ HMSG = '<span class="hbad">' + esc(e.message || e) + '</span>'; renderHome(); throw e; });
 }
 function showHome(on){
   homeCss(); applyHomeTheme(); var h = $("yqHome");
@@ -744,6 +748,8 @@ function startHome(){ try{ if(HCUST && !YQBACK.has("hc")) YQBACK.onGesture(funct
 // ---------- Inspection Summary add-ons (company version): customer picker in the side panel ----------
 function addonSoon(w){ try{ if(w.__yqAddP) return; w.__yqAddP = 1; }catch(e){ return; } var n = 0; (function f(){ try{ if(w.__yqAdd) return; if(w.document && w.document.getElementById("nav") && w.document.querySelector('[data-p="import"]')){ isAddon(w); return; } }catch(e){ return; } if(++n < 120) setTimeout(f, 250); })(); }
 window.yqClassicAddon = function(w){ addonSoon(w); };
+// the classic page follows the YQI theme (light / dark)
+function yqIsTheme(w){ try{ var d = w.document, dk = yqDarkNow(), isDk = d.body.classList.contains("dk"), mb = d.getElementById("modeBtn"); if(dk === isDk || !mb) return; mb.click(); }catch(e){} }
 function isAddon(w){
   try{ if(!w || w.__yqAdd) return; var d = w.document; if(!d || !d.getElementById("nav")) return; w.__yqAdd = 1; }catch(e){ return; }
   var st = d.createElement("style");

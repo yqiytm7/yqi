@@ -138,7 +138,11 @@ function canon(tks){let T=tks.map(t=>t.k);const pct=T.some(t=>/%$/.test(t)||/^\d
  return T}
 
 let OCRW={};
-async function worker(langs){if(!OCRW[langs])OCRW[langs]=Promise.resolve(E.ocr(langs)).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'0'});return w});return OCRW[langs]}
+/* a check that was cancelled or ran out of time stops at its next step, so the reader is free for the next label */
+let GEN=0;
+const live=opt=>{if(opt&&opt.gen&&opt.gen!==GEN)throw new Error('Stopped')};
+/* a reader that failed to load (offline, bad internet) is not kept, so the next check tries again */
+async function worker(langs){if(!OCRW[langs]){const p=OCRW[langs]=Promise.resolve(E.ocr(langs)).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'3',preserve_interword_spaces:'0'});return w}).catch(e=>{if(OCRW[langs]===p)delete OCRW[langs];throw e})}return OCRW[langs]}
 /* read a picture: words with box and sureness, in the picture's own pixels */
 async function readWords(c,langs='eng',psm){const w=await worker(langs);if(psm)await w.setParameters({tessedit_pageseg_mode:String(psm)});
  let r;try{r=await w.recognize(c)}finally{if(psm)await w.setParameters({tessedit_pageseg_mode:'3'})}
@@ -160,14 +164,14 @@ function crop(c,b,pad,scale){const x0=Math.max(0,Math.floor(b.x0-pad)),y0=Math.m
 async function rereadForeign(g,lines,opt){const want=opt.scripts;let n=0;const mh=med(lines.map(l=>l.h))||12;
  for(const l of lines){if(l.h>1.7*mh)continue;if(l.c>=82&&!opt.allScan)continue;const latCount=l.w.filter(w=>w.c>=80&&w.k.length>=3).length;if(latCount>=Math.max(2,l.w.length*.7))continue;
   const h=l.h||cH(l.b),sc=Math.min(3,Math.max(1,32/Math.max(6,h))),cp=crop(g,l.b,h*.35,sc);let best=null;
-  for(const[s,langs]of SCRIPTS){if(want&&!want.has(s))continue;const r=await readWords(cp.c,langs,7);const ws=r.lines.flat();if(!ws.length)continue;const txt=ws.map(w=>w.t).join(' ');if(scriptOf(txt)!==s)continue;const nL=(txt.match(s==='cyr'?/[\u0400-\u04ff]/g:s==='grk'?/[\u0370-\u03ff]/g:s==='cjk'?/[\u3040-\u30ff\u4e00-\u9fff]/g:/[\u0600-\u06ff]/g)||[]).length;if(nL<3)continue;
+  for(const[s,langs]of SCRIPTS){if(want&&!want.has(s))continue;if(opt.bad&&opt.bad.has(s))continue;live(opt);let r;try{r=await readWords(cp.c,langs,7)}catch(e){if(/Stopped/.test(e&&e.message||''))throw e;(opt.bad||(opt.bad=new Set())).add(s);E.log&&E.log(e);continue}const ws=r.lines.flat();if(!ws.length)continue;const txt=ws.map(w=>w.t).join(' ');if(scriptOf(txt)!==s)continue;const nL=(txt.match(s==='cyr'?/[\u0400-\u04ff]/g:s==='grk'?/[\u0370-\u03ff]/g:s==='cjk'?/[\u3040-\u30ff\u4e00-\u9fff]/g:/[\u0600-\u06ff]/g)||[]).length;if(nL<3)continue;
    const cf=ws.reduce((a,w)=>a+w.c,0)/ws.length;if(!best||cf>best.cf)best={s,cf,ws:ws.map(w=>({...w,b:{x0:w.b.x0/cp.s+cp.x0-10/cp.s,y0:w.b.y0/cp.s+cp.y0-10/cp.s,x1:w.b.x1/cp.s+cp.x0-10/cp.s,y1:w.b.y1/cp.s+cp.y0-10/cp.s}}))}}
   if(best&&best.cf>=Math.max(55,l.c+6)){l.w=best.ws;l.c=best.cf;l.sc=best.s;n++}
   if((++opt.k)%4===0)await E.yield()}
  return n}
 
 /* ---------- one picture, fully read ---------- */
-async function analyze(src,opt={}){const t0=Date.now(),step=opt.step||(()=>{});
+async function analyze(src,opt={}){const t0=Date.now(),step0=opt.step||(()=>{}),step=s=>{live(opt);step0(s)};
  const up=Math.max(.5,Math.min(3,2400/Math.max(src.width,src.height)));
  step('Straightening the photo');await E.yield();
  const ang=opt.noDeskew?0:skewOf(src);
@@ -179,8 +183,9 @@ async function analyze(src,opt={}){const t0=Date.now(),step=opt.step||(()=>{});
   if(i===0&&(r.conf<68||sc<4)){tries.push({rot:t.rot,lum:true},{rot:t.rot+180,invert:t.invert});if(!opt.invert)tries.push({rot:t.rot,invert:true,lum:true})}
   if(i>0&&best===cand&&r.conf>=68)break}
  const g=best.g;let lines=best.lines;
- step('Reading other languages');const opt2={k:0,scripts:opt.scripts||null};
- if(opt.multi!==false)await rereadForeign(g,lines,opt2);
+ step('Reading other languages');const opt2={k:0,scripts:opt.scripts||null,gen:opt.gen};
+ /* a missing alphabet pack (offline) only skips the other-language lines, never the whole check */
+ if(opt.multi!==false){try{await rereadForeign(g,lines,opt2)}catch(e){if(/Stopped/.test(e&&e.message||''))throw e;E.log&&E.log(e)}}
  lines=lines.filter(l=>l.w.length);
  /* care symbols: only real symbol rows, never letters or text of any alphabet */
  step('Finding care symbols');await E.yield();
@@ -368,8 +373,8 @@ async function barcodes(c){try{if(E.barcode)return await E.barcode(c);
  if(await zxLoad())return zxDecode(c)}catch(e){}return null}
 
 /* the whole check, with progress and a time limit so the phone never hangs */
-async function check(srcA,srcB,opt={}){const T=opt.timeout||150000,t0=Date.now(),step=opt.step||(()=>{});let timer;
- const run=(async()=>{const A=opt.sampleRead||await analyze(srcA,{...opt,step:s=>step('Sample: '+s)});const B=await analyze(srcB,{...opt,step:s=>step('Label: '+s),scripts:opt.scripts||scriptsOf(A)});
+async function check(srcA,srcB,opt={}){const T=opt.timeout||150000,t0=Date.now(),gen=++GEN,step0=opt.step||(()=>{}),step=s=>{if(gen!==GEN)throw new Error('Stopped');step0(s)};let timer;
+ const run=(async()=>{const A=opt.sampleRead||await analyze(srcA,{...opt,gen,step:s=>step('Sample: '+s)});const B=await analyze(srcB,{...opt,gen,step:s=>step('Label: '+s),scripts:opt.scripts||scriptsOf(A)});
   const res=await compare(A,B,{step});
   if(opt.type==='tag'){step('Barcode');const va=await barcodes(srcA),vb=await barcodes(srcB);
    if(va===null||vb===null){res.items.push({st:'eye',kinds:['BARCODE'],why:['Barcode not read on this phone · compare the number under the bars by eye']});if(res.verdict==='pass')res.verdict='eye';res.reasons.push('UNSURE_BARCODE')}
@@ -378,7 +383,8 @@ async function check(srcA,srcB,opt={}){const T=opt.timeout||150000,t0=Date.now()
     else if(!vb.length){res.items.push({st:'eye',kinds:['BARCODE'],why:['Barcode on the sample ('+va.join(', ')+') not read on the label · retake or check by eye']});if(res.verdict==='pass')res.verdict='eye'}
     else{res.items.push({st:'diff',kinds:['BARCODE'],why:[(va.join(', ')||'—')+' → '+vb.join(', ')]});res.verdict='fail';res.reasons.push('BARCODE')}}}
   res.A={q:A.q,w:A.w,h:A.h,up:A.up};res.B={q:B.q,w:B.w,h:B.h,up:B.up};res.ms=Date.now()-t0;res.readA=A;res.readB=B;return res})();
- const lim=new Promise(r=>{timer=setTimeout(()=>r({verdict:'eye',reasons:['TIMEOUT'],items:[{st:'eye',kinds:['TIMEOUT'],why:['The check took too long on this phone · check by eye, or take a closer photo of one label']}],ms:Date.now()-t0,timeout:true}),T)});
+ run.catch(()=>{});
+ const lim=new Promise(r=>{timer=setTimeout(()=>{if(gen===GEN)GEN++;r({verdict:'eye',reasons:['TIMEOUT'],items:[{st:'eye',kinds:['TIMEOUT'],why:['The check took too long on this phone · check by eye, or take a closer photo of one label']}],ms:Date.now()-t0,timeout:true})},T)});
  try{return await Promise.race([run,lim])}finally{clearTimeout(timer)}}
 const scriptsOf=A=>new Set(A.lines.map(l=>l.sc).filter(s=>s!=='lat'));
 /* let go of the other-alphabet readers after a check (phone memory); the English reader stays ready */
@@ -509,5 +515,5 @@ function mgNeed(c){const k=Math.min(1,300/Math.max(c.width,c.height)),W=Math.max
  /* light across the label: bright level in each quarter */
  const qb=[];for(let qy=0;qy<2;qy++)for(let qx=0;qx<2;qx++){const v=[];for(let y=qy*H/2|0;y<(qy+1)*H/2;y++)for(let q=qx*W/2|0;q<(qx+1)*W/2;q++)v.push(L[y*W+q]);v.sort((p,r)=>p-r);qb.push(v[Math.floor(v.length*.9)])}
  const uneven=Math.max(...qb)-Math.min(...qb);return(p95-p5)<120||med<90&&p95<200||uneven>45}
-root.YQLC={E,free,magic,mgFind,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
+root.YQLC={E,free,abort:()=>{GEN++},magic,mgFind,_sym:{symDist,symDT,symClass,symFeat,symInside},zxDecode,barcodes,analyze,compare,check,toGrey,skewOf,norm,canon,scriptsOf,version:'20261223'};
 })(typeof window!=='undefined'?window:globalThis);

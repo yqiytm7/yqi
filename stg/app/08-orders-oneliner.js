@@ -46,7 +46,13 @@ function qiBooked(o, x, just){ sheetStep(o, function(){ qiList(o); }); var B = o
 // ---------- One-liner (weekly plan) upload → YTM fills the inspection by itself ----------
 var OL = null, OLP = null, OLINFO = null;
 function olCust(n){ n = String(n || ""); if(/bedshe|bedsure/i.test(n)) return "Bedsure"; try{ var ak = ckey(n); if(CALIAS[ak]) return CALIAS[ak]; var hit = (CLIST || []).filter(function(w){ var k = ckey(w.name); return k.length > 2 && (ak === k || ak.indexOf(k) === 0); })[0]; if(hit) return hit.name; }catch(e){} var w = n.replace(/\b(international|intl|co|company|ltd|limited|pvt|inc|llc|gmbh|corp)\b\.?/gi, "").replace(/[.,]+/g, " ").trim().split(/\s+/).slice(0, 2).join(" "); return w.toLowerCase().replace(/(^|[\s\-\/(])\w/g, function(c){ return c.toUpperCase(); }) || n; }
-function olDate(s){ if(!s) return ""; if(s instanceof Date) return ymd(s); var m = /^(\d{1,2})[-\/ ]([A-Za-z]{3})[-\/ ](\d{4})/.exec(String(s).trim()); if(m){ var mi = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC".indexOf(m[2].toUpperCase()) / 3; if(mi >= 0) return m[3] + "-" + ("0" + (mi + 1)).slice(-2) + "-" + ("0" + m[1]).slice(-2); } m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(String(s)); if(m){ var a1 = +m[1], b1 = +m[2], dd = a1, mm = b1; if(b1 > 12 && a1 <= 12){ dd = b1; mm = a1; } return m[3] + "-" + ("0" + mm).slice(-2) + "-" + ("0" + dd).slice(-2); } if(typeof s === "number" && s > 30000 && s < 80000){ var d = new Date(Math.round((s - 25569) * 864e5)); return d.toISOString().slice(0, 10); } return ""; }
+function olDate(s){ if(s == null || s === "") return ""; if(s instanceof Date) return isNaN(s) ? "" : ymd(s); var t = String(s).trim(), m, y2 = function(y){ return y.length === 2 ? "20" + y : y; }, p2 = function(n){ return ("0" + n).slice(-2); };
+  if(typeof s !== "number" && /^\d{5}(\.\d+)?$/.test(t)) s = +t; // Excel serial kept as text (CSV)
+  if(typeof s === "number"){ if(s > 30000 && s < 80000){ var d = new Date(Math.round((s - 25569) * 864e5)); return d.toISOString().slice(0, 10); } return ""; }
+  if((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(t))) return m[1] + "-" + p2(m[2]) + "-" + p2(m[3]);
+  m = /^(\d{1,2})[-\/ .]([A-Za-z]{3})[A-Za-z]*[-\/ .,]+(\d{4}|\d{2})\b/.exec(t); if(m){ var mi = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC".indexOf(m[2].toUpperCase()) / 3; if(mi >= 0 && mi % 1 === 0) return y2(m[3]) + "-" + p2(mi + 1) + "-" + p2(m[1]); }
+  m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})\b/.exec(t); if(m){ var a1 = +m[1], b1 = +m[2], dd = a1, mm = b1; if(b1 > 12 && a1 <= 12){ dd = b1; mm = a1; } if(mm < 1 || mm > 12 || dd < 1 || dd > 31) return ""; return y2(m[3]) + "-" + p2(mm) + "-" + p2(dd); }
+  return ""; }
 function olParse(rows){ var hi = -1; for(var i = 0; i < Math.min(rows.length, 40); i++){ if(olIsHdr(rows[i])){ hi = i; break; } } if(hi < 0) throw new Error("This file has no 'YTM #' or 'CONTRACT_ID' column. Upload the one-liner / order book report.");
   // headers like CUSTOMER_NAME, IOC_SET_QTY (order book crosstab) read the same as "Customer name", "IOC set qty"
   var H = rows[hi].map(function(h){ return String(h || "").replace(/[_\s]+/g, " ").trim().toLowerCase(); }), col = function(re){ for(var j = 0; j < H.length; j++) if(re.test(H[j])) return j; return -1; };
@@ -201,7 +207,7 @@ async function xlRowsStream(file, st, isHdr){ var name = String(file.name || "")
 
 var OLV = {q: "", cu: "", fl: "", f: "all", n: 80};
 function olStatus(t, p){ if(window.__olDbg && /^Opening/.test(t)) window.__lag = 0; if(window.__olDbg) console.log("OLST", Math.round(performance.now()), t, document.querySelectorAll("#yqWst .olst").length); var b = document.querySelector("#yqWst .olst"); if(!b) return; b.style.display = ""; b.querySelector("b").textContent = t; b.querySelector("i").style.width = Math.max(2, Math.min(100, p || 0)) + "%"; }
-async function olUploadFile(file, done){ window.__yqBusy = 1; var st = function(t, p){ olStatus(t, p); };
+async function olUploadFile(file, done, fail){ window.__yqBusy = 1; var st = function(t, p){ olStatus(t, p); };
   try{ var R = await xlRowsStream(file, st, olIsHdr); st("Making the YTM list…", 62); await new Promise(function(r){ setTimeout(r, 30); });
     var L = olParse(R.rows); if(!L.length) throw new Error("No YTM rows found in this file.");
     var at = Date.now(), done0 = 0, ch = []; for(var i = 0; i < L.length; i += 400) ch.push(L.slice(i, i + 400));
@@ -210,7 +216,7 @@ async function olUploadFile(file, done){ window.__yqBusy = 1; var st = function(
     var cus = {}; L.forEach(function(o){ cus[o.cust] = 1; });
     await olCol().doc("_info").set({at: at, by: EMAIL, file: file.name, sheet: R.sheet, n: L.length, rows: R.rows.length, cu: Object.keys(cus).length});
     await olLoad(true); st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); try{ if(typeof qaOlSync === "function") qaOlSync(R.rows, file.name); }catch(e){} window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
-  catch(e){ window.__yqBusy = 0; var b = document.querySelector("#yqWst .olst"); if(b) b.style.display = "none"; yqAsk(errTxt(e), {title: "Could not read the one-liner", alert: 1}); } }
+  catch(e){ window.__yqBusy = 0; var b = document.querySelector("#yqWst .olst"); if(b) b.style.display = "none"; if(fail) fail(new Error(errTxt(e))); else yqAsk(errTxt(e), {title: "Could not read the one-liner", alert: 1}); } }
 // the old button calls still work: they open the One-liner screen
 function olUpload(after){ olView(); }
 function olView(){ var old = $("yqWst"); if(old) old.remove(); if(!$("yqWsCss2")){ var st = document.createElement("style"); st.id = "yqWsCss2"; st.textContent = WSTCSS; document.head.appendChild(st); }
