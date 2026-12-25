@@ -30,7 +30,7 @@ js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.to
 js = must(js, "const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};", "const put=h=>{_yqR.innerHTML=h+'<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>'};")
 js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
 js = must(js, "TOKEN='';localStorage.removeItem('yqiTok');", "TOKEN='';")
-js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open('yqiqa',1)")
+js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open(_yqO.idb||'yqiqa',1)")   # 25 Dec 2026: the owner's "view as" keeps its own copy, apart from his own unsent work
 js = must(js, "const isMobDev=()=>VAM||", "const isMobDev=()=>VAM||!!_yqO.mob||!!_yqO.apk;const _isMobDev0=()=>")
 # the phone app (apk) shows the phone screens to everyone, but the sign-in kind still follows the server (a manager's is a PC one)
 js = must(js, "if(TOKEN&&isMobDev()!==TOKEN.startsWith('m'))", "if(TOKEN&&(VAM||!!_yqO.mob)!==TOKEN.startsWith('m'))")

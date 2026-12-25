@@ -477,13 +477,13 @@ function lockMsg(what){ yqAsk("Only the owner, editors and people the owner allo
 /* 24 Dec 2026: when the server's daily read limit is used up, the access list cannot be read and everyone looked like "no access".
    The last access list this device read is kept, and without it the person's work in QA inspection (same access, kept by the server) is used.
    While the list could not be read nothing in People can be saved (a save would write the whole list from an empty copy). */
-function lvKeep(){ try{ var full = EMAIL === OWNER_EMAIL || EDITORS.indexOf(EMAIL) >= 0, L = LEVELS, mine = function(o){ var r = {}; if(o && o[EMAIL] != null) r[EMAIL] = o[EMAIL]; return r; };
+function lvKeep(){ if(window.YQVAON) return null; try{ var full = EMAIL === OWNER_EMAIL || EDITORS.indexOf(EMAIL) >= 0, L = LEVELS, mine = function(o){ var r = {}; if(o && o[EMAIL] != null) r[EMAIL] = o[EMAIL]; return r; };
   // the owner and editors keep the whole list (People needs it); everyone else keeps only their own line
   if(!full) L = {m: mine(L.m), mg: (L.mg || []).indexOf(EMAIL) >= 0 ? [EMAIL] : [], cu: mine(L.cu), rj: {}, cw: mine(L.cw), du: mine(L.du), rl: mine(L.rl), hx: mine(L.hx)};
   localStorage.setItem("yqi_lvc", JSON.stringify({e: EMAIL, L: L, ed: full ? EDITORS : EDITORS.filter(function(x){ return x === EMAIL; }), lk: full ? LOCKS : LOCKS.filter(function(x){ return x === EMAIL; }), at: Date.now()})); }catch(e){} return null; }
 function lvFallback(){ var c = null; try{ c = JSON.parse(localStorage.getItem("yqi_lvc") || "null"); }catch(e){}
   if(c && c.e === EMAIL && c.L && c.L.m){ LEVELS = c.L; EDITORS = c.ed || []; LOCKS = c.lk || []; return null; }
-  if(EMAIL === OWNER_EMAIL || typeof yqTok !== "function") return null;
+  if(EMAIL === OWNER_EMAIL || typeof yqTok !== "function" || window.YQVAON) return null;
   var mob = typeof qaPhone === "function" ? qaPhone() : false;
   return yqTok().then(function(t){ return fetch("/qa/api/sso", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({mob: mob})}); })
     .then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if(!j || !j.me) return;
@@ -516,11 +516,14 @@ function listWs2(role){
   });
 }
 function afterLogin(u){
-  EMAIL = String(u.email || "").toLowerCase(); OWNER = EMAIL === OWNER_EMAIL;
+  EMAIL = String(u.email || "").toLowerCase();
+  // 25 Dec 2026: the owner looking at YQI as one team (Settings > View as a team): the screens follow that person's access, nothing is saved
+  var va = yqVa(); if(va){ if(EMAIL !== OWNER_EMAIL){ yqVaClear(); va = null; } else { window.YQVAON = 1; yqVaUi(); if(va.fl) return yqVaFloor(); EMAIL = va.e; } }
+  OWNER = EMAIL === OWNER_EMAIL; if(OWNER) yqVaAfter();
   if(!allowedEmail(EMAIL) && !u.__cuOk){ lsSet("yqi_lc", ""); var go = function(){ loginScreen({t: "Only @" + CO_DOMAIN + " or Gmail emails can use YQI. " + EMAIL + " is not allowed.", bad: 1}); };
     FS.collection("meta").doc("levels").get().then(function(d){ if(d.exists && (d.data().cu || {})[EMAIL]){ u.__cuOk = 1; afterLogin(u); } else throw 0; }).catch(function(){ AUTH.signOut().then(go, go); }); return; }
   showGate('<h1>Loading…</h1><div class="sub">' + esc(EMAIL) + '</div><div id="yqMsg" class="msg"></div>'); try{ suApply(u); }catch(e){}
-  try{ if(window.YQCHAT) window.YQCHAT.start({fs: FS, auth: AUTH, user: u, email: EMAIL}); }catch(e){}
+  try{ if(window.YQCHAT) window.YQCHAT.start({fs: FS, auth: AUTH, user: u, email: va ? OWNER_EMAIL : EMAIL}); }catch(e){}
   setTimeout(webPush, 7000); window.yqWebPush = webPush;
   try{ var rpid = (location.search.match(/[?&]rp=([A-Za-z0-9]{10,40})/) || [])[1]; if(rpid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ if(LV !== "guest") rpOpenId(rpid); }, 2500); } }catch(e){}
   try{ var qsid = (location.search.match(/[?&]qrlink=([A-Za-z0-9]{24,64})/) || [])[1]; if(qsid){ history.replaceState(null, "", location.pathname); setTimeout(function(){ qrApprove(qsid); }, 1500); } }catch(e){}
@@ -529,7 +532,7 @@ function afterLogin(u){
   try{ if(window.yqApkBootOff) yqApkBootOff(); }catch(e){}
   var lc = null; try{ lc = JSON.parse(lsGet("yqi_lc") || "null"); }catch(e){}
   // the access list is read once (the cached path and the fresh list both wait on the same read)
-  var ed = loadEditors(), fresh = ed.then(function(){ OWNER = EMAIL === OWNER_EMAIL; return listWs2(OWNER ? "owner" : ISED ? "editor" : "viewer"); }).then(function(r){ if(!r.first && (LV === "qa" || LV === "auth")) lsSet("yqi_lc", JSON.stringify({v: 2, lv: LV, email: EMAIL, owner: OWNER, list: r.list, at: Date.now()})); return r; });
+  var ed = loadEditors(), fresh = ed.then(function(){ OWNER = EMAIL === OWNER_EMAIL; return listWs2(OWNER ? "owner" : ISED ? "editor" : "viewer"); }).then(function(r){ if(!r.first && (LV === "qa" || LV === "auth") && !window.YQVAON) lsSet("yqi_lc", JSON.stringify({v: 2, lv: LV, email: EMAIL, owner: OWNER, list: r.list, at: Date.now()})); return r; });
   var lp = (lc && lc.v === 2 && (lc.lv === "qa" || lc.lv === "auth") && lc.email === EMAIL && lc.list && lc.list.length && Date.now() - lc.at < 6 * 3600e3) ? ed.then(function(){ OWNER = EMAIL === OWNER_EMAIL; var rl = OWNER ? "owner" : ISED ? "editor" : "viewer"; return {list: lc.list.map(function(w){ return Object.assign({}, w, {role: rl}); }), cached: 1}; }) : fresh;
   lp.then(function(r){
     if(r.first) return firstSetup();
@@ -980,7 +983,7 @@ function boot(){
   showGate('<h1>YQI</h1><div class="sub">Starting…</div>');
   // coming back to the front page in the same tab: show the saved copy at once, live data follows
   try{ var lc0 = JSON.parse(lsGet("yqi_lc") || "null"), cur0 = ssGet("yqi_cur");
-    if(lc0 && lc0.v === 2 && (lc0.lv === "qa" || lc0.lv === "auth") && lc0.email && (!cur0 || cur0 === "_all") && lsGet("yqi_admin") !== "1"){
+    if(lc0 && lc0.v === 2 && (lc0.lv === "qa" || lc0.lv === "auth") && lc0.email && (!cur0 || cur0 === "_all") && lsGet("yqi_admin") !== "1" && !yqVa()){
       EMAIL = lc0.email; OWNER = EMAIL === OWNER_EMAIL; CLIST = lc0.list.filter(function(w){ return w.id !== "_all"; }); HASALL = true;
       // the access list this device read last time, so hidden modules stay hidden until the live list is read
       try{ var lv0 = JSON.parse(lsGet("yqi_lvc") || "null"); if(lv0 && lv0.e === EMAIL && lv0.L && lv0.L.m){ LEVELS = Object.assign({m: {}, mg: [], cu: {}, rj: {}, cw: {}, du: {}, rl: {}, hx: {}}, lv0.L); EDITORS = lv0.ed || []; LOCKS = lv0.lk || []; ISED = OWNER || EDITORS.indexOf(EMAIL) >= 0; LV = lvOf(EMAIL); } }catch(e){}
@@ -991,7 +994,7 @@ function boot(){
   try{ if(!lsGet("yqi_cc2") && window.indexedDB){ indexedDB.deleteDatabase("firestore/[DEFAULT]/" + FIREBASE_CONFIG.projectId + "/main"); lsSet("yqi_cc2", "1"); } }catch(e){}
   Promise.all(SDK.slice(0, 1).map(loadJs)).then(function(){ return Promise.all(SDK.slice(1).map(loadJs)); }).then(function(){
     firebase.initializeApp(FIREBASE_CONFIG);
-    AUTH = firebase.auth(); FS = firebase.firestore(); auditHook(); yqNetHook();
+    AUTH = firebase.auth(); FS = firebase.firestore(); auditHook(); yqNetHook(); try{ yqVaHook(); }catch(e){}
     try{ FS.settings({ignoreUndefinedProperties: true, merge: true}); }catch(e){}
     // device copy of the database is ON by default (Firebase free plan: re-opening YQI reads only what changed, not every record again).
     // capped at 60 MB so it cannot grow big with photos; a user can still turn it off in the menu (yqi_off = "0").
@@ -1008,7 +1011,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261225-203653", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261225-205817", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

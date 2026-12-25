@@ -332,7 +332,7 @@ window.YQJDATA2 = function(D){ if(CAPA || !FS) return Promise.resolve(D); return
 // ---------- Settings: one page for what works in the whole app. QA inspection keeps only its own things (forms, steps, questions, lists) in its Setup ----------
 // key, name, one line, who (1 = everyone), pages [key, name, words for the search, QA page shown here]
 var ST_SEC = [["me", "My YQI", "Theme, language, this device", 1, "me", [["look", "Look", "theme dark light screen size language"], ["dev", "This device", "offline copy install link computer qr fingerprint phone"]]],
-  ["people", "People", "Everyone, access, floor users and join links", 0, "ppl", [["all", "People", "access approve employee card duty password qa user role phone customer login"], ["users", "Floor sign-ins", "floor production user name password computer offer inspection sample room accessories inspection users acc label check barcode"], ["roles", "Access roles", "permission rights role access who can do what matrix"], ["join", "Join links", "invite link new person inspection barcode full view"], ["acc", "Accreditation", "inspector training test", "#acc"], ["grp", "Groups", "inspection group altron repacking reminder"]]],
+  ["people", "People", "Everyone, access, floor users and join links", 0, "ppl", [["all", "People", "access approve employee card duty password qa user role phone customer login"], ["users", "Floor sign-ins", "floor production user name password computer offer inspection sample room accessories inspection users acc label check barcode"], ["roles", "Access roles", "permission rights role access who can do what matrix"], ["join", "Join links", "invite link new person inspection barcode full view"], ["acc", "Accreditation", "inspector training test", "#acc"], ["grp", "Groups", "inspection group altron repacking reminder"], ["view", "View as a team", "view as see as team department preview qc qa somos management floor accessories user screens"]]],
   ["dep", "Deputation", "Who works under whom, and their customers", 0, "dep", [["all", "Deputation", "deputation chart hod dgm senior manager dqa customer manager account list excel under"]]],
   ["act", "Activity", "Who did what, newest first", 2, "act", [["all", "Activity", "activity log history who changed edited deleted uploaded downloaded last change track"]]],
   ["cust", "Customers", "Customers, programs, factories", 0, "cust", [["list", "Customers", "admin program add backup"], ["org", "Factories and labs", "organization supplier retailer lab", "#orgs"]]],
@@ -482,6 +482,7 @@ function stOpen(sec, tab, back){ if(!$("yqStCss")){ var st = document.createElem
     if(k === "people.join") return stJoin(B);
     if(k === "people.users") return stFloors(B);
     if(k === "people.roles") return stRoles(B);
+    if(k === "people.view") return yqVaRender(B, "");
     if(k === "act.all") return stAct(B);
     if(k === "dep.all") return stDep(B);
     if(k === "cust.list") return stCust(B);
@@ -694,7 +695,7 @@ function accOpen(){ accCss(); var old = $("yqAcc"); if(old) old.remove(); var o 
     o.innerHTML = '<div class="acB"><button class="acX" type="button" data-a="x" aria-label="Close">✕</button><div class="acC"></div><div class="acH"><button class="acP" type="button" data-a="pic" aria-label="' + (me.pt ? "See my photo on the whole screen" : "Add a photo") + '">' + (me.pt ? '<img alt="">' : esc(accIni(nm))) + (me.pt ? '' : '<i>' + ACI.cam + '</i>') + '</button><div class="acPa"' + (o.__ed ? ' hidden' : '') + '><button class="b2" type="button" data-a="add">' + ACI.cam + (me.pt ? 'Change photo' : 'Add photo') + '</button>' + (me.pt ? '<button class="b2 rd" type="button" data-a="rm">Remove</button>' : '') + '</div></div>' +
       '<div class="acN"><h2></h2><p>Signed in as <b>' + esc(EMAIL) + '</b></p><span class="acT">' + esc(accRole()) + '</span></div>' +
       (o.__ed ? '<form class="acF"><label class="w">Full name<input name="name" maxlength="40" required value="' + esc(nm) + '"></label><label>Department<input name="dept" maxlength="40" value="' + esc(me.dept || "") + '" placeholder="QA, Stitching, Planning"></label><label>Unit<input name="unit" maxlength="40" value="' + esc(me.unit || "") + '" placeholder="YTM-7 Third Floor"></label><label>Designation<input name="about" maxlength="120" value="' + esc(me.about || "") + '" placeholder="Assistant Manager"></label><label>Phone<input name="phone" type="tel" maxlength="20" value="' + esc(me.phone || "") + '" placeholder="03xx xxxxxxx"></label><div class="acE" role="alert"></div></form><div class="acG"><button class="b1" type="button" data-a="save">Save</button><button class="b2" type="button" data-a="cancel">Cancel</button></div>' :
-        '<div class="acL">' + R.map(function(r){ return '<div><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>'; }).join("") + '</div><div class="acG">' + (ch ? '<button class="b1" type="button" data-a="edit">Edit details</button>' : '') + '<button class="b2" type="button" data-a="lock">Lock app</button><span class="sp"></span><button class="b2 rd" type="button" data-a="out">Sign out</button></div>') + '<input type="file" accept="image/*" hidden></div>';
+        '<div class="acL">' + R.map(function(r){ return '<div><span>' + r[0] + '</span><b>' + esc(r[1]) + '</b></div>'; }).join("") + '</div><div class="acG">' + (ch ? '<button class="b1" type="button" data-a="edit">Edit details</button>' : '') + '<button class="b2" type="button" data-a="lock">Lock app</button>' + (EMAIL === OWNER_EMAIL && !window.YQVAON ? '<button class="b2" type="button" data-a="va">View as a team</button>' : '') + '<span class="sp"></span><button class="b2 rd" type="button" data-a="out">Sign out</button></div>') + '<input type="file" accept="image/*" hidden></div>';
     o.querySelector("h2").textContent = nm; if(me.pt) o.querySelector(".acP img").src = me.pt; if(me.cvt) o.querySelector(".acC").style.backgroundImage = 'url("' + me.cvt + '")';
     var f = o.querySelector("input[type=file]"), fm = o.querySelector("form"); f.onchange = function(){ var x = f.files[0]; f.value = ""; if(!x) return; if(!/^image\//.test(x.type)){ toastQ("Choose a picture."); return; } var p = YQCHAT.setPhoto(x, frName()); p.then(function(){ if(o.isConnected && !o.__ed) o.__draw(); accPaint(); toastQ("Photo saved"); }, function(e){ toastQ("Could not save the photo: " + errTxt(e)); }); };
     var save = function(){ var d = {}; ["name", "dept", "unit", "about", "phone"].forEach(function(z){ d[z] = fm.elements[z].value.trim(); }); if(d.name.length < 2){ o.querySelector(".acE").textContent = "Write your name."; return; } o.querySelector("[data-a=save]").disabled = true; run(YQCHAT.saveMe(d), "Details saved"); };
@@ -703,7 +704,7 @@ function accOpen(){ accCss(); var old = $("yqAcc"); if(old) old.remove(); var o 
       if(a === "x") shut(); else if(o.__ed && a === "pic" && !me.pt) return; else if(a === "add" || (a === "pic" && !me.pt)){ if(!ch) return toastQ("Still loading. Try again in a moment."); f.click(); }
       else if(a === "pic") yqPicFull(me.pt, nm, me.ph && YQCHAT.fileUrl(me.ph)); else if(a === "rm") yqAsk("", {title: "Remove your photo?", ok: "Remove", danger: 1}).then(function(y){ if(y) run(YQCHAT.rmPhoto(), "Photo removed"); });
       else if(a === "edit"){ o.__ed = 1; o.__draw(); o.querySelector("form input").focus(); } else if(a === "cancel"){ o.__ed = 0; o.__draw(); } else if(a === "save") save();
-      else if(a === "lock"){ shut(); setTimeout(pinStart, 80); } else if(a === "out") yqAsk("You can sign in again with " + EMAIL + " or another account.", {title: "Sign out?", ok: "Sign out"}).then(function(y){ if(y) AUTH.signOut().then(function(){ location.reload(); }); }); }; }); };
+      else if(a === "lock"){ shut(); setTimeout(pinStart, 80); } else if(a === "va"){ shut(); setTimeout(function(){ yqVaPick(""); }, 120); } else if(a === "out") yqAsk("You can sign in again with " + EMAIL + " or another account.", {title: "Sign out?", ok: "Sign out"}).then(function(y){ if(y) AUTH.signOut().then(function(){ location.reload(); }); }); }; }); };
   o.__draw(); o.querySelector(".acX").focus(); }
 window.YQMENAME = function(){ try{ return frName(); }catch(e){ return ""; } };
 window.yqSaveBlob = saveBlob;
@@ -1271,6 +1272,116 @@ var loginScreenDp0 = loginScreen; loginScreen = function(note){
   if(!note && !yqFloorTok() && !lsGet("yqi_flnote") && yqDpUser(yqDpGet())) return yqFloorLogin();
   var r = loginScreenDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
 var yqFloorLoginDp0 = yqFloorLogin; yqFloorLogin = function(){ var r = yqFloorLoginDp0.apply(this, arguments); try{ yqDpBar(); }catch(e){} return r; };
+
+// ---------- View as a team (25 Dec 2026): the owner sees YQI exactly as one person of QC, QA, SOMOS, Management, a floor or an accessories user sees it ----------
+// The department tab on the sign-in page is only the way in; what a person sees comes from their access in People. So the owner picks a team and a person,
+// and YQI opens with that person's access: same screens, same hidden sections, same phone app. View only: nothing is saved in their name (the QA server
+// refuses every change from this sign-in too), People and access are not touched, and "Back to owner" ends it. It lasts only in this tab or app session.
+var YQVA_OK = ["chats", "calls", "meets", "inbox", "status", "star", "cblob", "cblobc"];   // the owner's own chat keeps working
+function yqVa(){ if(window.__yqVaC !== undefined) return window.__yqVaC; var v = null; try{ v = JSON.parse(sessionStorage.getItem("yqi_va") || "null"); }catch(e){} if(v && !(v.e || (v.fl && v.fl.uid))) v = null; window.__yqVaC = v; return v; }
+function yqVaClear(){ try{ sessionStorage.removeItem("yqi_va"); sessionStorage.removeItem("yqi_vat"); }catch(e){} window.__yqVaC = null; window.YQVAON = 0; }
+function yqVaTok(){ try{ return JSON.parse(sessionStorage.getItem("yqi_vat") || "null"); }catch(e){ return null; } }
+function yqVaEnd(pick){ var v = yqVa(), c = yqVaTok(), t = v && v.fl ? v.fl.t : c && c.t; yqVaClear(); try{ if(pick) sessionStorage.setItem("yqi_va_pick", pick); ssSet("yqi_cur", ""); }catch(e){}
+  var go = function(){ location.reload(); }; if(t) (window.__yqF0 || fetch)("/qa/api/logout", {method: "POST", headers: {authorization: "Bearer " + t}}).then(go, go); else go(); }
+function yqVaDep(k){ return [["qc", "QC"], ["qa", "QA"], ["somos", "SOMOS"], ["mgmt", "Management"], ["floor", "Floor"], ["acc", "Accessories"]].filter(function(d){ return d[0] === k; }).map(function(d){ return d[1]; })[0] || k; }
+var yqVaSaidAt = 0; function yqVaNo(){ var e = new Error("View only: nothing is saved while you see YQI as " + ((yqVa() || {}).n || "another person") + "."); e.code = "permission-denied";
+  if(Date.now() - yqVaSaidAt > 4000){ yqVaSaidAt = Date.now(); try{ toastQ("View only · nothing is saved while you see YQI as " + ((yqVa() || {}).n || "another person")); }catch(x){} } return Promise.reject(e); }
+// the QA part (inspections, phone app) gets its own view-only sign-in for this person
+function yqVaSso(fresh){ var va = yqVa(), mob = qaPhone(), c = yqVaTok(); if(!va || !va.e) return Promise.reject(new Error("View as is not set"));
+  if(!fresh && c && c.e === va.e && c.t && !!c.pm === mob) return Promise.resolve(c);
+  return yqTok().then(function(t){ return fetch("/qa/api/viewas", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({email: va.e, mob: mob})}); })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok){ var er = new Error(j.error || ("QA is not reachable (" + r.status + ")")); er.qaHttp = r.status; throw er; }
+      var v = {e: va.e, t: j.token, mob: !!j.mob, pm: mob, uid: j.me && j.me.id}; try{ sessionStorage.setItem("yqi_vat", JSON.stringify(v)); }catch(e){} return v; }); }); }
+// saves are stopped on this device too (Firestore and YQI's own servers), with one short note
+function yqVaHook(){ if(!yqVa() || !window.firebase) return; var F = firebase.firestore, D = F.DocumentReference.prototype, C = F.CollectionReference.prototype, B = F.WriteBatch && F.WriteBatch.prototype, FP = F.Firestore && F.Firestore.prototype; if(D.__yqVa) return; D.__yqVa = 1;
+  var ok = function(p){ return YQVA_OK.indexOf(String(p || "").split("/")[0]) >= 0; }, on = function(){ return !!window.YQVAON; };
+  ["set", "update", "delete"].forEach(function(m){ var o = D[m]; D[m] = function(){ if(on() && !ok(this.path)) return yqVaNo(); return o.apply(this, arguments); };
+    if(B){ var ob = B[m]; B[m] = function(ref){ if(on() && !(ref && ok(ref.path))) this.__yqVaNo = 1; return ob.apply(this, arguments); }; } });
+  var oa = C.add; C.add = function(){ if(on() && !ok(this.path)) return yqVaNo(); return oa.apply(this, arguments); };
+  if(B){ var oc = B.commit; B.commit = function(){ if(this.__yqVaNo) return yqVaNo(); return oc.apply(this, arguments); }; }
+  if(FP && FP.runTransaction){ var ot = FP.runTransaction; FP.runTransaction = function(){ if(on()) return yqVaNo(); return ot.apply(this, arguments); }; } }
+(function(){ if(!yqVa() || window.__yqF0) return; var f0 = window.fetch; if(!f0) return; window.__yqF0 = f0;
+  window.fetch = function(u, o){ try{ var m = String((o && o.method) || (u && typeof u === "object" && u.method) || "GET").toUpperCase(); if(window.YQVAON && m !== "GET" && m !== "HEAD"){ var url = new URL(typeof u === "string" ? u : u.url, location.href);
+      if((url.origin === location.origin && /^\/(api|qa\/api)\//.test(url.pathname) && !/^\/qa\/api\/(viewas|logout)$/.test(url.pathname)) || /^yqi-push\./.test(url.hostname)){ yqVaNo().catch(function(){}); return Promise.resolve(new Response(JSON.stringify({error: "View only: nothing is saved while you see YQI as another person."}), {status: 403, headers: {"content-type": "application/json"}})); } } }catch(e){}
+    return f0.apply(this, arguments); }; })();
+// a floor or accessories user: the same floor screen they get after their floor sign-in
+function yqVaFloor(){ try{ if(HOMEON) showHome(false); }catch(e){} try{ yqFloorStart(); }catch(e){ yqVaEnd(); } }
+// ---------- the bar on top while viewing ----------
+function yqVaCss(){ if($("yqVaCss")) return; var st = document.createElement("style"); st.id = "yqVaCss"; st.textContent =
+  "#yqVaBar{position:fixed;z-index:2147483600;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);box-sizing:border-box;padding:5px 5px 5px 12px;border-radius:99px;background:#1E4514;color:#fff;font:600 13px/1.25 Inter,Manrope,system-ui,sans-serif;box-shadow:0 10px 28px -10px rgba(10,30,10,.55),inset 0 0 0 1.5px #A5CC39}" +
+  "#yqVaBar svg{flex:none;color:#CBEA7A}#yqVaBar .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#yqVaBar .t small{font-weight:500;color:#cfe3c2}#yqVaBar button{flex:none;min-height:32px;border-radius:99px;border:0;padding:0 12px;font:700 12.5px Inter,sans-serif;cursor:pointer}" +
+  "#yqVaBar .sw{background:rgba(255,255,255,.14);color:#fff}#yqVaBar .bk{background:#CBEA7A;color:#15300c}#yqVaBar.mn .t small,#yqVaBar.mn .sw{display:none}@media(max-width:560px){#yqVaBar .t small,#yqVaBar .sw{display:none}#yqVaBar{top:auto;bottom:calc(env(safe-area-inset-bottom) + 78px)}}" +
+  "#yqVaP{position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;color-scheme:light dark;font:500 14.5px/1.45 Inter,Manrope,system-ui,sans-serif}#yqVaP .ov{position:absolute;inset:0;background:rgba(8,16,10,.5)}" +
+  "#yqVaP .bx{position:relative;width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 40px);display:flex;flex-direction:column;background:light-dark(#fff,#111a16);color:light-dark(#15200f,#e9f1ec);border-radius:22px;box-shadow:0 30px 70px -20px rgba(0,0,0,.5);overflow:hidden}" +
+  "@media(max-width:620px){#yqVaP{align-items:flex-end}#yqVaP .bx{width:100%;max-height:86vh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}}" +
+  ".vaW{padding:18px 18px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:0}.vaW h3{margin:0;font:800 20px/1.2 'Inter Tight',Inter,sans-serif;display:flex;align-items:center;gap:10px}.vaW h3 span{flex:1}.vaW .x{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;min-width:40px;min-height:40px;border-radius:12px}" +
+  ".vaW .s{color:light-dark(#56654e,#9aac93);font-size:13.5px;margin:0}.vaG{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:420px){.vaG{grid-template-columns:repeat(2,1fr)}}" +
+  ".vaG button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:84px;padding:12px;border-radius:16px;border:1px solid light-dark(#dde5d6,#23312a);background:light-dark(#f6f9f2,#0c1310);color:inherit;text-align:left;font:inherit;cursor:pointer}" +
+  ".vaG button:hover,.vaG button.on{border-color:#7DB82E}.vaG button.on{background:light-dark(#e6f3dc,#16301f)}.vaG button span{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:light-dark(#e8efdf,#16301f);color:light-dark(#3f6a24,#CBEA7A)}.vaG b{font-weight:800}.vaG small{color:light-dark(#56654e,#9aac93);font-size:12.5px}" +
+  ".vaL{display:flex;flex-direction:column;gap:6px}.vaL input{min-height:44px;border-radius:12px;border:1px solid light-dark(#dde5d6,#23312a);background:light-dark(#f2f6ee,#0c1310);color:inherit;padding:0 12px;font:500 16px Inter,sans-serif;width:100%;box-sizing:border-box}" +
+  ".vaL .r{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 10px;border-radius:14px;border:1px solid transparent;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;width:100%}.vaL .r:hover{border-color:light-dark(#dde5d6,#23312a);background:light-dark(#f6f9f2,#0c1310)}" +
+  ".vaL .r i{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;background:light-dark(#e6f3dc,#16301f);color:light-dark(#2a7d12,#CBEA7A);overflow:hidden}.vaL .r i img{width:100%;height:100%;object-fit:cover}.vaL .r div{flex:1;min-width:0}.vaL .r b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vaL .r small{display:block;color:light-dark(#56654e,#9aac93);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vaL .r em{font-style:normal;font-weight:700;color:#2a7d12}" +
+  ".vaL .no{padding:16px;text-align:center;color:light-dark(#56654e,#9aac93)}.vaM{font-weight:600;min-height:18px;color:#b02722}";
+  document.head.appendChild(st); }
+function yqVaUi(){ var va = yqVa(); if(!va || $("yqVaBar")) return; yqVaCss(); window.YQVAEM = va.e || "";
+  // a Sign out button on that person's screens takes the owner back, it does not sign the owner out
+  try{ if(AUTH && !AUTH.__yqVa){ AUTH.__yqVa = 1; AUTH.signOut = function(){ yqVaEnd(); return new Promise(function(){}); }; } }catch(e){} var b = document.createElement("div"); b.id = "yqVaBar"; b.setAttribute("role", "status");
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="t" title="Make smaller"></span><button type="button" class="sw">Switch</button><button type="button" class="bk">Back to owner</button>';
+  b.querySelector(".t").innerHTML = 'Viewing as <b>' + esc(yqVaDep(va.d)) + ' · ' + esc(va.n || va.e || "") + '</b> <small>· view only</small>';
+  b.querySelector(".t").onclick = function(){ b.classList.toggle("mn"); }; b.querySelector(".sw").onclick = function(){ yqVaEnd(va.d || "1"); }; b.querySelector(".bk").onclick = function(){ yqVaEnd(); };
+  (document.body || document.documentElement).appendChild(b); }
+// ---------- choose a team and a person ----------
+function yqVaIni(n){ return String(n || "?").split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map(function(w){ return w.charAt(0).toUpperCase(); }).join("") || "?"; }
+function yqVaPeople(){ var P = (window.YQCHAT && YQCHAT.people) ? YQCHAT.people() : {}, N = {}, ph = {};
+  Object.keys(P).forEach(function(u){ var p = P[u], e = String(p.email || "").toLowerCase(); if(e){ N[e] = p.name || N[e]; if(p.pt) ph[e] = p.pt; } });
+  var E = {}; [LEVELS.m, LEVELS.rl, LEVELS.du, LEVELS.hx].forEach(function(o){ Object.keys(o || {}).forEach(function(e){ E[String(e).toLowerCase()] = 1; }); }); EDITORS.concat(LOCKS, LEVELS.mg || []).forEach(function(e){ E[String(e).toLowerCase()] = 1; });
+  var out = {qc: [], qa: [], somos: [], mgmt: []}; Object.keys(E).forEach(function(e){ if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return; var l = lvOf(e), r = roleOf(e), row = {e: e, n: N[e] || e.split("@")[0], ph: ph[e] || ""};
+    if(l === "auth" || RANK[r] || r === "head" || (LEVELS.mg || []).indexOf(e) >= 0) out.mgmt.push(Object.assign({lb: l === "auth" && !RANK[r] ? "Authorised · can change data" : (ROLEN[r] || "Management") + (EDITORS.indexOf(e) >= 0 ? " · Edit" : "")}, row));
+    else if(l === "qa") out.qa.push(Object.assign({lb: r ? (LVN[r] || r) : "QA · phone app, own reports on the web"}, row));
+    else if(l === "qc") out.qc.push(Object.assign({lb: "QC · phone app only"}, row));
+    if(hasDuty("somos", e)) out.somos.push(Object.assign({lb: "SOMOS · books inspections"}, row)); });
+  Object.keys(out).forEach(function(k){ out[k].sort(function(a, b){ return a.n.localeCompare(b.n); }); }); return out; }
+function yqVaRender(B, want, shut){ yqVaCss(); var W = document.createElement("div"); W.className = "vaW"; B.innerHTML = ""; B.appendChild(W);
+  if(!(EMAIL === OWNER_EMAIL && !window.YQVAON)){ W.innerHTML = '<p class="s">Only the YQI owner can see YQI as another team.</p>'; return; }
+  var L = yqVaPeople(), FU = null, cur = want && want !== "1" ? want : "";
+  var count = function(k){ if(k === "floor" || k === "acc") return FU ? FU[k].length + (FU[k].length === 1 ? " user" : " users") : "Loading…"; var n = L[k].length; return n + (n === 1 ? " person" : " people"); };
+  var draw = function(){ var list = cur ? (cur === "floor" || cur === "acc" ? (FU ? FU[cur] : null) : L[cur]) : null;
+    W.innerHTML = '<h3><span>View as a team</span>' + (shut ? '<button type="button" class="x" aria-label="Close">✕</button>' : '') + '</h3><p class="s">Pick a team, then a person. YQI opens exactly as that person sees it, with their access from People. View only: nothing is saved in their name, and access does not change.</p>' +
+      '<div class="vaG" role="tablist">' + YQDP.map(function(d){ return '<button type="button" role="tab" aria-selected="' + (cur === d[0]) + '" class="' + (cur === d[0] ? 'on' : '') + '" data-k="' + d[0] + '"><span>' + yqDpIc(d[0], 18) + '</span><b>' + esc(d[1]) + '</b><small>' + esc(count(d[0])) + '</small></button>'; }).join("") + '</div>' +
+      (cur ? '<div class="vaL">' + (list && list.length > 6 ? '<input type="search" placeholder="Search a name" aria-label="Search a name">' : '') + '<div class="vaM" role="alert"></div>' +
+        (!list ? '<div class="no">Loading…</div>' : !list.length ? '<div class="no">Nobody in ' + esc(yqVaDep(cur)) + ' yet. ' + (cur === "floor" || cur === "acc" ? "Give a floor or accessories user a password in People › Floor sign-ins first." : "Give someone this access in People first.") + '</div>' :
+          list.map(function(p, i){ return '<button type="button" class="r" data-i="' + i + '" data-n="' + esc((p.n + " " + (p.e || p.u || "") + " " + (p.lb || "")).toLowerCase()) + '"><i>' + (p.ph ? '<img alt="" src="' + esc(p.ph) + '">' : esc(yqVaIni(p.n))) + '</i><div><b>' + esc(p.n) + '</b><small>' + esc(p.lb || "") + (p.e ? ' · ' + esc(p.e) : p.u ? ' · ' + esc(p.u) : '') + '</small></div><em>View</em></button>'; }).join("")) + '</div>' : '');
+    var x = W.querySelector(".x"); if(x) x.onclick = shut;
+    W.querySelectorAll(".vaG button").forEach(function(b){ b.onclick = function(){ cur = b.dataset.k; draw(); var q = W.querySelector(".vaL"); if(q && q.scrollIntoView) q.scrollIntoView({block: "nearest"}); }; });
+    var q = W.querySelector(".vaL input"); if(q) q.oninput = function(){ var v = q.value.trim().toLowerCase(); W.querySelectorAll(".vaL .r").forEach(function(r){ r.style.display = !v || r.dataset.n.indexOf(v) >= 0 ? "" : "none"; }); };
+    W.querySelectorAll(".vaL .r").forEach(function(r){ r.onclick = function(){ var p = list[+r.dataset.i]; if(p) go(p, r); }; }); };
+  var go = function(p, r){ var msg = W.querySelector(".vaM"), all = W.querySelectorAll(".vaL .r"); all.forEach(function(b){ b.disabled = true; }); r.querySelector("em").textContent = "Opening…";
+    var fail = function(e){ all.forEach(function(b){ b.disabled = false; }); r.querySelector("em").textContent = "View"; if(msg) msg.textContent = errTxt(e); };
+    try{ sessionStorage.removeItem("yqi_vat"); ssSet("yqi_cur", ""); }catch(e){}
+    if(cur !== "floor" && cur !== "acc"){ try{ sessionStorage.setItem("yqi_va", JSON.stringify({d: cur, e: p.e, n: p.n, lb: p.lb, at: Date.now()})); }catch(e){ return fail(e); } location.reload(); return; }
+    yqTok().then(function(t){ return fetch("/qa/api/viewas", {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify({uid: p.id, mob: false})}); })
+      .then(function(rs){ return rs.json().catch(function(){ return {}; }).then(function(j){ if(!rs.ok) throw new Error(j.error || ("QA did not answer (" + rs.status + ")")); return j; }); })
+      .then(function(j){ sessionStorage.setItem("yqi_va", JSON.stringify({d: cur, n: p.n, lb: p.lb, at: Date.now(), fl: {uid: p.id, t: j.token, n: p.n, f: cur === "acc" ? "" : p.f, u: p.u, k: cur === "acc" ? "acc" : ""}})); location.reload(); }).catch(fail); };
+  draw();
+  qaUsers(true).then(function(U){ var fl = [], ac = [], sh = function(un){ return String(un || "").replace(/@floors\.yqi$/, ""); };
+    (U || []).forEach(function(u){ if(!u.active || u.pending) return; if(u.role === "production" && u.unit) fl.push({id: u.id, n: u.name || sh(u.username), u: sh(u.username), f: u.unit, lb: "Floor · " + u.unit});
+      else if(u.role === "accinsp" && /@floors\.yqi$/.test(String(u.username || ""))) ac.push({id: u.id, n: u.name || sh(u.username), u: sh(u.username), lb: "Accessories inspection"}); });
+    var srt = function(a, b){ return a.u.localeCompare(b.u, undefined, {numeric: true}); }; FU = {floor: fl.sort(srt), acc: ac.sort(srt)}; if(W.isConnected) draw(); })
+    .catch(function(e){ FU = {floor: [], acc: []}; if(W.isConnected){ draw(); var m = W.querySelector(".vaM"); if(m && (cur === "floor" || cur === "acc")) m.textContent = "Floor users could not be read: " + errTxt(e); } }); }
+function yqVaPick(want){ if(EMAIL !== OWNER_EMAIL || window.YQVAON) return; yqVaCss(); var old = $("yqVaP"); if(old) old.remove();
+  var o = document.createElement("div"); o.id = "yqVaP"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "View as a team"); o.innerHTML = '<div class="ov"></div><div class="bx"></div>'; document.body.appendChild(o);
+  var off = function(){ document.removeEventListener("keydown", k); o.remove(); }, shut = function(){ if(window.YQBACK && YQBACK.has("vap")) YQBACK.back(); else off(); }, k = function(e){ if(e.key === "Escape") shut(); };
+  document.addEventListener("keydown", k); if(window.YQBACK) YQBACK.push(off, "vap"); o.querySelector(".ov").onclick = shut; yqVaRender(o.querySelector(".bx"), want, shut); }
+// signed in from a department tab of the sign-in page: the owner can open that team's view straight away
+var loginScreenVa0 = loginScreen; loginScreen = function(){ window.__yqVaLg = 1; return loginScreenVa0.apply(this, arguments); };
+var yqFloorLoginVa0 = yqFloorLogin; yqFloorLogin = function(){ window.__yqVaLg = 1; var r = yqFloorLoginVa0.apply(this, arguments);
+  try{ var lg = gate.querySelector(".lg"); if(lg && !$("yqVaOw")){ var b = document.createElement("button"); b.type = "button"; b.id = "yqVaOw"; b.className = "g"; b.style.cssText = "width:100%;margin-top:10px;background:none;text-decoration:underline"; b.textContent = "YQI owner? See this team's view";
+    b.onclick = function(){ var k = yqDpGet(); try{ sessionStorage.setItem("yqi_va_pick", k === "acc" ? "acc" : "floor"); }catch(e){} loginScreen({t: "Sign in with the owner's email. Then choose which " + (k === "acc" ? "accessories user" : "floor") + " to view."}); }; lg.appendChild(b); } }catch(e){} return r; };
+function yqVaAfter(){ if(EMAIL !== OWNER_EMAIL || window.YQVAON) return; var pk = ""; try{ pk = sessionStorage.getItem("yqi_va_pick") || ""; sessionStorage.removeItem("yqi_va_pick"); }catch(e){}
+  var lg = window.__yqVaLg; window.__yqVaLg = 0; if(!pk && lg){ var k = yqDpGet(); if(k && k !== "mgmt") pk = "ask:" + k; } if(!pk) return;
+  var t = 0, wait = function(){ if(++t > 60) return; if(!$("yqApk") && gate.style.display !== "none") return setTimeout(wait, 500);
+    if(pk.indexOf("ask:") === 0){ var d = pk.slice(4); yqAsk("You signed in from the " + yqVaDep(d) + " tab. As the owner you see everything. You can also see YQI exactly as one person of " + yqVaDep(d) + " sees it (view only).", {title: "See the " + yqVaDep(d) + " view?", ok: "See " + yqVaDep(d) + " view", cancel: "Stay as owner"}).then(function(y){ if(y) yqVaPick(d); }); }
+    else yqVaPick(pk); }; setTimeout(wait, 1200); }
 
 // ---------- whole app (22 Dec 2026): a screen drawn again keeps where it was scrolled, up-down and sideways ----------
 // Many screens are drawn again after every tap or entry. A scrolled box that is drawn again (same place in the page, same

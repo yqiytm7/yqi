@@ -15,6 +15,7 @@ function ready(db) {
   return READY || (READY = db.batch([
     "CREATE TABLE IF NOT EXISTS y1_users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, name TEXT NOT NULL, lname TEXT NOT NULL UNIQUE, role TEXT NOT NULL, active INTEGER NOT NULL, pending INTEGER NOT NULL, pw TEXT NOT NULL, info TEXT NOT NULL, created INTEGER)",
     "CREATE TABLE IF NOT EXISTS y1_sessions (h TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS y1_vsess (h TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL, at INTEGER)",
     "CREATE TABLE IF NOT EXISTS y1_tries (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS y1_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS y1_recs (kind TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, own TEXT, by_name TEXT, data TEXT NOT NULL, PRIMARY KEY(kind, id)) WITHOUT ROWID",
@@ -47,10 +48,13 @@ async function slow(db, k, max, ms) { // counts tries; throws when there are too
 }
 async function session(db, u, mob) { const t = (mob ? "m" : "p") + rnd(32), now = Date.now(); await db.batch([db.prepare("DELETE FROM y1_sessions WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_sessions(h,uid,exp) VALUES(?,?,?)").bind(await sha(t), u.id, now + 60 * DAY)]); return { token: t, me: pub(u) }; }
 async function auth(db, t) {
-  if (!t || t.length > 200) return null; const h = await sha(t), u = await db.prepare("SELECT u.*, s.exp AS s_exp FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first(); if (!u) return null; if (u.s_exp - Date.now() < 30 * DAY) { try { await db.prepare("UPDATE y1_sessions SET exp=? WHERE h=?").bind(Date.now() + 60 * DAY, h).run(); } catch (e) { } } delete u.s_exp;
+  if (!t || t.length > 200) return null; const h = await sha(t); let u = await db.prepare("SELECT u.*, s.exp AS s_exp FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first(), ro = false;
+  // 25 Dec 2026: the YQI owner looking at YQI as this person (view only). Kept apart from y1_sessions, so a floor's 2-computer count and the person's own sign-ins are not touched
+  if (!u) { u = await db.prepare("SELECT u.*, s.exp AS s_exp FROM y1_vsess s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first().catch(() => null); if (!u) return null; ro = true; u.s_exp = Date.now() + 60 * DAY; }
+  if (u.s_exp - Date.now() < 30 * DAY) { try { await db.prepare("UPDATE y1_sessions SET exp=? WHERE h=?").bind(Date.now() + 60 * DAY, h).run(); } catch (e) { } } delete u.s_exp;
   const mob = t[0] === "m", roles = await getRoles(db), role = mob ? NOROLE : roles[u.role] || { perms: {}, scope: "own" }; // a phone can only do its own inspections, whatever the role
   const names = await namesOf(db, u, roles);
-  return { h, u, mob, me: pub(u), names, roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
+  return { h, u, mob, ro, me: pub(u), names, roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
 }
 // 22 Dec 2026: an inspection can be given to the name that YQI shows for a person (saved at sign-in as info.yqn), which can differ from
 // the QA account's own name (for example "Hamza Khan" next to "Hamza Khan · yqi.ytm7"). That name counts as theirs too: always for the
@@ -523,6 +527,7 @@ async function handle(req, env, u, ctx) {
   const p = u.pathname.slice(4), m = req.method, db = env.DB, ip = req.headers.get("cf-connecting-ip") || "", at = (a, b) => p === b && m === a; if (!db) throw new E("Database not connected", 503); await ready(db);
   if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });
   if (at("POST", "/sso")) return J(await yqSso(db, req, ip));
+  if (at("POST", "/viewas")) return J(await yqViewAs(db, req, ip));
   if (p.startsWith("/v1/") || p.startsWith("/v2/")) return apiIn(req, db, ip, u);
   if (at("POST", "/login")) return J(await login(db, await req.json(), ip));
   if (at("POST", "/bio/new")) return J(await bioNew(db, ip));
@@ -534,6 +539,7 @@ async function handle(req, env, u, ctx) {
   if (pb && m === "GET") return pubGet(db, pb[1], pb[2], ip);
   let x = /^\/photo\/([\w-]{4,80})$/.exec(p);
   const S = await auth(db, (req.headers.get("authorization") || "").replace(/^Bearer /, "") || ""); if (!S) throw new E("Please log in again", 401); S.later = p => ctx && ctx.waitUntil ? ctx.waitUntil(p) : p;
+  if (S.ro && m !== "GET" && m !== "HEAD") { if (at("POST", "/logout")) { await db.prepare("DELETE FROM y1_vsess WHERE h=?").bind(S.h).run(); return J({ ok: true }); } throw new E("View only: the YQI owner is looking at this screen as this person. Nothing is saved.", 403); }
   if (p === "/invite" || p === "/invite/del") { if (S.mob || S.u.role !== "admin") throw new E("Only an admin can do this", 403); const L = await kvGet(db, "invs", []);
     if (m === "GET") { const out = []; for (const t of L) { const iv = await kvGet(db, "inv:" + t, null); if (iv && !iv.off) out.push({ tok: t, ...iv }); } return J({ list: out }); }
     if (m !== "POST") throw new E("Not found", 404); const b = await req.json();
@@ -714,6 +720,23 @@ async function yqSso(db, req, ip) {
   { const inf2 = JSON.parse(u.info || "{}"); if (nm && inf2.yqn !== nm) { inf2.yqn = nm; await db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(inf2), u.id).run(); u.info = JSON.stringify(inf2); } } // 22 Dec 2026: the YQI name, see namesOf
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob, joined: !!iv };
+}
+// 25 Dec 2026: the YQI owner sees YQI as one person of a team (QA, QC, Management, a floor, an accessories user). Only the owner's own
+// YQI sign-in can ask. The sign-in made here is view only (every change is refused above) and ends after 12 hours or at "Back to owner".
+async function yqViewAs(db, req, ip) {
+  await slow(db, "va:" + ip, 120, 6e5);
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), fb = tok.length < 4000 && tok.split(".").length === 3 ? await yqFb(tok).catch(() => null) : null;
+  if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401);
+  if (fb.email !== YQ_OWNER) throw new E("Only the YQI owner can do this", 403);
+  const b = await req.json().catch(() => ({})), em = String(b.email || "").trim().toLowerCase(), id = String(b.uid || "").replace(/[^\w-]/g, "").slice(0, 40);
+  if (em === YQ_OWNER) throw new E("This is your own account");
+  const u = id ? await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(id).first() : em ? await db.prepare("SELECT * FROM y1_users WHERE lower(json_extract(info,'$.yqi'))=?1 OR username=?1 OR lower(json_extract(info,'$.email'))=?1 ORDER BY CASE WHEN lower(json_extract(info,'$.yqi'))=?1 THEN 0 WHEN username=?1 THEN 1 ELSE 2 END LIMIT 1").bind(em).first() : null;
+  if (!u) throw new E("This person has no QA inspection account yet (it is made the first time they open YQI), so their inspection screens are empty for now.", 404);
+  if (u.pending || !u.active) throw new E("This person's QA inspection account is switched off, so they cannot open these screens either.", 403);
+  if (u.role === "admin") throw new E("This is an owner account");
+  const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field, t = (mob ? "m" : "p") + rnd(32), now = Date.now();
+  await db.batch([db.prepare("DELETE FROM y1_vsess WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_vsess(h,uid,exp,at) VALUES(?,?,?,?)").bind(await sha(t), u.id, now + 12 * 36e5, now)]);
+  return { token: t, me: pub(u), mob, ro: true };
 }
 // YQI reads QA inspections for its own screens (home, search, CAPA, repacking): a small list, same rights as /boot
 async function yqIns(db, S) {
