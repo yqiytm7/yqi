@@ -1335,7 +1335,7 @@ function yqVaIni(n){ return String(n || "?").split(/[\s.@_-]+/).filter(Boolean).
 function yqVaPeople(){ var P = (window.YQCHAT && YQCHAT.people) ? YQCHAT.people() : {}, N = {}, ph = {};
   Object.keys(P).forEach(function(u){ var p = P[u], e = String(p.email || "").toLowerCase(); if(e){ N[e] = p.name || N[e]; if(p.pt) ph[e] = p.pt; } });
   var E = {}; [LEVELS.m, LEVELS.rl, LEVELS.du, LEVELS.hx].forEach(function(o){ Object.keys(o || {}).forEach(function(e){ E[String(e).toLowerCase()] = 1; }); }); EDITORS.concat(LOCKS, LEVELS.mg || []).forEach(function(e){ E[String(e).toLowerCase()] = 1; });
-  var out = {qc: [], qa: [], somos: [], mgmt: []}; Object.keys(E).forEach(function(e){ if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return; var l = lvOf(e), r = roleOf(e), row = {e: e, n: N[e] || e.split("@")[0], ph: ph[e] || ""};
+  var out = {qc: [], qa: [], somos: [], mgmt: []}; Object.keys(E).forEach(function(e){ if(!e || e === OWNER_EMAIL || (LEVELS.cu || {})[e]) return; var l = lvOf(e), r = roleOf(e), qu = typeof qaUserOf === "function" ? qaUserOf(e) : null, row = {e: e, n: N[e] || (qu && qu.name ? String(qu.name).replace(/ · [^·]+$/, "") : "") || e.split("@")[0], ph: ph[e] || ""};
     if(l === "auth" || RANK[r] || r === "head" || (LEVELS.mg || []).indexOf(e) >= 0) out.mgmt.push(Object.assign({lb: l === "auth" && !RANK[r] ? "Authorised · can change data" : (ROLEN[r] || "Management") + (EDITORS.indexOf(e) >= 0 ? " · Edit" : "")}, row));
     else if(l === "qa") out.qa.push(Object.assign({lb: r ? (LVN[r] || r) : "QA · phone app, own reports on the web"}, row));
     else if(l === "qc") out.qc.push(Object.assign({lb: "QC · phone app only"}, row));
@@ -1366,7 +1366,7 @@ function yqVaRender(B, want, shut){ yqVaCss(); var W = document.createElement("d
   qaUsers(true).then(function(U){ var fl = [], ac = [], sh = function(un){ return String(un || "").replace(/@floors\.yqi$/, ""); };
     (U || []).forEach(function(u){ if(!u.active || u.pending) return; if(u.role === "production" && u.unit) fl.push({id: u.id, n: u.name || sh(u.username), u: sh(u.username), f: u.unit, lb: "Floor · " + u.unit});
       else if(u.role === "accinsp" && /@floors\.yqi$/.test(String(u.username || ""))) ac.push({id: u.id, n: u.name || sh(u.username), u: sh(u.username), lb: "Accessories inspection"}); });
-    var srt = function(a, b){ return a.u.localeCompare(b.u, undefined, {numeric: true}); }; FU = {floor: fl.sort(srt), acc: ac.sort(srt)}; if(W.isConnected) draw(); })
+    var srt = function(a, b){ return a.u.localeCompare(b.u, undefined, {numeric: true}); }; FU = {floor: fl.sort(srt), acc: ac.sort(srt)}; L = yqVaPeople(); if(W.isConnected) draw(); })
     .catch(function(e){ FU = {floor: [], acc: []}; if(W.isConnected){ draw(); var m = W.querySelector(".vaM"); if(m && (cur === "floor" || cur === "acc")) m.textContent = "Floor users could not be read: " + errTxt(e); } }); }
 function yqVaPick(want){ if(EMAIL !== OWNER_EMAIL || window.YQVAON) return; yqVaCss(); var old = $("yqVaP"); if(old) old.remove();
   var o = document.createElement("div"); o.id = "yqVaP"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "View as a team"); o.innerHTML = '<div class="ov"></div><div class="bx"></div>'; document.body.appendChild(o);

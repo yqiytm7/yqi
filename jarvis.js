@@ -1728,6 +1728,7 @@
   // Altron is for the owner, plus the people the owner ticks in People & access (meta/altron)
   function altronOK() {
     var em = ""; try { em = String(firebase.auth().currentUser.email || "").toLowerCase(); } catch (e) { }
+    if (window.YQVAON && window.YQVAEM) em = String(window.YQVAEM).toLowerCase(); // 25 Dec 2026: the owner viewing YQI as another person sees Altron only if that person has it
     if (em && em === String(window.YQI_OWNER || "").toLowerCase()) return Promise.resolve(true);
     try { return firebase.firestore().collection("meta").doc("altron").get().then(function (d) { var L = (d.exists && d.data().emails) || []; return L.indexOf(em) >= 0; }).catch(function () { return false; }); } catch (e) { return Promise.resolve(false); }
   }

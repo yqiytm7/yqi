@@ -541,7 +541,7 @@ async function hydrate(){const L=[..._yqR.querySelectorAll('img[data-pid]:not([s
 
 /* ---------- storage, sync, login ---------- */
 let TOKEN=_yqO.token||'',CURSOR=-1,SNAP={},SYNC={online:navigator.onLine,pending:0,last:0,busy:false,err:''};const PHURL={};
-let _db;function idbOpen(){return _db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('yqiqa',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('photos',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+let _db;function idbOpen(){return _db||(_db=new Promise((res,rej)=>{const r=indexedDB.open(_yqO.idb||'yqiqa',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('photos',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
 async function idb(store,op,a,b){const db=await idbOpen();return new Promise((res,rej)=>{const tx=db.transaction(store,op==='get'?'readonly':'readwrite');const s=tx.objectStore(store);const r=op==='put'?(b!==undefined?s.put(a,b):s.put(a)):op==='get'?s.get(a):s.delete(a);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 const kvGet=k=>idb('kv','get',k),kvSet=(k,v)=>idb('kv','put',v,k);
 let OUT=[];async function outLoad(){OUT=(await kvGet('outbox'))||[];SYNC.pending=OUT.length}
