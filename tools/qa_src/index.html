@@ -3063,6 +3063,15 @@ async function olUpload(file){if(!file)return;OL.busy='read';render();try{const 
  const meta={name:file.name,at:d.at,open:d.open,lines:d.lines.length,by:ME.name,size:z.length};await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';toast('One Liner loaded: '+d.lines.length.toLocaleString()+' lines')}catch(e){OL.err=e.message;toast(e.message)}finally{OL.busy='';render()}}
 /* 24 Dec 2026: a one-liner uploaded in YQI's Upload center is sent here too (barcode inspection, orders to inspect), from the rows YQI already read */
 _yqO.olUp=async(rows,name)=>{try{if(!ME)throw new Error('QA is not signed in');const d=await olBuild({rows,name});const p=olPack(d);const z=await gz(JSON.stringify(p));const meta={name,at:d.at,open:d.open,lines:d.lines.length,by:ME.name,size:z.length};await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';try{kvSet('olc',{meta,z})}catch(x){}return{n:d.lines.length}}catch(e){return{err:e.message||String(e)}}};
+/* 25 Dec 2026: orders (IOC) and packing that SAP / Oracle send to YQI change only those YTMs in this One Liner; the rest stays as uploaded */
+_yqO.olApi=async(rows,name,closed)=>{try{if(!ME)throw new Error('QA is not signed in');let cur=OL.data;
+ if(!cur){const r=await api('/ol');if(r&&r.meta){const x=await fetch('/qa/api/ol/data',{headers:{authorization:'Bearer '+TOKEN}});if(x.ok)cur=olUnpack(JSON.parse(await ungz(new Uint8Array(await x.arrayBuffer()))))}}
+ const d=rows.length>1?await olBuild({rows,name}):{lines:[],open:0};const gone=new Set([...d.lines.map(o=>o.con),...(closed||[])]);if(!gone.size)return{n:0};
+ const was={};(cur&&cur.lines||[]).forEach(o=>{if(gone.has(o.con)&&!was[o.con])was[o.con]=o});
+ d.lines.forEach(o=>{const w=was[o.con];if(w)['yr','y','cat','style','arts','idt'].forEach(k=>{if(!o[k]&&w[k])o[k]=w[k]})});
+ const lines=(cur&&cur.lines||[]).filter(o=>!gone.has(o.con)).concat(d.lines);const nd={name:(cur&&cur.name)||name,at:Date.now(),open:lines.length,lines};
+ const p=olPack(nd);const z=await gz(JSON.stringify(p));const meta={name:nd.name,at:nd.at,open:nd.open,lines:lines.length,by:ME.name,size:z.length,api:name};
+ await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';try{kvSet('olc',{meta,z})}catch(x){}return{n:d.lines.length}}catch(e){return{err:e.message||String(e)}}};
 
 /* each inspection type asks for its own details */
 const CIT={
