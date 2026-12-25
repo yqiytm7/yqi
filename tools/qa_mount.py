@@ -76,6 +76,23 @@ js = must(js, "<h3 style=\"margin-top:14px\">${esc(it.id)} · ${esc(it.color)} �
 js = must(js, "<th class=\"num\">Std</th><th class=\"num\">Tol ±</th>", "${_yqShrTh(i,it.id)}<th class=\"num\">Tol ±</th>")
 js = must(js, "aria-label=\"${esc(p[0])} standard\"></td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[2]}\"", "aria-label=\"${esc(p[0])} actual size\"></td>${_yqShrTd(i,it.id,p)}<td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[2]}\"")
 js = must(js, "Then enter deviation from standard in inches (e.g. +0.5 or -0.25).", "Then enter the deviation in inches (e.g. +0.5 or -0.25) from the size marked ◎: the actual size for a product after wash, the size with shrinkage before wash.")
+# 25 Dec 2026: each remark shows on the report beside the question or under the measurement table it was written on (no list at the end)
+js = must(js, "${N[k]?`<dt>Description</dt><dd>${esc(N[k])}</dd>`:''}</dl>${pics(k)}</div>`).join('');", "${N[k]?`<dt>Description</dt><dd>${esc(N[k])}</dd>`:''}${_yqRmD(N,k)}</dl>${pics(k)}</div>`).join('');")
+js = must(js, "}</div>`}return h}).join('');", "}</div>`}h+=_yqMsN(i,it.id,0);return h}).join('');")
+js = must(js, "if(D.remarks)X.push(['Inspection Remarks',sr('Pass'),`<div class=\"rqq\"><div class=\"rqh\"><i>1</i><span>Inspection Remarks</span></div><dl><dt>Answer</dt><dd>${esc(D.remarks)}</dd></dl></div>`]);",
+          "{const _rL=_yqRmLF(i);if(D.remarks||_rL)X.push(['Inspection Remarks',sr('Pass'),(D.remarks?`<div class=\"rqq\"><div class=\"rqh\"><i>1</i><span>Inspection Remarks</span></div><dl><dt>Answer</dt><dd>${esc(D.remarks)}</dd></dl></div>`:'')+_rL])}")
+js = must(js, "${N[k]?` <em>${esc(N[k])}</em>`:''} ${ph(k,", "${N[k]?` <em>${esc(N[k])}</em>`:''}${_yqRmS(N,k)} ${ph(k,")
+js = must(js, "return`<table class=\"st\"><thead><tr><th>${esc(it.id)}</th>", "return`<div class=\"smgi\"><table class=\"st\"><thead><tr><th>${esc(it.id)}</th>")
+js = must(js, "</td></tr>`).join('')}</tbody></table>`}).join('')}</div>`:'';", "</td></tr>`).join('')}</tbody></table>${_yqMsN(i,it.id,1)}</div>`}).join('')}</div>`:'';")
+js = must(js, "${D.remarks?`<p class=\"srm\"><b>QA remarks:</b> ${esc(D.remarks)}</p>`:''}", "${D.remarks?`<p class=\"srm\"><b>QA remarks:</b> ${esc(D.remarks)}</p>`:''}${_yqRmLS(i)}")
+# 25 Dec 2026: the report's measurement chart: actual size and size with shrinkage for a wash article
+js = must(js, '<tr><th rowspan="2">POM</th><th rowspan="2" class="c">Tol</th><th rowspan="2" class="c">Std.</th>', '<tr><th rowspan="2">POM</th><th rowspan="2" class="c">Tol</th>${_yqRTh(i,it.id,\'Std.\',\' rowspan="2"\')}')
+js = must(js, '<td class="c" style="white-space:nowrap">(+${p[2]}, -${p[2]})</td><td class="c">${v(p[1])}</td>', '<td class="c" style="white-space:nowrap">(+${p[2]}, -${p[2]})</td>${_yqRTd(i,it.id,p,v)}')
+js = must(js, '<th class="c">Std</th><th class="c">Tol</th><th>Pieces 1 to ${n}</th>', '${_yqRTh(i,it.id,\'Std\',\'\')}<th class="c">Tol</th><th>Pieces 1 to ${n}</th>')
+js = must(js, '<tr><td>${esc(p[0])}</td><td class="c">${v(p[1])}</td><td class="c">±${p[2]}</td>', '<tr><td>${esc(p[0])}</td>${_yqRTd(i,it.id,p,v)}<td class="c">±${p[2]}</td>')
+# 25 Dec 2026: the photo a person set on YQI shows beside their name on comments and in their own profile here
+js = must(js, "<div class=\"cmt-i${c.role==='Inspector'?' ins':''}\"><b>${esc(c.by)} <small>", "<div class=\"cmt-i${c.role==='Inspector'?' ins':''}\"><b>${_yqAvS(c.by)}${esc(c.by)} <small>")
+js = must(js, "${me.photo?`<img src=\"${esc(me.photo)}\" alt=\"My photo\">`", "${_yqMeP(me)?`<img src=\"${esc(_yqMeP(me))}\" alt=\"My photo\">`")
 # camera scanner: first QR or Barcode; barcode reads only on the red line, and a carton that stops on the line is read once
 js = must(js, "CS.det=new BarcodeDetector({formats:CSF.filter(f=>sup.includes(f))})", "CS.det=new BarcodeDetector({formats:csFm().filter(f=>sup.includes(f))})")
 js = must(js, "const R=await CS.det.detect(v);", "const R=csOnLine(await CS.det.detect(v),v);")

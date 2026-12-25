@@ -261,6 +261,11 @@
 .yqa .yqshr small{flex:1 1 220px;color:var(--mute);font-size:12.5px}
 .yqa th.yqtg{color:var(--sky)}.yqa td.yqsv{font-weight:700;white-space:nowrap;padding:0 10px}.yqa td.yqsv.yqtg{color:var(--sky)}
 .yqa .yqrmc h3{margin:0 0 8px}.yqa .yqrmi{padding:10px 0;border-top:1px solid var(--line)}.yqa .yqrmi:first-of-type{border-top:0}.yqa .yqrmi b{display:block;font-size:13px}.yqa .yqrmi p{margin:4px 0 0;white-space:pre-wrap}
+/* 25 Dec 2026: remarks on the report sit with their question or measurement table */
+.yqa .yqrmd{white-space:pre-wrap}.yqa .yqrms{color:var(--ink);white-space:pre-wrap}.yqa .yqrms b{font-weight:700}
+.yqa .smgi{min-width:0;break-inside:avoid}.yqa .smgi>table{width:100%}
+.yqa p.yqmsn{margin:4px 2px 0;font-size:.92em;color:var(--mute)}.yqa p.yqmsn span{display:block;white-space:pre-wrap}.yqa p.yqmsn b{color:var(--ink)}
+.yqa .rqq.yqmsn{margin-top:8px}
 .yqa .yqbcr h2{margin:0}.yqa .yqbck{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}.yqa .yqbck>div{border:1px solid var(--line);border-radius:14px;padding:10px 12px}.yqa .yqbck b{display:block;font:800 22px var(--fd)}.yqa .yqbck small{color:var(--mute);font-size:12px}.yqa .yqbck .bad b{color:var(--fail)}
 @media(max-width:700px){.yqa .yqbck{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .yqa .cskask{position:fixed;inset:0;z-index:10000;background:rgba(5,12,6,.62);display:grid;place-items:center;padding:18px}
@@ -298,3 +303,12 @@
 
 /* 22 Dec 2026: a customer's logo inside the letters badge */
 .nxa{position:relative;overflow:hidden}.nxa img.nxal{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px;box-sizing:border-box;border-radius:inherit}
+
+/* 25 Dec 2026: YQI profile photos beside people in the QA part */
+.yqa .nxa.o,.yqa .yqav,.yqa .tzQr span.yqpf{position:relative;overflow:hidden}
+.yqa img.yqpi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;background:var(--card)}
+.yqa .yqav{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#1f5a17;color:#fff;font:700 10px var(--fd);vertical-align:middle;margin-right:7px;flex:none}
+.yqa .tzQr span.yqpf{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.yqa .nxlk .yqav{margin-right:8px}
+.yqa .nxwa{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;display:grid;gap:8px}.yqa .nxwak{display:flex;gap:8px;align-items:center;font-weight:600}.yqa .nxwak input{width:auto;min-height:0}
+.yqa .nxwa label{margin:0}.yqa .nxwa .row{flex-wrap:wrap}
