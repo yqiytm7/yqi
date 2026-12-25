@@ -1,8 +1,10 @@
 // YQI API v1 — SAP / Oracle send orders and loading to YQI by themselves.
 //   Program calls (header  apiKey: <key>):
 //     GET  /api/v1/ping                 test the key
-//     POST /api/v1/orders               { "orders":  [ ... ] }   one row per YTM line (design / size / set)
-//     POST /api/v1/loading              { "loads":   [ ... ] }   container loads
+//     POST /api/v1/orders               { "orders":  [ ... ] }   one row per YTM line (design / size / set); send it when the IOC is made or changed
+//     POST /api/v1/production           { "updates": [ ... ] }   live cutting / stitching / packing / export totals and floor, per YTM or per line
+//     POST /api/v1/loading              { "loads":   [ ... ] }   container / truck loads, with sets loaded (quantity) per YTM or per line
+//     Optional header Idempotency-Key: <your batch id>  -> the same batch sent twice is kept once (30 days)
 //     GET  /api/v1/requests/{id}        what happened to a request you sent
 //   YQI app calls (header  authorization: Bearer <Firebase sign-in>):
 //     GET  /api/v1/admin/keys · POST /api/v1/admin/keys · POST /api/v1/admin/keys/{id}/off     (owner)
@@ -11,7 +13,7 @@
 // Data a program sends waits in Cloudflare D1 (the "inbox") until the YQI app puts it into the app's data,
 // with the same rules as an Excel upload. Keys are kept only as a SHA-256 hash.
 const PROJECT = "yqi-yunus", OWNER = "yqi.ytm7@gmail.com", MAXB = 900000;
-const LIM = { orders: 3000, loading: 3000 };
+const LIM = { orders: 3000, loading: 3000, production: 5000 };
 const JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "apiKey, apikey, content-type, authorization", "access-control-allow-methods": "GET, POST, OPTIONS" };
 const J = (s, b) => new Response(JSON.stringify(b, null, 1), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...CORS } });
@@ -39,6 +41,7 @@ async function ready(DB) {
     DB.prepare("CREATE TABLE IF NOT EXISTS apikeys (id TEXT PRIMARY KEY, name TEXT, prog TEXT, hash TEXT UNIQUE, pre TEXT, by TEXT, at INTEGER, last INTEGER, off INTEGER DEFAULT 0, uses INTEGER DEFAULT 0)"),
     DB.prepare("CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, kind TEXT, keyid TEXT, keyname TEXT, at INTEGER, n INTEGER, body TEXT, st TEXT, msg TEXT, done_at INTEGER, done_by TEXT)"),
     DB.prepare("CREATE INDEX IF NOT EXISTS inbox_st ON inbox (st, at)"),
+    DB.prepare("CREATE TABLE IF NOT EXISTS api_idem (keyid TEXT, ik TEXT, rid TEXT, at INTEGER, PRIMARY KEY (keyid, ik))"),
   ]);
   READY = true;
 }
@@ -46,14 +49,25 @@ async function ready(DB) {
 // ---------- checks: every row is checked here, so IT gets the row number and the field at once ----------
 const S = (v) => (v == null ? "" : String(v)).trim();
 const N = (v) => (v == null || v === "" ? null : typeof v === "number" ? v : isFinite(+String(v).replace(/,/g, "")) ? +String(v).replace(/,/g, "") : NaN);
-function day(v) {
+function day(v) { const d = day0(v); if (!d) return null; const [y, mo, dd] = d.split("-").map(Number); return mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31 && y > 1990 && y < 2100 ? d : null; }
+function day0(v) {
   const s = S(v); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
   m = s.match(/^(\d{4})(\d{2})(\d{2})$/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; // SAP DATS 20261216
   m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; // 16.12.2026
   return null;
 }
+// order status, ex-factory, washing, accessories and fabric in-house: allowed on an order row and on a production row
+const OST = ["OPEN", "CANCELLED", "ON_HOLD", "CLOSED"];
+function stat(r, i, bad, num) {
+  const o = { order_status: S(r.order_status).toUpperCase().replace(/[\s-]+/g, "_"), ex_factory_date: day(r.ex_factory_date), wash_sent: num("wash_sent", r.wash_sent), wash_back: num("wash_back", r.wash_back), wash_back_date: day(r.wash_back_date),
+    accessories_status: S(r.accessories_status).slice(0, 30), accessories_inhouse_date: day(r.accessories_inhouse_date), fabric_status: S(r.fabric_status).slice(0, 30), fabric_inhouse_date: day(r.fabric_inhouse_date) };
+  if (o.order_status && !OST.includes(o.order_status)) bad.push({ row: i, field: "order_status", problem: "must be OPEN, CANCELLED, ON_HOLD or CLOSED" });
+  ["ex_factory_date", "wash_back_date", "accessories_inhouse_date", "fabric_inhouse_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
+  ["wash_sent", "wash_back"].forEach((f) => { if (o[f] != null && o[f] < 0) bad.push({ row: i, field: f, problem: "must be 0 or more" }); });
+  return o;
+}
 function check(kind, body) {
-  const list = kind === "orders" ? body.orders : body.loads, key = kind === "orders" ? "orders" : "loads";
+  const key = kind === "orders" ? "orders" : kind === "production" ? "updates" : "loads", list = body[key];
   if (!Array.isArray(list)) return { err: E(400, "missing_list", `Send JSON like { "${key}": [ ... ] }.`) };
   if (!list.length) return { err: E(400, "empty", `"${key}" is empty.`) };
   if (list.length > LIM[kind]) return { err: E(413, "too_many_rows", `At most ${LIM[kind]} rows in one request. Send the rest in more requests.`, { max: LIM[kind] }) };
@@ -64,16 +78,34 @@ function check(kind, body) {
     if (kind === "orders") {
       const ytm = S(r.ytm ?? r.contract_id); if (!ytm) miss("ytm");
       const q = num("quantity", r.quantity); if (q == null) miss("quantity");
-      const o = { ytm, customer: S(r.customer), program: S(r.program), article: S(r.article), design: S(r.design), size: S(r.size), set: S(r.set), quantity: q || 0,
-        cut: num("cut", r.cut) || 0, packed: num("packed", r.packed) || 0, exported: num("exported", r.exported) || 0, po: S(r.po), upc: S(r.upc), unit: S(r.unit),
-        order_date: day(r.order_date), inspection_date: day(r.inspection_date), ship_date: day(r.ship_date), loading_date: day(r.loading_date), year: S(r.year) };
-      ["order_date", "inspection_date", "ship_date", "loading_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
-      out.push(o);
+      // a quantity left out (or null) keeps what YQI already has for that line
+      const o = { ytm, ioc_no: S(r.ioc_no), customer: S(r.customer), program: S(r.program), article: S(r.article), design: S(r.design), version: S(r.version), size: S(r.size), set: S(r.set), design_type: S(r.design_type).toUpperCase().slice(0, 1), quantity: q || 0,
+        cut: num("cut", r.cut), stitched: num("stitched", r.stitched), packed: num("packed", r.packed), exported: num("exported", r.exported), po: S(r.po), upc: S(r.upc), unit: S(r.unit), unit_entity: S(r.unit_entity),
+        quality: S(r.quality), customer_order: S(r.customer_order), purpose: S(r.purpose), stitching_type: S(r.stitching_type), stitching_sub_type: S(r.stitching_sub_type), packaging_accessories: S(r.packaging_accessories), stitching_accessories: S(r.stitching_accessories),
+        cat: S(r.cat), style: S(r.style), y_no: S(r.y_no), shipment_status: S(r.shipment_status).toUpperCase(),
+        order_date: day(r.ioc_date ?? r.order_date), inspection_date: day(r.inspection_date), plan_buffer_date: day(r.plan_buffer_date), cutting_date: day(r.cutting_date), ship_date: day(r.ship_date), loading_date: day(r.loading_date), year: S(r.year) };
+      if (S(r.ioc_date ?? r.order_date) && !o.order_date) bad.push({ row: i, field: r.ioc_date != null ? "ioc_date" : "order_date", problem: "date must be YYYY-MM-DD" });
+      ["inspection_date", "plan_buffer_date", "cutting_date", "ship_date", "loading_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
+      if (o.shipment_status && !["OPEN", "CLOSED"].includes(o.shipment_status)) bad.push({ row: i, field: "shipment_status", problem: "must be OPEN or CLOSED" });
+      out.push(Object.assign(o, stat(r, i, bad, num)));
+    } else if (kind === "production") {
+      const ytm = S(r.ytm ?? r.contract_id); if (!ytm) miss("ytm");
+      const o = { ytm, design: S(r.design), size: S(r.size), set: S(r.set), unit: S(r.unit), line: S(r.line), cut: num("cut", r.cut), stitched: num("stitched", r.stitched), packed: num("packed", r.packed), exported: num("exported", r.exported),
+        cutting_date: day(r.cutting_date), packing_done: r.packing_done === true || r.packing_done === 1 || /^(true|yes|y|1)$/i.test(S(r.packing_done)), at: null };
+      ["cut", "stitched", "packed", "exported"].forEach((f) => { if (o[f] != null && o[f] < 0) bad.push({ row: i, field: f, problem: "must be 0 or more" }); });
+      if (S(r.cutting_date) && !o.cutting_date) bad.push({ row: i, field: "cutting_date", problem: "date must be YYYY-MM-DD" });
+      if (S(r.at)) { const t = Date.parse(S(r.at)); if (isNaN(t)) bad.push({ row: i, field: "at", problem: "time must be ISO 8601, e.g. 2026-12-25T14:30:00+05:00" }); else o.at = t; }
+      const st = stat(r, i, bad, num), hasSt = Object.keys(st).some((f) => st[f] != null && st[f] !== "");
+      if (ytm && o.cut == null && o.stitched == null && o.packed == null && o.exported == null && !o.unit && !o.line && !o.cutting_date && !o.packing_done && !hasSt) bad.push({ row: i, field: "", problem: "nothing to update: send at least one of cut, stitched, packed, exported, unit, line, cutting_date, packing_done, order_status, ex_factory_date, wash_sent, wash_back, wash_back_date, accessories_status, accessories_inhouse_date, fabric_status, fabric_inhouse_date" });
+      out.push(Object.assign(o, st));
     } else {
       const d = day(r.date); if (!d) S(r.date) ? bad.push({ row: i, field: "date", problem: "date must be YYYY-MM-DD" }) : miss("date");
       const ytm = S(r.ytm); if (!ytm) miss("ytm");
-      const cn = S(r.container_no); if (!cn) miss("container_no");
-      out.push({ date: d, ytm, po: S(r.po), customer: S(r.customer), container_no: cn, seal_no: S(r.seal_no), cartons: num("cartons", r.cartons) || 0, pallets: S(r.pallets), cbm: S(r.cbm), vehicle: S(r.vehicle), gate_pass: S(r.gate_pass), in_time: S(r.in_time), out_time: S(r.out_time), form_e: S(r.form_e), loading_point: S(r.loading_point) });
+      const cn = S(r.container_no), vh = S(r.vehicle); if (!cn && !vh) bad.push({ row: i, field: "container_no", problem: "required (or vehicle for a truck load)" });
+      const lq = num("quantity", r.quantity); if (lq != null && lq < 0) bad.push({ row: i, field: "quantity", problem: "must be 0 or more" });
+      if (lq != null && /[,;]/.test(ytm)) bad.push({ row: i, field: "quantity", problem: "send one row per YTM when you send quantity" });
+      out.push({ date: d, ytm, po: S(r.po), customer: S(r.customer), container_no: cn, seal_no: S(r.seal_no), cartons: num("cartons", r.cartons) || 0, pallets: S(r.pallets), cbm: S(r.cbm), vehicle: vh, gate_pass: S(r.gate_pass), in_time: S(r.in_time), out_time: S(r.out_time), form_e: S(r.form_e), loading_point: S(r.loading_point),
+        quantity: lq, design: S(r.design), size: S(r.size), set: S(r.set), container_type: S(r.container_type) });
     }
   });
   if (bad.length) return { err: E(422, "bad_rows", `${bad.length} problem(s). Nothing was saved. Fix and send again.`, { problems: bad.slice(0, 200) }) };
@@ -131,13 +163,17 @@ export async function onRequest({ request, env, params }) {
     if (!r) return E(404, "not_found", "No request with this id for this key.");
     return J(200, { ok: true, request: { id: r.id, kind: r.kind, rows: r.n, received: new Date(r.at).toISOString(), status: r.st === "new" || r.st === "busy" ? "waiting" : r.st === "done" ? "saved" : "failed", message: r.msg || "", saved_at: r.done_at ? new Date(r.done_at).toISOString() : null } });
   }
-  if (M === "POST" && (path === "orders" || path === "loading")) {
+  if (M === "POST" && (path === "orders" || path === "loading" || path === "production")) {
     const txt = await request.text(); if (txt.length > MAXB) return E(413, "too_big", `Request body is over ${MAXB} bytes. Send fewer rows in one request.`);
     let body; try { body = JSON.parse(txt); } catch (e) { return E(400, "bad_json", "The body is not valid JSON."); }
+    const ik = S(request.headers.get("idempotency-key") || (body && body.batch_id)).slice(0, 120);
+    if (ik) { const old = await DB.prepare("SELECT rid FROM api_idem WHERE keyid = ?1 AND ik = ?2 AND at > ?3").bind(k.id, ik, Date.now() - 30 * 864e5).first(); if (old) return J(200, { ok: true, request_id: old.rid, duplicate: true, status: "already received", message: "This batch id was received before, so it was not saved again. Check GET /api/v1/requests/" + old.rid }); }
     const c = check(path, body || {}); if (c.err) return c.err;
-    const id = rid(12);
-    await DB.prepare("INSERT INTO inbox (id, kind, keyid, keyname, at, n, body, st, msg) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'new', '')").bind(id, path, k.id, k.name, Date.now(), c.rows.length, JSON.stringify(c.rows)).run();
-    return J(202, { ok: true, request_id: id, rows: c.rows.length, status: "waiting", message: "Received. It shows in YQI as soon as YQI is open (it checks every 3 minutes). Check GET /api/v1/requests/" + id });
+    const id = rid(12), now = Date.now();
+    const st = [DB.prepare("INSERT INTO inbox (id, kind, keyid, keyname, at, n, body, st, msg) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'new', '')").bind(id, path, k.id, k.name, now, c.rows.length, JSON.stringify(c.rows))];
+    if (ik) st.push(DB.prepare("INSERT OR REPLACE INTO api_idem (keyid, ik, rid, at) VALUES (?1, ?2, ?3, ?4)").bind(k.id, ik, id, now));
+    await DB.batch(st);
+    return J(202, { ok: true, request_id: id, rows: c.rows.length, status: "waiting", message: "Received. YQI puts it in within about 3 minutes while YQI is open in the office. Check GET /api/v1/requests/" + id });
   }
   return E(404, "not_found", "No such address. See the Developer Portal.");
 }
