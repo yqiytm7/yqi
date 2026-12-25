@@ -1453,7 +1453,7 @@ function frUpdate(){ var F = FRONTEL; if(!F) return; var g = function(id){ retur
   if(cOver) E("clock", "rgba(255,100,80,.14)", "var(--red)", cOver + " CAPA overdue", "Past the due date", function(){ go.ca("over"); });
   if(OWNER && ERRS){ var en = ERRS.filter(function(e){ return e.day === errDay(0); }).reduce(function(t, e){ return t + (e.n || 1); }, 0); if(en) E("warn", "rgba(217,154,11,.16)", "var(--ea)", en + " app error" + (en > 1 ? "s" : "") + " today", "Tap to see – send them to Claude", function(){ errView(); }); }
   if(rs.late) E("clock", "rgba(217,154,11,.16)", "var(--ea)", rs.late + " repacking late", "Report not sent in time", function(){ go.rp(); });
-  if(M && M.base && M.oql != null && M.oql > 1.5) E("warn", "rgba(255,100,80,.14)", "var(--red)", "OQL " + M.oql + "% is over the 1.5% limit", (M.cust || "All customers") + " · " + M.lbl, function(){ if(modOff("dash")) return modMsg("Dashboard"); frShow(false); });
+  if(M && M.base && !M.cust && M.oql != null && M.oql > 1.5) E("warn", "rgba(255,100,80,.14)", "var(--red)", "OQL " + M.oql + "% is over the 1.5% limit", (M.cust || "All customers") + " · " + M.lbl, function(){ if(modOff("dash")) return modMsg("Dashboard"); frShow(false); });
   if(M && M.hiQ.length) E("warn", "rgba(128,128,128,.12)", "var(--en)", "OQL over limit", M.hiQ.slice(0, 3).map(function(o){ return o.c + " " + o.v + "%"; }).join(" · "), function(){ if(modOff("dash")) return modMsg("Dashboard"); frShow(false); });
   if(!ev.length) E("ok", "rgba(182,243,106,.12)", "var(--lime)", "All clear", "Nothing needs you right now", function(){});
   if(actCan() && ACLAST){ E("clock", "rgba(128,128,128,.12)", "var(--en)", "Last change: " + (ACLAST.nm || ACLAST.em), ACLAST.sec + " · " + actAgo(ACLAST.at), function(){ stOpen("act"); }); ev[ev.length - 1].info = 1; if(ev.length > 8) ev.splice(7, 0, ev.pop()); }
@@ -7840,7 +7840,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261225-131932", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261225-132107", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
