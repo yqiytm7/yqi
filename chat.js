@@ -22,7 +22,7 @@ window.YQCHAT = {setToken: function(t, k){ setToken(t, k); },
   people: function(){ return PEOPLE; }, setDark: function(v){ DARK = !!v; try{ var p = $("ycP"); if(p){ p.classList.toggle("dk", DARK); var w = $("ycW"); if(w) w.removeAttribute("data-v"); if(p.classList.contains("on")) paint(true); } }catch(e){} },
   postTo: function(cid, t){ var c = CHATS[cid]; if(!c || !MY) return Promise.resolve(false); var m = {k: "text", t: String(t).slice(0, 5000), by: MY, at: now()}, ref = FS.collection("chats").doc(cid).collection("m").doc(), u = {at: m.at, last: {t: m.t.slice(0, 120), by: MY, at: m.at, k: "text"}}; u["rd." + MY] = m.at; (c.members || []).forEach(function(x){ if(x !== MY) u["n." + x] = FV.increment(1); });
   return ref.set(m).then(function(){ return FS.collection("chats").doc(cid).update(u); }).then(function(){ pushNote(c, m.t.slice(0, 120)); return true; }).catch(function(){ return false; }); }, start: start, close: function(){ try{ closePanel(); }catch(e){} }, openProfile: function(){ try{ openPanel(); setTimeout(function(){ go("profile", {}); }, 60); }catch(e){} }, // My account on the home page: the same profile and photo as the chat
-  me: function(){ return ME; }, saveMe: meSave2, setPhoto: function(file, nm){ return (ME ? Promise.resolve() : meSave2({name: nm})).then(function(){ return cropUpload(file, "photo"); }).then(function(a){ if(!panelOpen()){ BK.killTag("chat"); BK.purge(); } return mePut({pt: a[0] ? a[0].u : "", ph: a[1].id}); }); }, rmPhoto: function(){ return mePut({pt: "", ph: ""}); }, openStaff: function(){ try{ openPanel(); setTimeout(function(){ go("staff", {}); }, 60); }catch(e){} }, fileUrl: function(id){ return fileUrl(id); }, putFile: function(f, n){ return putFile(f, n); }, fileFlush: function(id, ct){ return fileFlush(id, ct); }, refresh: function(){ var w = $("ycW"); if(w && VIEW !== "profile" && VIEW !== "tasknew") w.removeAttribute("data-v"); repaint(); }};
+  me: function(){ return ME; }, saveMe: meSave2, setPhoto: function(file, nm){ return (ME ? Promise.resolve() : meSave2({name: nm})).then(function(){ return cropUpload(file, "photo"); }).then(function(a){ if(!panelOpen()){ BK.killTag("chat"); BK.purge(); } return mePut({pt: a[0] ? a[0].u : "", ph: a[1].id}); }); }, rmPhoto: function(){ return mePut({pt: "", ph: ""}); }, openStaff: function(){ try{ openPanel(); setTimeout(function(){ go("staff", {}); }, 60); }catch(e){} }, fileUrl: function(id){ return fileUrl(id); }, putFile: function(f, n){ return putFile(f, n); }, fileFlush: function(id, ct){ return fileFlush(id, ct); }, photoOf: function(em, nm){ return photoOf(em, nm); }, refresh: function(){ var w = $("ycW"); if(w && VIEW !== "profile" && VIEW !== "tasknew") w.removeAttribute("data-v"); repaint(); }};
 
 // ---------- helpers ----------
 function $(id){ return document.getElementById(id); }
@@ -61,6 +61,14 @@ function lastSeen(p){ if(!p || !p.at) return ""; if(isOn(p)) return "online"; re
 function avImg(name, key, size, ph, on, ring){
   size = size || 44; var st = 'width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .38) + 'px;background:' + (ph ? "#dfe8d4" : colorOf(key || name));
   return '<span class="ycAv' + (ring ? " ycRing " + ring : "") + '" style="' + st + '">' + (ph ? '<img src="' + ph + '" alt="">' : esc(initials(name))) + (on ? '<i class="ycOn"></i>' : '') + '</span>'; }
+// 25 Dec 2026: the profile photo of a person, for the QA part of YQI (same photo as the chat and the main page). By e-mail, else by a name only one person has.
+var PHI = null, PHP = null, PHF = 0;
+function phKey(n){ return String(n || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+function phIndex(){ if(PHI && PHP === PEOPLE) return PHI; var e = {}, n = {}; Object.keys(PEOPLE).forEach(function(u){ var p = PEOPLE[u]; if(!p) return; if(p.email && p.pt) e[String(p.email).toLowerCase()] = p.pt; var k = phKey(p.name); if(k) (n[k] = n[k] || []).push(p.pt || ""); }); PHI = {e: e, n: n}; PHP = PEOPLE; return PHI; }
+function phTell(){ PHI = null; try{ window.dispatchEvent(new Event("yqpeople")); }catch(e){} }
+function photoOf(em, nm){ em = String(em || "").toLowerCase(); if(ME && ME.pt && ((em && em === EMAIL) || (!em && phKey(nm) && phKey(nm) === phKey(ME.name)))) return ME.pt;
+  if(!LIVE && FS && !PHF && Date.now() - (+lsGet("yqc_pha") || 0) > 432e5){ PHF = 1; setTimeout(function(){ if(LIVE) return; FS.collection("people").get().then(function(q){ var P = Object.assign({}, PEOPLE); q.docs.forEach(function(d){ P[d.id] = d.data(); }); PEOPLE = P; lsSet("yqc_pha", String(Date.now())); try{ saveSoon(); }catch(e){} phTell(); }).catch(function(){}); }, 8000); }
+  var x = phIndex(); if(em && x.e[em]) return x.e[em]; var L = x.n[phKey(nm)]; return L && L.length === 1 ? L[0] : ""; }
 function avU(uid, size, on){ var p = person(uid); return avImg(p ? p.name : "?", uid, size, p && p.pt, on && isOn(p), isMg(uid) ? "gold" : custOf(uid) ? "cust" : ""); }
 // ---------- verified ticks: blue = profile complete, green = active member, gold = management, purple = customer ----------
 var LV = {m: {}, mg: [], cu: {}, rj: {}}, LVOK = false, LVJS = "";
@@ -244,7 +252,7 @@ var LIVE = false;
 function live(){
   if(LIVE) return; LIVE = true; lvLoad(); setTimeout(markDay, 4000);
   presence(); setInterval(presence, 60000); document.addEventListener("visibilitychange", function(){ if(!document.hidden){ presence(); if(OPEN && VIEW === "chat") readNow(OPEN); } });
-  FS.collection("people").onSnapshot(function(q){ var P = {}; q.docs.forEach(function(d){ P[d.id] = d.data(); }); PEOPLE = P; if(PEOPLE[MY]) ME = PEOPLE[MY]; saveSoon(); repaint(); if(window.yqMeOn) yqMeOn(); }, function(){});
+  FS.collection("people").onSnapshot(function(q){ var P = {}; q.docs.forEach(function(d){ P[d.id] = d.data(); }); PEOPLE = P; if(PEOPLE[MY]) ME = PEOPLE[MY]; saveSoon(); repaint(); if(window.yqMeOn) yqMeOn(); phTell(); }, function(){});
   FS.collection("chats").where("members", "array-contains", MY).onSnapshot(function(q){
     var old = CHATS; CHATS = {}; q.docs.forEach(function(d){ var c = d.data(); c.id = d.id; CHATS[d.id] = c; });
     if(!firstChats) Object.keys(CHATS).forEach(function(id){ var c = CHATS[id], o2 = old[id], l = c.last; if(!l || l.by === MY || l.k === "sys") return; if(o2 && o2.last && o2.last.at >= l.at) return; if(OPEN === id && panelOpen() && !document.hidden) return; if(c.mu && c.mu[MY]) return; notifyMsg(c); });
