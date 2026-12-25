@@ -1120,7 +1120,7 @@ function homeCss(){
   "#yqHome.dk .bar{background:#3a2422}#yqHome.dk .pl.pass{background:#1f3a17;color:#a6dd5e}#yqHome.dk .pl.fail{background:#3d1d1a;color:#ff8a7a}#yqHome.dk .pl.pend{background:#3a2e12;color:#f2c94c}#yqHome.dk .hok{color:#8fd14f}#yqHome.dk .hbad{color:#ff8a7a}#yqHome.dk select,#yqHome.dk input{color-scheme:dark}#yqHome.dk .tl select{background:#0f190e;color:#e3eedb;border-color:#2e4527}",
   "#yqCP.dk{background:#131f12;color:#e3eedb;border-color:#24361f}#yqCP.dk input{background:#0f190e;color:#e3eedb;border-color:#2e4527}",
   "@media(max-width:1100px){#yqHome .kp{grid-template-columns:repeat(3,1fr)}}@media(max-width:980px){#yqHome .tiles{grid-template-columns:1fr}#yqHome .g2{grid-template-columns:1fr}#yqHome .big{grid-template-columns:repeat(2,1fr)}}",
-  "@media(max-width:700px){#yqHome .hero{padding:18px 16px;border-radius:18px}#yqHome h1{font-size:25px}#yqHome .ring,#yqHome .ring svg{width:130px;height:130px}#yqHome .ring .c b{font-size:26px}#yqHome .kp{grid-template-columns:repeat(2,1fr)}#yqHome .hide-m{display:none}#yqHome .big b{font-size:22px}#yqHome .rleg{min-width:0;flex:1}}",
+  "@media(max-width:700px){#yqHome .hero{padding:18px 16px;border-radius:18px}#yqHome h1{font-size:25px}#yqHome .ring,#yqHome .ring svg{width:130px;height:130px}#yqHome .ring .c b{font-size:26px}#yqHome .kp{grid-template-columns:repeat(2,1fr)}#yqHome .hide-m{display:none}#yqHome .big b{font-size:22px}#yqHome .rleg{min-width:130px;flex:1}}",
   "@media(max-width:700px){#yqHome .hero{padding:12px 12px 12px}#yqHome h1{font-size:21px}#yqHome .big{grid-template-columns:repeat(2,1fr);gap:8px}#yqHome .big b{font-size:18px}#yqHome .big div{padding:7px 10px}#yqHome .ring,#yqHome .ring svg{width:100px;height:100px}#yqHome .ring .c b{font-size:20px}#yqHome .chips label{margin-left:0}#yqHome .chips input{max-width:130px}#yqHome .k b{font-size:18px}#yqHome .kp{gap:8px}}"
   ].join("");
   document.head.appendChild(st);
@@ -1643,7 +1643,7 @@ function countUp(h){
   var fin = function(){ els.forEach(function(el){ el.textContent = el.dataset.cnt + (el.dataset.suf || ""); }); };
   if(document.hidden) return fin(); // a hidden tab gets no animation frames: the numbers would stop half-way
   var t0 = performance.now(), D = 900, stop = false; setTimeout(function(){ stop = true; fin(); }, D + 100);
-  (function f(t){ if(stop) return; var k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); els.forEach(function(el){ var v = +el.dataset.cnt, dec = el.dataset.dec ? +el.dataset.dec : (String(el.dataset.cnt).indexOf(".") >= 0 ? 1 : 0); el.textContent = (v * e).toFixed(dec) + (el.dataset.suf || ""); }); if(k < 1) requestAnimationFrame(f); else fin(); })(t0);
+  (function f(t){ if(stop) return; var k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - k, 3); els.forEach(function(el){ var v = +el.dataset.cnt, dec = el.dataset.dec ? +el.dataset.dec : (String(el.dataset.cnt).indexOf(".") >= 0 ? 1 : 0); el.textContent = (v * e).toFixed(dec) + (el.dataset.suf || ""); }); if(k < 1) requestAnimationFrame(f); else fin(); })(t0);
 }
 function topDef(done, IR){
   var m = {};
@@ -4222,7 +4222,7 @@ function cdView(name){ var cn = canonC(name), B = cdBrand(cn), old = $("yqCD"); 
   }
   function cdEditOff(){ CEDIT = false; var bar = $("cdEdBar"); if(bar) bar.remove(); O.classList.remove("cdedit"); draw(); }
   draw(); }
-function cdAnim(O){ if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; O.querySelectorAll(".hb [data-cnt]").forEach(function(el){ var to = parseFloat(el.dataset.cnt); if(isNaN(to)) return; var dec = +el.dataset.dec || 0, suf = el.dataset.suf || "", t0 = performance.now(); (function f(t){ var k = Math.min(1, (t - t0) / 900), e = 1 - Math.pow(1 - k, 3), v = to * e; el.textContent = (dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US")) + suf; if(k < 1) requestAnimationFrame(f); })(t0); }); }
+function cdAnim(O){ if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return; O.querySelectorAll(".hb [data-cnt]").forEach(function(el){ var to = parseFloat(el.dataset.cnt); if(isNaN(to)) return; var dec = +el.dataset.dec || 0, suf = el.dataset.suf || "", t0 = performance.now(), tok = el.__t = (el.__t || 0) + 1, out = function(v){ el.textContent = (dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US")) + suf; }; if(document.hidden) return out(to); setTimeout(function(){ if(el.__t === tok){ el.__t++; out(to); } }, 1000); (function f(t){ if(el.__t !== tok) return; var k = Math.max(0, Math.min(1, (t - t0) / 900)), e = 1 - Math.pow(1 - k, 3); out(to * e); if(k < 1) requestAnimationFrame(f); })(t0); }); }
 // customer inspection log (one row per inspection, defect names in the rows under it) → Inspection Summary; existing inspections only get their missing YTM / defects
 function cdUpload(file, cn){ if(!ISED) return Promise.resolve("Only people with edit access can upload.");
   return needXlsx().then(function(X){ return file.arrayBuffer().then(function(ab){ return X.read(ab, {type: "array", cellDates: true}); }); }).then(function(wb){
@@ -5029,7 +5029,7 @@ var IVCSS = ".ivX{--pn:#fff;--pn2:#f7faf4;--bd:#dde5d6;--tx:#15200f;--mu:#5d6d55
 function ivCss(){ trCss(); friCss(); if(!$("yqIvCss")){ var s = document.createElement("style"); s.id = "yqIvCss"; s.textContent = IVCSS; document.head.appendChild(s); } }
 var IVS = {none: ["No internal inspection", "var(--r)"], less: ["Offered less than shipped", "var(--a)"], fail: ["Loaded after a fail", "var(--r)"], ok: ["Covered", "var(--g)"]};
 function ivPill(s){ var v = IVS[s]; return v ? '<span class="ivP" style="color:' + v[1] + ';background:color-mix(in srgb,' + v[1] + ' 13%,transparent)">' + v[0] + '</span>' : '<span class="ivMu">Not loaded</span>'; }
-function ivCount(el, to, suf){ var t0 = performance.now(); (function f(t){ var p = Math.min(1, (t - t0) / 900); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString("en-US") + (suf || ""); if(p < 1) requestAnimationFrame(f); })(t0); }
+function ivCount(el, to, suf){ var t0 = performance.now(); setTimeout(function(){ el.textContent = Math.round(to).toLocaleString("en-US") + (suf || ""); }, 1000); (function f(t){ var p = document.hidden ? 1 : Math.max(0, Math.min(1, (t - t0) / 900)); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString("en-US") + (suf || ""); if(p < 1) requestAnimationFrame(f); })(t0); }
 function ivAnim(B){ setTimeout(function(){ B.querySelectorAll("[data-w]").forEach(function(i){ i.style.width = i.dataset.w + "%"; }); B.querySelectorAll("[data-off]").forEach(function(c){ c.style.strokeDashoffset = c.dataset.off; }); B.querySelectorAll("[data-cnt]").forEach(function(b){ ivCount(b, +b.dataset.cnt, b.dataset.suf || ""); }); }, 60); }
 function ivD(d){ return d ? dmy(d) : "—"; }
 function ivLoad(){ var ext = window.__wlExt || !window.YQJDATA ? Promise.resolve() : Promise.resolve(window.YQJDATA()).then(function(d){ if(d && d.ext && d.ext.length){ window.__wlExt = d.ext; try{ WL_LEARN = null; }catch(e){} } }).catch(function(){}); return Promise.all([olLoad(), friLoad(false, true), ldLoad(), QIL ? Promise.resolve(QIL) : (typeof qiLoad === "function" ? qiLoad() : Promise.resolve()), ext]); }
@@ -5205,7 +5205,7 @@ var SMCSS = ".smS{background:var(--pn);border:1px solid var(--bd);border-radius:
   "@media(max-width:1100px){.smG{grid-template-columns:1fr}}@media(max-width:640px){.smS,.smP{padding:16px 14px}.smBig b{font-size:46px}.smLo{grid-template-columns:44px minmax(0,1fr) auto}.smMi{display:none}.smV button span{display:none}.smCu{grid-template-columns:minmax(0,1fr) 70px 32px}.smFind{flex:1 1 100%;order:9}.smFind input{width:100%}}@media(prefers-reduced-motion:reduce){.smS *,.smG *{transition:none!important;animation:none!important}}";
 var SMB = [["Ready for customer", "var(--g)"], ["Partial FRI", "#8a6100"], ["Full FRI", "#a9480a"], ["Hold and re-inspect", "var(--r)"], ["Too few checks", "#5f6c80"]];
 function smCol(h){ return h >= 85 ? "var(--g)" : h >= 70 ? "var(--o1)" : h >= 55 ? "var(--o2)" : "var(--r)"; }
-function smCount(el, to){ if(!el) return; var t0 = performance.now(), rd = matchMedia("(prefers-reduced-motion: reduce)").matches; (function f(t){ var p = rd ? 1 : Math.min(1, (t - t0) / 1000); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if(p < 1) requestAnimationFrame(f); })(t0); }
+function smCount(el, to){ if(!el) return; var t0 = performance.now(), rd = matchMedia("(prefers-reduced-motion: reduce)").matches; (function f(t){ var p = rd || document.hidden ? 1 : Math.max(0, Math.min(1, (t - t0) / 1000)); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if(p < 1) requestAnimationFrame(f); })(t0); }
 function hlMetroFill(o){ var X = o.querySelector(".mtX"); if(!X) return; try{ if(typeof isQcOnly === "function" && (isQcOnly() || isSomosOnly())) return; }catch(e){}
   if(!$("yqSmFont")){ var lk = document.createElement("link"); lk.id = "yqSmFont"; lk.rel = "stylesheet"; lk.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap"; document.head.appendChild(lk); } if(!$("yqSmCss")){ var s0 = document.createElement("style"); s0.id = "yqSmCss"; s0.textContent = SMCSS; document.head.appendChild(s0); } ivCss();
   var lg = X.querySelector(".mtLogo"); if(lg && !lg.classList.contains("smLogo") && window.YQ_LOGO_Q){ lg.classList.add("smLogo"); lg.innerHTML = YQ_LOGO_Q; }
@@ -7840,7 +7840,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261225-131444", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261225-131932", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

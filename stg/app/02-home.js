@@ -194,7 +194,7 @@ function homeCss(){
   "#yqHome.dk .bar{background:#3a2422}#yqHome.dk .pl.pass{background:#1f3a17;color:#a6dd5e}#yqHome.dk .pl.fail{background:#3d1d1a;color:#ff8a7a}#yqHome.dk .pl.pend{background:#3a2e12;color:#f2c94c}#yqHome.dk .hok{color:#8fd14f}#yqHome.dk .hbad{color:#ff8a7a}#yqHome.dk select,#yqHome.dk input{color-scheme:dark}#yqHome.dk .tl select{background:#0f190e;color:#e3eedb;border-color:#2e4527}",
   "#yqCP.dk{background:#131f12;color:#e3eedb;border-color:#24361f}#yqCP.dk input{background:#0f190e;color:#e3eedb;border-color:#2e4527}",
   "@media(max-width:1100px){#yqHome .kp{grid-template-columns:repeat(3,1fr)}}@media(max-width:980px){#yqHome .tiles{grid-template-columns:1fr}#yqHome .g2{grid-template-columns:1fr}#yqHome .big{grid-template-columns:repeat(2,1fr)}}",
-  "@media(max-width:700px){#yqHome .hero{padding:18px 16px;border-radius:18px}#yqHome h1{font-size:25px}#yqHome .ring,#yqHome .ring svg{width:130px;height:130px}#yqHome .ring .c b{font-size:26px}#yqHome .kp{grid-template-columns:repeat(2,1fr)}#yqHome .hide-m{display:none}#yqHome .big b{font-size:22px}#yqHome .rleg{min-width:0;flex:1}}",
+  "@media(max-width:700px){#yqHome .hero{padding:18px 16px;border-radius:18px}#yqHome h1{font-size:25px}#yqHome .ring,#yqHome .ring svg{width:130px;height:130px}#yqHome .ring .c b{font-size:26px}#yqHome .kp{grid-template-columns:repeat(2,1fr)}#yqHome .hide-m{display:none}#yqHome .big b{font-size:22px}#yqHome .rleg{min-width:130px;flex:1}}",
   "@media(max-width:700px){#yqHome .hero{padding:12px 12px 12px}#yqHome h1{font-size:21px}#yqHome .big{grid-template-columns:repeat(2,1fr);gap:8px}#yqHome .big b{font-size:18px}#yqHome .big div{padding:7px 10px}#yqHome .ring,#yqHome .ring svg{width:100px;height:100px}#yqHome .ring .c b{font-size:20px}#yqHome .chips label{margin-left:0}#yqHome .chips input{max-width:130px}#yqHome .k b{font-size:18px}#yqHome .kp{gap:8px}}"
   ].join("");
   document.head.appendChild(st);
@@ -717,7 +717,7 @@ function countUp(h){
   var fin = function(){ els.forEach(function(el){ el.textContent = el.dataset.cnt + (el.dataset.suf || ""); }); };
   if(document.hidden) return fin(); // a hidden tab gets no animation frames: the numbers would stop half-way
   var t0 = performance.now(), D = 900, stop = false; setTimeout(function(){ stop = true; fin(); }, D + 100);
-  (function f(t){ if(stop) return; var k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3); els.forEach(function(el){ var v = +el.dataset.cnt, dec = el.dataset.dec ? +el.dataset.dec : (String(el.dataset.cnt).indexOf(".") >= 0 ? 1 : 0); el.textContent = (v * e).toFixed(dec) + (el.dataset.suf || ""); }); if(k < 1) requestAnimationFrame(f); else fin(); })(t0);
+  (function f(t){ if(stop) return; var k = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - k, 3); els.forEach(function(el){ var v = +el.dataset.cnt, dec = el.dataset.dec ? +el.dataset.dec : (String(el.dataset.cnt).indexOf(".") >= 0 ? 1 : 0); el.textContent = (v * e).toFixed(dec) + (el.dataset.suf || ""); }); if(k < 1) requestAnimationFrame(f); else fin(); })(t0);
 }
 function topDef(done, IR){
   var m = {};
