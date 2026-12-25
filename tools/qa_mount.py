@@ -106,7 +106,6 @@ js = must(js, '<img src="/qa/icon-l2-96.png" width="46" height="46" alt="YQI Ins
 js = js.replace('src="/qa/icon-l2-96.png"', 'src="icon-192.png"').replace('src="/qa/mark-dark.png"', 'src="icon-192.png"')
 
 # the app is English; only the Guide has a language button (English, Roman Urdu and 19 more, texts from /api/gt)
-js = must(js, "<th>Check kiya</th>", "<th>Check</th>")
 js = must(js, "L2=a=>Array.isArray(a)?a[LG()==='ur'&&/^#guide/.test(location.hash||'')?1:0]:a;", "GTM={},gdOn=()=>S.gdl||/^#guide/.test(location.hash||''),L2=a=>{const p=Array.isArray(a),e=p?a[0]:a;if(!gdOn())return e;const l=LG();return l==='en'?e:l==='ur'?(p?a[1]:e):(GTM[l]||{})[e]||e};")
 i = js.index("const langB=()=>"); k = js.index("\n", i)
 js = js[:i] + """const langB=()=>{if(!gdOn())return'';const L=window.YQGTL?YQGTL():[['en','English'],['ur','Roman Urdu']],l=LG();return`<label class="nxgl"><span aria-hidden="true">🌐</span><select data-glang aria-label="Language of the guide">${L.map(([a,b])=>`<option value="${a}"${a===l?' selected':''}>${b}</option>`).join('')}</select></label>${S.glm?`<span class="muted" role="status">${esc(S.glm)}</span>`:''}`};
@@ -139,13 +138,11 @@ js = must(js, "<td>${i.rel&&!i.rel.cancel?esc(i.rel.no):'—'}</td>", "<td>${i.r
 # the screens redraw as that role, nothing is saved, and Close puts back exactly what was there before
 js = must(js, """ if(d.vasx!==undefined){const o=document.getElementById('vasov');if(o)o.remove();document.body.style.overflow='';return}
  if(d.vas){const k=d.vas,r=ROLES[k]||{},mob=!!r.field;const o=document.createElement('div');o.id='vasov';o.innerHTML=`<div class="vas-bar"><b>Preview as ${esc(r.name||k)}</b><span>${mob?'📱 Phone view':'💻 PC view'} · your own data · nothing you do here is saved</span><button type="button" class="btn sm" data-vasx>Close preview</button></div><div class="vas-st ${mob?'mob':''}"><iframe title="Preview as ${esc(r.name||k)}" src="/qa/?vas=${encodeURIComponent(k)}#${mob?'mobile':'dashboard'}"></iframe></div>`;document.body.appendChild(o);document.body.style.overflow='hidden'}},true);""",
- """ if(d.vasx!==undefined){vasEnd();return}
- if(d.vas){vasStart(d.vas)}},true);""")
+ """ if(d.vasx!==undefined){vasEnd();return}  if(d.vas){vasStart(d.vas)}},true);""")
 js = must(js, """function vasApply(){if(!VASQ||!ME||window.top===window)return;if(!VAS){if(ME.role!=='admin'||!ROLES[VASQ])return;VAS=VASQ;VAM=!!ROLES[VAS].field;document.body.classList.add('vas')}if(ME.role!==VAS)ME={...ME,role:VAS}}
 const _render86=render;render=function(){try{vasApply()}catch(e){}return _render86.apply(this,arguments)};""",
- """let VAS0=null;
-function vasStart(k){if(VAS||!ME||ME.role!=='admin'||!ROLES[k])return;const r=ROLES[k]||{};VAS0={ME,h:location.hash,D:JSON.stringify({INS,CAPAS,POS,X,USERS})};VAS=k;VAM=!!r.field;ME={...ME,role:k};_yqR.classList.add('vas');_yqR.classList.toggle('vasm',VAM);
- const o=document.createElement('div');o.id='vasov';o.innerHTML=`<b>Preview as ${esc(r.name||k)}</b><span>${VAM?'📱 Phone view':'💻 PC view'} · your own data · nothing you do here is saved</span><button type="button" class="btn sm" data-vasx>Close preview</button>`;_yqR.prepend(o);location.hash=VAM?'#mobile':'#dashboard';render()}
+ """let VAS0=null; /* 24 Dec 2026: Preview as a role happens right here inside YQI (no frame): the screens redraw as that role, nothing is saved, Close puts back exactly what was there */
+function vasStart(k){if(VAS||!ME||ME.role!=='admin'||!ROLES[k])return;const r=ROLES[k]||{};VAS0={ME,h:location.hash,D:JSON.stringify({INS,CAPAS,POS,X,USERS})};VAS=k;VAM=!!r.field;ME={...ME,role:k};_yqR.classList.add('vas');_yqR.classList.toggle('vasm',VAM);const o=document.createElement('div');o.id='vasov';o.innerHTML=`<b>Preview as ${esc(r.name||k)}</b><span>${VAM?'📱 Phone view':'💻 PC view'} · your own data · nothing you do here is saved</span><button type="button" class="btn sm" data-vasx>Close preview</button>`;_yqR.prepend(o);location.hash=VAM?'#mobile':'#dashboard';render()}
 function vasEnd(){if(!VAS0)return;const o=document.getElementById('vasov');if(o)o.remove();const d=JSON.parse(VAS0.D);INS=d.INS;CAPAS=d.CAPAS;POS=d.POS;X=d.X;USERS=d.USERS;ME=VAS0.ME;const h=VAS0.h;VAS0=null;VAS='';VAM=false;_yqR.classList.remove('vas','vasm');location.hash=h||'#dashboard';render()}""")
 js = must(js, "const $=s=>document.querySelector(s);", "const $=s=>_yqR.querySelector(s);")
 js = js.replace("document.getElementById(", "_yqID(")
@@ -160,6 +157,9 @@ js = js.replace("document.title=", "_yqZ.title=")
 js = js.replace("document.addEventListener(", "_yqON(")
 js = js.replace("document.activeElement", "(_yqSR.activeElement||document.activeElement)")
 js = must(js, "l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.appendChild(l);", "l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';_yqSR.appendChild(l);")
+# 23 Dec 2026, Label check v2: the reader lcx.js is found from the main page's <script src=qa1.js> and its CSS id is looked up in the page
+js = must(js, "const me=_yqR.querySelector('script[src*=\"qa1.js\"]')", "const me=document.querySelector('script[src*=\"qa1.js\"]')")
+js = must(js, "const lxCss=()=>{if(_yqID('lxcss'))return;", "const lxCss=()=>{if(document.getElementById('lxcss'))return;")
 left = [k for k in ("document.addEventListener", "window.addEventListener('hashchange'", "localStorage.getItem('yqiTok')") if k in js]
 if left: raise SystemExit("qa_mount: still there: %r" % left)
 
@@ -190,7 +190,9 @@ V.login=m=>'<div class="card" style="margin:24px;text-align:center">'+(m?esc(m):
 _yqO.setToken=t=>{TOKEN=t};_yqO.go=h=>{location.hash=h};_yqO.render=()=>render();_yqO.hash=()=>_yqH;
 _yqO.reboot=async()=>{try{const b=await api('/boot');SYNC.online=true;SYNC.err='';loadData(b,true);await saveCache();startApp();flush()}catch(e){SYNC.online=false;paintSync()}};
 _yqO.stop=()=>{for(const [on,t,g,o] of _yqOFF)on.removeEventListener(t,g,o)};
-_yqO.data=()=>({me:ME,ins:INS.filter(i=>!i.deleted),roles:ROLES,online:SYNC.online,pending:SYNC.pending||0,can:{bc:!!ME&&apBC(),rp:!!ME&&apRP(),prod:!!ME&&apProd()},types:TYPES,role:ME?roleName(ME.role):''});
+/* 25 Dec 2026: changes and label checks on this device not sent yet, for the host's Sign out warning */
+_yqO.unsent=()=>(OUT.length||0)+(LXQ.length||0);
+_yqO.data=()=>({me:ME,ins:INS.filter(i=>!i.deleted),roles:ROLES,online:SYNC.online,pending:SYNC.pending||0,can:{bc:!!ME&&apBC(),rp:!!ME&&apRP(),prod:!!ME&&apProd(),sha:isLeadMe(),shT:isLeadMe()?shTodayN():0},types:TYPES,role:ME?roleName(ME.role):''});
 _yqO.start=id=>{const i=byId(id);if(!i||!ME)return;S.m=S.m||{scr:'list',tab:'jobs',user:ME.name,range:'week'};if(['Assigned','Released'].includes(i.status)){if(!i.data.cqp)i.data.cqp=cqpLive(i);i.status='In progress';i.log.push(['Started on mobile',ds(today)])}S.run=i.id;S.step=0;S.m.scr='run';S.m.tab='jobs';trackStart(i);if(_yqH!=='#mobile')location.hash='#mobile';else render()};
 _yqO.list=()=>{if(S.m){S.m.scr='list';S.m.tab='jobs'}if(_yqH!=='#mobile')location.hash='#mobile';else render()};
 _yqO.sync=()=>{try{flush();pull()}catch(e){}};
@@ -225,7 +227,7 @@ css = re.sub(r'"Instrument Sans"', "Manrope", css)
 css = css.replace("url(/qa/mark-light.png)", "url(icon-192.png)").replace("url(/qa/mark-dark.png)", "url(icon-192.png)").replace("url(/qa/icon-l2-96.png)", "url(icon-192.png)")
 css = css.replace("background-image:radial-gradient(900px 500px at 100% -10%,", "background-image:none;--qa-bg0:radial-gradient(900px 500px at 100% -10%,")
 # preview-as is now a bar at the top of the QA screens (it was a dark cover with a frame)
-css += ".yqa #vasov{position:sticky;top:0;z-index:40;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:9px 14px;background:#fff3d6;color:#5a4100;border-bottom:1px solid #f0d58a;font-size:13px}.yqa #vasov span{opacity:.85}.yqa #vasov .btn{margin-left:auto}.yqa.vasm #view{max-width:440px;margin:0 auto}"
+css = must(css, ".yqa #vasov{position:fixed;inset:0;z-index:9999;background:rgba(10,20,15,.72);display:flex;flex-direction:column}", ".yqa #vasov{position:sticky;top:0;z-index:40;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:9px 14px;background:#fff3d6;color:#5a4100;border-bottom:1px solid #f0d58a;font-size:13px}.yqa #vasov span{opacity:.85}.yqa #vasov .btn{margin-left:auto}.yqa.vasm #view{max-width:440px;margin:0 auto}")
 # the keyframe names are global: rename where the app sets them from script too
 for k in kf:
     body = re.sub(r"(animation(?:Name)?\s*[:=]\s*['\"`][^'\"`]*?)(?<![\w-])%s(?![\w-])" % re.escape(k), r"\1qa-" + k, body)

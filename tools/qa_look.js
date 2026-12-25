@@ -180,7 +180,7 @@ V.dashboard=()=>{if(can('orders')||can('assign'))nxOl();const L=nxLive(),td=ds(n
   d:['Passed, goods to release','The release note with QR is made by itself for FRI, Re-FRI and Pre-final (PFRI). The warehouse receives against it.',rl.slice(0,n).map(i=>nxRow(nxAv(i.client),nxOpen(i),`${nxItx(i)} · passed ${nxDay(insDay(i)).toLowerCase()} · ${esc(i.inspector||'')}`,`<a class="btn" href="#rel-${encodeURIComponent(i.id)}">Release note</a>`)).join('')+more(rl)]};
  const dn=L.filter(i=>i.status==='Completed'&&insDay(i)>=from),D={};dn.forEach(i=>defsOf(i).forEach(d=>{const k=d.name;D[k]=D[k]||[0,d.lvl];D[k][0]+=+d.qty||0}));const dt=Object.entries(D).sort((a,b)=>b[1][0]-a[1][0]).slice(0,5),mx=dt.length?dt[0][1][0]:1;
  const F={};dn.forEach(i=>{const k=i.offer&&i.offer.floor||i.fac||'—';(F[k]=F[k]||[]).push(i)});const ft=Object.entries(F).sort((a,b)=>b[1].length-a[1].length).slice(0,6);
- const ns=ru.filter(i=>i.status!=='In progress'&&(i.date<td||(i.date===td&&i.asg&&Date.now()-i.asg.at>72e5))).slice(0,4),ms=NTF.list.slice(0,4);
+ const ns=ru.filter(i=>i.status!=='In progress'&&(i.date<td||(i.date===td&&i.asg&&Date.now()-i.asg.at>72e5))).slice(0,4),ms=NTF.list.filter(ntfLive).slice(0,4);
  return tsSum(INS.filter(i=>!i.deleted&&!i.dummy&&i.status!=='Draft'&&!(TYPES[i.type]||{}).acc),C)+`<div class="nxcs">${C.map(([k,c,ico,v,t,d])=>`<button type="button" class="nxk ${z===k?'on':''}" data-nxz="${k}" aria-pressed="${z===k}" style="--c:${c}"><span class="ico">${nxIc(ico)}</span><b>${t}</b><small>${d}</small><em>${v}</em></button>`).join('')}</div>
  <div class="nx2"><div><section class="card"><h2>${LS[z][0]}</h2><p class="muted">${LS[z][1]}</p>${LS[z][2]||'<p class="empty">All done here.</p>'}</section>
  ${ft.length?`<section class="card"><h2>Floors, last 30 days</h2><div class="nxfl">${ft.map(([f,A])=>{const p=A.filter(i=>nxRes(i)==='Pass').length;return`<button type="button" class="nxfb" data-nxr="${esc('f|'+f)}"><span class="row" style="justify-content:space-between"><b>${esc(f)}</b><b style="color:var(--${p/A.length<.85?'fail':'pass'})">${Math.round(p/A.length*100)}%</b></span><span class="nxd" aria-hidden="true">${A.sort((a,b)=>(a.done||0)-(b.done||0)).slice(-14).map(i=>`<i class="${nxRes(i)==='Pass'?'':'f'}"></i>`).join('')}</span><small class="muted">${A.length} done, ${A.length-p} failed</small></button>`}).join('')}</div></section>`:''}</div>
@@ -575,88 +575,6 @@ _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-nxax]');if(b
 const cnFl=f=>{f=String(f||'').toUpperCase();const um=f.match(/YTM\s*-?\s*(\d+)/)||f.match(/UNIT\s*(\d+)/),u=um?um[1]:'X',b=(f.match(/[-\s]([A-G])\s*$/)||f.match(/\d([A-G])\b/)||[])[1]||'X',l=/GROUND|MULTI/.test(f)?'0':/FIRST/.test(f)?'1':/SECOND/.test(f)?'2':/THIRD/.test(f)?'3':/FOURTH/.test(f)?'4':/SAMPLE/.test(f)?'S':'X';return u+'-'+b+'-'+l};
 caseNo=function(type,po,date,fac){const p=(typeof POS!=='undefined'&&POS.find(x=>x.po===po))||{},cl=String(p.client||''),f=fac||p.fac||'',dt=/^\d{4}-\d\d/.test(String(date||''))?String(date):new Date().toISOString().slice(0,10),ym=dt.slice(0,7),cc=((CFG().custCodes||{})[cl.toLowerCase().trim()])||cl.toUpperCase().replace(/[^A-Z]/g,'').slice(0,3)||'XXX',L=INS.filter(i=>!i.deleted&&String(i.date||'').slice(0,7)===ym&&(i.fac||'')===f),p2=n=>String(n).padStart(2,'0');return[String(type||'INS').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)||'INS',cc,cnFl(f),dt.slice(5,7)+dt.slice(2,4),p2(L.filter(i=>(i.client||'')===cl).length+1),p2(L.length+1)].join('-')};
 
-/* v1.90 · Label check by lists: read the text and the care symbols of both labels, then compare the two lists.
-   Where a thing sits on the label and how the photo looks do not matter, so an empty area is never a difference. */
-const lcTkOk=t=>/\d/.test(t)?t.length>=1:t.length>=3&&/[AEIOUY]/.test(t);
-const lcHay=R=>{const all=R.words.concat(R.raw||[]),H=lcK(all.map(w=>w.n).join('')+(R.lines||[]).map(l=>l.t).join('')),D=new Set();all.forEach(w=>{const k=lcK(w.n);if(k)D.add(k)});(R.lines||[]).forEach(l=>String(l.t||'').split(/\s+/).forEach(x=>{const k=lcK(x);if(k)D.add(k)}));return{H,D}};
-/* OCR mixes up O/0, I/1, S/5, B/8 inside words: read a word with more letters than digits as letters */
-const lcFix=t=>{const l=(t.match(/[A-Z]/g)||[]).length,d=(t.match(/\d/g)||[]).length;return d&&l>=2&&l>=d?t.replace(/0/g,'O').replace(/1/g,'I').replace(/5/g,'S').replace(/8/g,'B'):t};
-const lcHas=(t,Y)=>{const f=lcFix(t);if(f!==t)return lcFind(f,Y.H)||Y.D.has(t);return/\d/.test(t)?(Y.D.has(t)||(t.length>=4&&Y.H.includes(t))):lcFind(t,Y.H)};
-function lcTxtList(R,S){const inSym=w=>S.some(s=>s.sure&&lcIn(w.b,s.b));
- const W=R.words.filter(w=>(lcReal(w)||(w.c>=80&&w.n.length>=2))&&!inSym(w));
- return lcLines(W).map(g=>({t:g.w.map(w=>w.t).join(' ').replace(/\s+/g,' ').trim(),tk:g.w.map(w=>lcK(w.n)).filter(lcTkOk),b:g.b})).filter(l=>l.tk.length&&l.tk.some(x=>/[A-Z]{3}|\d{2}/.test(x)))}
-/* text: every sample line must be in the production text; every production line must be in the sample text */
-function lcTxtCmp(LA,LB,YA,YB){const out=[],usedB=new Set();
- const share=(a,b)=>a.tk.filter(t=>b.tk.some(u=>lcSame(t,u))).length;
- LA.forEach(a=>{const miss=a.tk.filter(t=>!lcHas(t,YB));if(!miss.length){out.push({st:'same',a});return}
-  let bj=-1,bs=0;LB.forEach((b,j)=>{if(usedB.has(j))return;const s=share(a,b);if(s>bs){bs=s;bj=j}});
-  const weak=!miss.some(t=>/\d/.test(t))&&miss.join('').length<=3&&a.tk.length>=3;
-  if(weak){out.push({st:'same',a,note:'Small reading doubt: '+miss.join(' ')});return}
-  if(bj>=0&&bs>=Math.max(1,Math.ceil(a.tk.length*.4))){usedB.add(bj);out.push({st:'changed',a,b:LB[bj],miss});return}
-  out.push({st:miss.length>=a.tk.length*.5?'missing':'changed',a,miss})});
- LB.forEach((b,j)=>{if(usedB.has(j))return;const ext=b.tk.filter(t=>!lcHas(t,YA)&&(/\d/.test(t)?t.length>=2:t.length>=4));if(!ext.length)return;
-  if(ext.length<2&&!ext.some(t=>/\d/.test(t)||t.length>=5))return;out.push({st:'extra',b,ext})});
- return out}
-/* symbols: the same name on both, or the same shape when the name is not sure */
-function lcSymCmp(SA,SB){const out=[],uB=new Set(),uA=new Set();
- SA.forEach((a,i)=>{if(!a.sure)return;const j=SB.findIndex((b,j)=>!uB.has(j)&&b.sure&&b.c===a.c&&b.k===a.k);if(j>=0){uA.add(i);uB.add(j);out.push({st:'same',a,b:SB[j]})}});
- SA.forEach((a,i)=>{if(uA.has(i))return;const j=SB.findIndex((b,j)=>!uB.has(j)&&symDist(a.bm,a.dt,b.bm,b.dt)<2.3&&!(a.sure&&b.sure&&(a.c!==b.c||a.k!==b.k)));if(j>=0){uA.add(i);uB.add(j);out.push({st:'same',a,b:SB[j]})}});
- SA.forEach((a,i)=>{if(uA.has(i))return;if(!a.sure){out.push({st:'eye',a});return}const j=SB.findIndex((b,j)=>!uB.has(j)&&b.sure&&b.c===a.c);if(j>=0){uB.add(j);out.push({st:'changed',a,b:SB[j]})}else out.push({st:'missing',a})});
- SB.forEach((b,j)=>{if(uB.has(j))return;out.push({st:b.sure?'extra':'eye',b})});
- return out}
-lcRun=async function(){const L=lcS();if(!L.A||!L.B){toast('Add the approved sample and the production photo');return}
- L.busy='Loading the text reader (first time needs internet)…';render();
- try{await lcWorker();L.busy='Reading the approved sample…';render();const A=await lcRead('A',L.A.c);L.busy='Reading the production label…';render();const B=await lcRead('B',L.B.c);
-  let SA=[],SB=[];if(L.type!=='brand'){L.busy='Finding care symbols…';render();try{SA=lcSymClean(symFind(A.g,A.words,A.raw),A.raw);SB=lcSymClean(symFind(B.g,B.words,B.raw),B.raw)}catch(e){console.warn(e)}}
-  L.busy='Comparing the two lists…';render();
-  const YA=lcHay(A),YB=lcHay(B),LA=lcTxtList(A,SA),LB=lcTxtList(B,SB),TX=lcTxtCmp(LA,LB,YA,YB),SY=L.type==='brand'?[]:lcSymCmp(SA,SB);
-  const cut=t=>t.length>140?t.slice(0,138)+'…':t,LN=[],bad=[],FM=[],good={A:[],B:[]};
-  TX.forEach(x=>{if(x.st==='same'){LN.push({st:'same',s:x.a.t,a:x.a.t,note:x.note||'',y:x.a.b.y0,ba:x.a.b,bb:null});good.A.push(x.a.b);return}
-   if(x.st==='missing'){LN.push({st:'missing',s:x.a.t,a:'',y:x.a.b.y0,ba:x.a.b,bb:null});bad.push({k:'missing',what:'Text',t:cut(x.a.t),ba:x.a.b,bb:null});return}
-   if(x.st==='changed'){const at=x.b?x.b.t:'';LN.push({st:'changed',s:x.a.t,a:at||x.a.t,note:x.miss&&x.miss.length?'Not found on the label: '+x.miss.join(' '):'',y:x.a.b.y0,ba:x.a.b,bb:x.b?x.b.b:null});bad.push({k:'changed',what:'Text',t:at?`${cut(at)} (sample: ${cut(x.a.t)})`:`${cut(x.a.t)} · not found on the label: ${x.miss.join(' ')}`,ba:x.a.b,bb:x.b?x.b.b:null});if(x.b)good.B.push(x.b.b);return}
-   LN.push({st:'extra',s:'',a:x.b.t,note:'Not on the sample: '+x.ext.join(' '),y:1e6+x.b.b.y0,ba:null,bb:x.b.b});bad.push({k:'extra',what:'Text',t:cut(x.b.t),bb:x.b.b})});
-  LN.sort((p,q)=>p.y-q.y);
-  let nSym=0,nEye=0;SY.forEach(x=>{if(x.st==='same'){nSym++;const p=x.a.sure?x.a:x.b;FM.push({i:'Care symbol',st:'same',n:p.sure?p.n:'Same shape on both'});good.A.push(x.a.b);good.B.push(x.b.b);return}
-   if(x.st==='eye'){nEye++;FM.push({i:'Care symbol',st:'eye',n:(x.a?'On the sample':'On the label')+': symbol not read for sure · check by eye'});return}
-   if(x.st==='changed'){bad.push({k:'changed',what:'Symbol',t:`${x.b.n} (sample: ${x.a.n})`,ba:x.a.b,bb:x.b.b});FM.push({i:'Care symbol',st:'different',n:`Label: ${x.b.n} · sample: ${x.a.n}`});return}
-   if(x.st==='missing'){bad.push({k:'missing',what:'Symbol',t:x.a.n,ba:x.a.b,bb:null});FM.push({i:'Care symbol',st:'different',n:'Not on the label: '+x.a.n});return}
-   bad.push({k:'extra',what:'Symbol',t:x.b.n,bb:x.b.b});FM.push({i:'Care symbol',st:'different',n:'Not on the sample: '+x.b.n})});
-  if(L.type==='brand'&&!LA.length)FM.push({i:'Logo',st:'eye',n:'The logo has no readable text · check by eye'});
-  let size=null;const sw=+String(L.sw).replace(',','.'),sl=+String(L.sl).replace(',','.'),mw=+String(L.mw).replace(',','.'),ml=+String(L.ml).replace(',','.');
-  if((sw||sl)&&(mw||ml)){size={ok:(!(sw&&mw)||Math.abs(sw-mw)<=.3)&&(!(sl&&ml)||Math.abs(sl-ml)<=.3),t:`Label ${mw||'—'} × ${ml||'—'} cm · sample ${sw||'—'} × ${sl||'—'} cm`};FM.push({i:'Size',st:size.ok?'same':'different',n:size.t});if(!size.ok)bad.push({k:'changed',what:'Size',t:size.t})}
-  if(L.type==='tag'&&'BarcodeDetector'in window){try{const D=new BarcodeDetector();const va=(await D.detect(L.A.c)).map(x=>x.rawValue),vb=(await D.detect(L.B.c)).map(x=>x.rawValue);if(va.length||vb.length){const ok=va.length&&va.every(v=>vb.includes(v))&&vb.every(v=>va.includes(v));FM.push({i:'Barcode',st:ok?'same':'different',n:ok?'Same: '+va.join(', '):`Label ${vb.join(', ')||'—'} · sample ${va.join(', ')||'—'}`});if(!ok)bad.push({k:'changed',what:'Barcode',t:`Label ${vb.join(', ')||'—'} · sample ${va.join(', ')||'—'}`})}}catch(e){}}
-  const nTxt=TX.filter(x=>x.st==='same').length,oks=[];if(nTxt)oks.push(nTxt+' text lines');if(nSym)oks.push(nSym+' care symbols');if(size&&size.ok)oks.push('Size');
-  const bx=LB.map(l=>l.b).concat(SB.map(s=>s.b));
-  L.res={v:3,lst:1,lines:LN,fm:FM,nSymA:SA.length,nSymB:SB.length,lbl:bx.length>=3?lcGrow(lcU(bx),.03,.03):null,A:{w:A.w,h:A.h},B:{w:B.w,h:B.h},good,bad,oks,fail:bad.length>0,small:A.small||B.small,noText:L.type!=='brand'&&LA.length<1,nEye,
-   tl:{A:TX.filter(x=>x.a).map(x=>({t:x.a.t,st:x.st})),B:LB.map((b,j)=>{const x=TX.find(x=>x.b===b);return{t:b.t,st:x?x.st:'same'}})},
-   sl:{A:SY.filter(x=>x.a).map(x=>({t:x.a.sure?x.a.n:(x.b&&x.b.sure?x.b.n:'Symbol (not read for sure)'),st:x.st,b:x.a.b})),B:SY.filter(x=>x.b).map(x=>({t:x.b.sure?x.b.n:(x.a&&x.a.sure?x.a.n:'Symbol (not read for sure)'),st:x.st,b:x.b.b}))}};L.sel=-1;L.flt='all';
- }catch(e){toast(e.message||'Could not check the label')}
- L.busy='';render();if(L.res)setTimeout(()=>{const k=document.querySelector('.lc3-k');if(k)k.scrollIntoView({behavior:'smooth',block:'start'})},120)};
-/* the result, in one of three designs (staging: the switch at the top picks one) */
-const LCD=[['1','Report + lists'],['2','Checklist'],['3','Compact']];
-const lcDes=()=>{const d=lsGet('yqiLcDes','1');return LCD.some(x=>x[0]===d)?d:'1'};
-function lcSymPic(L,k,b){if(!b||!L[k]||!L[k].c)return'';try{const c=L[k].c,p=Math.max(2,(b.y1-b.y0)*.12),o=document.createElement('canvas'),w=Math.max(1,b.x1-b.x0+2*p),h=Math.max(1,b.y1-b.y0+2*p),s=Math.min(1,56/Math.max(w,h))*2;o.width=Math.round(w*s);o.height=Math.round(h*s);const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,b.x0-p,b.y0-p,w,h,0,0,o.width,o.height);return`<img class="lc9-sy" src="${o.toDataURL('image/png')}" alt="">`}catch(e){return''}}
-const lcV9=V.lc;
-V.lc=()=>{let h=lcV9();const L=lcS(),R=L.res;if(!R||!R.lst||L.crop)return h;const d=lcDes();
- const tag=st=>`<span class="lc3-t ${st}">${LC3[st]||st}</span>`;
- const sw=`<div class="lc9-sw" role="group" aria-label="Result design"><span>Design</span>${LCD.map(([k,n])=>`<button type="button" data-lcdes="${k}" aria-pressed="${d===k}">${k} · ${n}</button>`).join('')}</div>`;
- const col=(ttl,arr,k)=>`<div class="lc9-col"><h3>${ttl}<em>${arr.length}</em></h3>${arr.length?arr.map(x=>`<div class="lc9-it ${x.st}">${x.b?lcSymPic(L,k,x.b):''}<span>${esc(x.t)}</span>${tag(x.st)}</div>`).join(''):'<p class="lc3-sm">Nothing read</p>'}</div>`;
- let add='';
- if(d==='1')add=`<section class="lc3-sec lc9"><h2>Text and symbols, side by side</h2><p class="lc3-sub">What the app read on each label. Only these lists are compared, not the pictures.</p>
-  <h3 class="lc9-h">Text</h3><div class="lc9-two">${col('Approved sample',R.tl.A,'A')}${col('Production label',R.tl.B,'B')}</div>
-  ${L.type==='brand'?'':`<h3 class="lc9-h">Care symbols</h3><div class="lc9-two">${col('Approved sample',R.sl.A,'A')}${col('Production label',R.sl.B,'B')}</div>`}</section>`;
- if(d==='2'){const rows=[...R.lines.map(x=>({w:'Text',s:x.s,a:x.st==='missing'?'':x.a,st:x.st})),...(R.sl.A.length||R.sl.B.length?(()=>{const o=[],used=new Set();R.sl.A.forEach(a=>{const j=R.sl.B.findIndex((b,j)=>!used.has(j)&&b.st===a.st&&a.st!=='missing'&&a.st!=='eye');if(j>=0)used.add(j);o.push({w:'Symbol',s:a.t,a:j>=0?R.sl.B[j].t:'',st:a.st,pa:lcSymPic(L,'A',a.b),pb:j>=0?lcSymPic(L,'B',R.sl.B[j].b):''})});R.sl.B.forEach((b,j)=>{if(!used.has(j))o.push({w:'Symbol',s:'',a:b.t,st:b.st,pb:lcSymPic(L,'B',b.b)})});return o})():[])];
-  add=`<section class="lc3-sec lc9"><h2>Checklist</h2><p class="lc3-sub">Every item read from the sample, next to what the production label has.</p><div class="scroll"><table class="lc9-tb"><thead><tr><th>Item</th><th>Approved sample</th><th>Production label</th><th>Result</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.st}"><td>${r.w}</td><td>${r.pa||''}${esc(r.s||'—')}</td><td>${r.pb||''}${esc(r.a||'—')}</td><td>${tag(r.st)}</td></tr>`).join('')}</tbody></table></div></section>`}
- if(d==='3'){const df=R.bad.map(x=>`<div class="lc9-cd ${x.k}">${tag(x.k)}<b>${esc(x.what)}</b><p>${esc(x.t)}</p></div>`).join('');const same=[...R.tl.A.filter(x=>x.st==='same').map(x=>x.t),...R.sl.A.filter(x=>x.st==='same').map(x=>x.t)];
-  add=`<section class="lc3-sec lc9"><h2>${R.fail?R.bad.length+' differences':'Same as the sample'}</h2>${df?`<div class="lc9-cds">${df}</div>`:''}${R.nEye?`<p class="lc-warn">${R.nEye} symbol(s) not read for sure · check by eye.</p>`:''}
-  ${L.type==='brand'?'':`<div class="lc9-chips">${R.sl.A.map(x=>`<span class="lc9-ch ${x.st}">${lcSymPic(L,'A',x.b)}<small>${esc(x.t)}</small></span>`).join('')}</div>`}
-  <details class="lc9-more"><summary>Same on both (${same.length})</summary><ul>${same.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details></section>`}
- h=h.replace('<div class="lc3">',`<div class="lc3 lcd${d}">${sw}`);
- const at=d==='1'?h.indexOf('<section class="lc3-sec"><h2>Line by line'):h.indexOf('<section class="lc3-sec"><h2>Differences');
- return at<0?h+add:h.slice(0,at)+add+h.slice(at)};
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lcdes]');if(!b)return;lsSet('yqiLcDes',b.dataset.lcdes);render()});
-
-{const a=AXS.find(x=>x.k==='lc');if(a)a.d='Approved sample vs production label · text, care symbols, size · works on the phone, no limit'}
 /* v1.91 a wrong photo during an inspection: a red ✕ on each photo deletes it at once (the photo viewer's Delete stays too) */
 {const _rp91=restorePhotos;restorePhotos=function(){const r=_rp91.apply(this,arguments);try{_yqR.querySelectorAll('.thumbs[data-th] img[data-pid]').forEach(im=>{const w=im.closest('.gph')||im;if(w.parentElement&&w.parentElement.classList.contains('phx'))return;const s=document.createElement('span');s.className='phx';w.parentNode.insertBefore(s,w);s.appendChild(w);const b=document.createElement('button');b.type='button';b.className='phxb';b.dataset.phx=im.dataset.pid;b.setAttribute('aria-label','Delete this photo');b.textContent='✕';s.appendChild(b)})}catch(e){}return r}}
 _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-phx]');if(!b)return;e.preventDefault();e.stopPropagation();const i=runOpen(),box=b.closest('[data-th]');if(!i||!box)return;const key=box.dataset.th,id=b.dataset.phx;if(!confirm('Delete this photo?'))return;i.data.pics[key]=((i.data.pics||{})[key]||[]).filter(z=>z!==id);phCount(i,key);try{await phDrop(id)}catch(x){}persistSoon();restorePhotos();toast('Photo deleted')},true);
@@ -700,10 +618,10 @@ function csOnLine(R,v){if(CS.kind!=='bc'||!R||!R.length)return R;try{const ln=_y
 function csAsk(){const o0=_yqR.querySelector('#cskask');if(o0)o0.remove();let last='';try{last=localStorage.getItem('yqCsK')||''}catch(e){}const o=document.createElement('div');o.id='cskask';o.className='cskask';o.innerHTML=`<div class="cskb" role="dialog" aria-modal="true" aria-label="What do you scan?"><h3>What do you scan?</h3><p>The camera opens for that kind of code.</p><div class="cskg"><button type="button" data-cskk="qr" class="${last==='qr'?'on':''}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3M14 20h2M20 14v2"/></svg><b>QR code</b><small>Square box</small></button><button type="button" data-cskk="bc" class="${last==='bc'?'on':''}"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5v14M7 5v14M9.5 5v14M13 5v14M15 5v14M18 5v14M20 5v14"/><path d="M2 12h20" stroke="#e5372b" stroke-width="2"/></svg><b>Barcode</b><small>Box with a red line</small></button></div><button type="button" class="btn" data-cskk="x">Cancel</button></div>`;_yqR.appendChild(o);const f=o.querySelector('[data-cskk="'+(last||'bc')+'"]');if(f)f.focus()}
 _yqON('click',e=>{const b=e.target.closest&&e.target.closest('[data-cskk]');if(!b)return;e.preventDefault();e.stopPropagation();const k=b.dataset.cskk,o=_yqR.querySelector('#cskask');if(o)o.remove();if(k!=='x')csOpen(k)},true);
 /* ===== messages in YQI's own design (22 Dec 2026): the old app's bell is gone. YQI's phone app has its own bell; on the PC the Today bar's bell opens this page ===== */
-_yqO.ntf=()=>({list:NTF.list.slice(),unread:ntfUnread()});
+_yqO.ntf=()=>({list:NTF.list.filter(ntfLive),unread:ntfUnread()});
 _yqO.ntfLoad=f=>ntfLoad(!!f);
 _yqO.ntfRead=async()=>{if(!ntfUnread()||!navigator.onLine)return;try{await api('/ntf/read',{method:'POST',body:'{}'});NTF.list.forEach(n=>n.r=1);ntfPaint()}catch(e){}};
-V.ntf=()=>{ntfLoad(true);const L=NTF.list;if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
+V.ntf=()=>{ntfLoad(true);const L=NTF.list.filter(ntfLive);if(ntfUnread())setTimeout(()=>_yqO.ntfRead(),1500);
  return`<div class="top nobar"><div><h1>Messages</h1><p>Reminders, shadow audits and comments on reports</p></div></div><section class="card yqnt">${L.length?L.map(n=>`<a class="yqnti${n.r?'':' new'}" href="${esc(n.h||'#dashboard')}"><i aria-hidden="true"></i><span><b>${esc(n.t)}</b>${n.b?`<small>${esc(n.b)}</small>`:''}</span><em>${ntfAgo(n.at)}</em></a>`).join(''):'<p class="muted" style="margin:0">No messages yet.</p>'}</section>`};
 
 /* standard QA on the web (22 Dec 2026): sees only their own inspections and reports, changes nothing. The phone app is not touched */
@@ -834,3 +752,39 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
 {const ACCH=/^#(axs|bc$|bc-|bcday|lc-rec|over)/;let _accT=0;const fresh=()=>{try{if(!ME||!navigator.onLine||document.hidden)return;if(!ACCH.test(location.hash||''))return;
  if(Date.now()-_lastPull>2e4)pull();if(/^#lc-rec/.test(location.hash||'')&&!lxRecs.busy&&Date.now()-_accT>2e4){_accT=Date.now();LXLIST=null;render()}}catch(e){}};
  _yqHC.push(()=>setTimeout(fresh,50));setInterval(()=>{if(_yqR.isConnected)fresh()},6e4)}
+/* ===== 23 Dec 2026: accessories inspection users (acc-1 … acc-5) — barcode reports also as a real PDF file (Download PDF); Print stays ===== */
+{const PB='<button class="btn pri" data-print>Print / save PDF</button>',fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const _r=V.report;V.report=id=>{const h=_r(id),i=byId(decodeURIComponent(id||''));return i&&i.type==='BC'&&typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode report '+(i.no||i.id)+' '+(i.client||'')+' '+(i.date||'')))}">Download PDF</button>`):h};
+ const _d=V.bcday;V.bcday=arg=>{const h=_d(arg),d=decodeURIComponent(arg||'')||ds(today);return typeof h==='string'?h.replace(PB,`<button type="button" class="btn" data-print>Print</button><button type="button" class="btn pri" data-bcpdf="${esc(fn('YQI barcode daily report '+d))}">Download PDF</button>`):h};
+ _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-bcpdf]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();if(!navigator.onLine&&!window.jspdf)return toast('Internet is needed the first time to make a PDF');const old=b.textContent;b.disabled=true;b.textContent='Making PDF…';
+  try{const w=document.createElement('div');_yqR.querySelectorAll('.bc-rep').forEach(c=>w.appendChild(c.cloneNode(true)));if(!w.children.length)throw new Error('nothing');await pdfMake(w,b.dataset.bcpdf);toast('PDF downloaded')}catch(x){console.warn(x);toast('The PDF could not be made. Check the internet and try again.')}
+  b.disabled=false;b.textContent=old},true)}
+
+/* ===== 23 Dec 2026: Label check for the accessories inspection users — every saved check has its own report with Download PDF and Print;
+   QA management can pick one person in Label check records ===== */
+{/* the Label check styles must be inside QA's own box (shadow root), or its screens show unstyled */
+ const _vlc=V.lc;V.lc=(...a)=>{const h=_vlc(...a);try{const s=document.getElementById('lxcss');if(s&&_yqSR&&!_yqSR.getElementById('lxcss')&&!_yqSR.getElementById('lxcss2')){const c=document.createElement('style');c.id='lxcss2';c.textContent=s.textContent;_yqSR.appendChild(c)}}catch(e){}return h};
+ const fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const lxPdfName=x=>fn('YQI label check '+(x.no||x.id)+' '+((x.head||{}).client||'')+' '+((x.head||{}).style||''));
+ const lxFind1=id=>LXQ.find(x=>x.id===id)||(LXLIST||[]).find(r=>r.id===id&&r.items)||(LXT&&LXT.id===id?LXT:null);
+ const _rec=lxRec;lxRec=function(id){const h=_rec(id),x=lxFind1(id);if(!x||typeof h!=='string')return h;
+  const bar=`<div class="row lx-pdfbar" style="gap:8px;justify-content:flex-end;margin:0 0 10px">${x.no?`<button type="button" class="btn pri" data-lxpdf="${esc(x.id)}">Download PDF</button>`:'<span class="muted">The report and its PDF are ready once this check reaches the server.</span>'}</div>`;
+  return h.replace('<a href="#lc-rec" class="btn">‹ Records</a>','<a href="#lc-rec" class="btn">‹ Records</a>'+bar)};
+ /* the result of a check just done: a link to its report once saved */
+ const _res=lxResult;lxResult=function(L){const h=_res(L),r=L&&L.rec;if(typeof h!=='string'||!r||r.err||!r.id)return h;
+  return h.replace('<button type="button" class="btn" data-lxnext>',`<a class="btn" href="#lc-rec-${esc(r.id)}">Report · PDF</a><button type="button" class="btn" data-lxnext>`)};
+ /* records: one person (QA management sees everyone's checks) */
+ const _recs=lxRecs;lxRecs=function(L){const by=L.f.by||'',off=lxOffice();if(!off||!by)return sel(_recs(L),L);const a=LXLIST,q=LXQ;if(a)LXLIST=a.filter(x=>x.by===by);LXQ=q.filter(x=>x.by===by);try{return sel(_recs(L),L)}finally{if(LXLIST!==null&&a)LXLIST=a;LXQ=q}};
+ function sel(h,L){if(!lxOffice()||typeof h!=='string')return h;const P=[...new Set([...(LXLIST||[]),...LXQ].map(x=>x.by).filter(Boolean))].sort();if(!P.length&&!L.f.by)return h;
+  const s=`<select data-lxfby aria-label="Person"><option value="">Everyone</option>${P.map(n=>`<option value="${esc(n)}"${L.f.by===n?' selected':''}>${esc(n)}</option>`).join('')}</select>`;const i=h.indexOf('</select>');return i<0?h:h.slice(0,i+9)+s+h.slice(i+9)}
+ _yqON('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.lxfby!==undefined){lxS().f.by=t.value;render()}});
+ _yqON('click',async e=>{const b=e.target.closest&&e.target.closest('[data-lxpdf],[data-lxprint]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.lxprint!==undefined){try{window.print()}catch(x){}return}
+  const x=lxFind1(b.dataset.lxpdf);if(!x)return;if(!navigator.onLine&&!window.jspdf)return toast('Internet is needed the first time to make a PDF');const old=b.textContent;b.disabled=true;b.textContent='Getting photos…';
+  try{const card=b.closest('.card');const c=card.cloneNode(true);c.querySelectorAll('.lx-pdfbar,a.btn,button').forEach(n=>n.remove());
+   for(const k of ['a','b']){const id=(x.photos||{})[k],im=c.querySelector(`img[data-lxph="${k}"]`);if(!im)continue;try{const u=id?await photoURL(id):'';if(u)im.src=u;else im.closest('figure').remove()}catch(z){im.closest('figure').remove()}}
+   const hd=document.createElement('div');hd.style.cssText='border-bottom:1px solid #dde5d6;padding-bottom:10px;margin-bottom:6px';hd.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b style="font-size:20px">Label check report</b><div class="muted">${esc(x.no||'')} · ${esc(CFG().orgName||'YQI')}</div></div><b style="font-size:15px">YQI · Yunus Quality Intelligence</b></div>`;
+   const w=document.createElement('div');const cs=_yqSR.getElementById('lxcss')||document.getElementById('lxcss');if(cs){const st=document.createElement('style');st.textContent=cs.textContent+'.yqa .lx-ph img{max-height:340px}';w.appendChild(st)}c.insertBefore(hd,c.firstChild);w.appendChild(c);b.textContent='Making PDF…';await pdfMake(w,lxPdfName(x));toast('PDF downloaded')}
+  catch(z){console.warn(z);toast('The PDF could not be made. Check the internet and try again.')}
+  b.disabled=false;b.textContent=old},true)}
+
