@@ -56,6 +56,16 @@ function day0(v) {
   m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; // 16.12.2026
   return null;
 }
+// order status, ex-factory, washing, accessories and fabric in-house: allowed on an order row and on a production row
+const OST = ["OPEN", "CANCELLED", "ON_HOLD", "CLOSED"];
+function stat(r, i, bad, num) {
+  const o = { order_status: S(r.order_status).toUpperCase().replace(/[\s-]+/g, "_"), ex_factory_date: day(r.ex_factory_date), wash_sent: num("wash_sent", r.wash_sent), wash_back: num("wash_back", r.wash_back), wash_back_date: day(r.wash_back_date),
+    accessories_status: S(r.accessories_status).slice(0, 30), accessories_inhouse_date: day(r.accessories_inhouse_date), fabric_status: S(r.fabric_status).slice(0, 30), fabric_inhouse_date: day(r.fabric_inhouse_date) };
+  if (o.order_status && !OST.includes(o.order_status)) bad.push({ row: i, field: "order_status", problem: "must be OPEN, CANCELLED, ON_HOLD or CLOSED" });
+  ["ex_factory_date", "wash_back_date", "accessories_inhouse_date", "fabric_inhouse_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
+  ["wash_sent", "wash_back"].forEach((f) => { if (o[f] != null && o[f] < 0) bad.push({ row: i, field: f, problem: "must be 0 or more" }); });
+  return o;
+}
 function check(kind, body) {
   const key = kind === "orders" ? "orders" : kind === "production" ? "updates" : "loads", list = body[key];
   if (!Array.isArray(list)) return { err: E(400, "missing_list", `Send JSON like { "${key}": [ ... ] }.`) };
@@ -77,7 +87,7 @@ function check(kind, body) {
       if (S(r.ioc_date ?? r.order_date) && !o.order_date) bad.push({ row: i, field: r.ioc_date != null ? "ioc_date" : "order_date", problem: "date must be YYYY-MM-DD" });
       ["inspection_date", "plan_buffer_date", "cutting_date", "ship_date", "loading_date"].forEach((f) => { if (S(r[f]) && !o[f]) bad.push({ row: i, field: f, problem: "date must be YYYY-MM-DD" }); });
       if (o.shipment_status && !["OPEN", "CLOSED"].includes(o.shipment_status)) bad.push({ row: i, field: "shipment_status", problem: "must be OPEN or CLOSED" });
-      out.push(o);
+      out.push(Object.assign(o, stat(r, i, bad, num)));
     } else if (kind === "production") {
       const ytm = S(r.ytm ?? r.contract_id); if (!ytm) miss("ytm");
       const o = { ytm, design: S(r.design), size: S(r.size), set: S(r.set), unit: S(r.unit), line: S(r.line), cut: num("cut", r.cut), stitched: num("stitched", r.stitched), packed: num("packed", r.packed), exported: num("exported", r.exported),
@@ -85,8 +95,9 @@ function check(kind, body) {
       ["cut", "stitched", "packed", "exported"].forEach((f) => { if (o[f] != null && o[f] < 0) bad.push({ row: i, field: f, problem: "must be 0 or more" }); });
       if (S(r.cutting_date) && !o.cutting_date) bad.push({ row: i, field: "cutting_date", problem: "date must be YYYY-MM-DD" });
       if (S(r.at)) { const t = Date.parse(S(r.at)); if (isNaN(t)) bad.push({ row: i, field: "at", problem: "time must be ISO 8601, e.g. 2026-12-25T14:30:00+05:00" }); else o.at = t; }
-      if (ytm && o.cut == null && o.stitched == null && o.packed == null && o.exported == null && !o.unit && !o.line && !o.cutting_date && !o.packing_done) bad.push({ row: i, field: "", problem: "nothing to update: send at least one of cut, stitched, packed, exported, unit, line, cutting_date, packing_done" });
-      out.push(o);
+      const st = stat(r, i, bad, num), hasSt = Object.keys(st).some((f) => st[f] != null && st[f] !== "");
+      if (ytm && o.cut == null && o.stitched == null && o.packed == null && o.exported == null && !o.unit && !o.line && !o.cutting_date && !o.packing_done && !hasSt) bad.push({ row: i, field: "", problem: "nothing to update: send at least one of cut, stitched, packed, exported, unit, line, cutting_date, packing_done, order_status, ex_factory_date, wash_sent, wash_back, wash_back_date, accessories_status, accessories_inhouse_date, fabric_status, fabric_inhouse_date" });
+      out.push(Object.assign(o, st));
     } else {
       const d = day(r.date); if (!d) S(r.date) ? bad.push({ row: i, field: "date", problem: "date must be YYYY-MM-DD" }) : miss("date");
       const ytm = S(r.ytm); if (!ytm) miss("ytm");

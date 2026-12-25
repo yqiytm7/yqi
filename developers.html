@@ -19,7 +19,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}th,td{te
 <header><div class="w"><h1>YQI Developer Portal</h1><p>For the IT team: how SAP or Oracle sends <b>orders (IOC)</b>, <b>live production</b> and <b>loading</b> to YQI (Yunus Quality Intelligence).</p></div></header>
 <main class="lay">
 <nav><b>Start</b><a href="#overview">Overview</a><a href="#key">Key and security</a><a href="#flow">How data reaches YQI</a>
-<b>Reference</b><a href="#ping">GET ping</a><a href="#orders">POST orders</a><a href="#production">POST production</a><a href="#loading">POST loading</a><a href="#requests">GET requests/{id}</a>
+<b>Reference</b><a href="#ping">GET ping</a><a href="#orders">POST orders</a><a href="#production">POST production</a><a href="#status">Status fields</a><a href="#loading">POST loading</a><a href="#requests">GET requests/{id}</a>
 <b>Help</b><a href="#answers">Answers</a><a href="#errors">Errors and retry</a><a href="#limits">Limits</a><a href="#retry">Sending twice</a><a href="#sap">From SAP</a><a href="#oracle">From Oracle</a></nav>
 <div>
 <section id="overview"><h2>Overview</h2>
@@ -84,7 +84,16 @@ table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}th,td{te
 <tr><td><code>cutting_date</code></td><td>date</td><td>Cutting date</td></tr>
 <tr><td><code>packing_done</code></td><td>true / false</td><td>Packing of this YTM is finished (ready for final inspection)</td></tr>
 <tr><td><code>at</code></td><td>time</td><td>When it happened, ISO 8601, e.g. <code>2026-12-25T14:30:00+05:00</code> (optional)</td></tr></table>
-<p>Each row needs at least one of <code>cut</code>, <code>stitched</code>, <code>packed</code>, <code>exported</code>, <code>unit</code>, <code>line</code>, <code>cutting_date</code>, <code>packing_done</code>.</p>
+<p>Each row needs at least one field besides <code>ytm</code>. The status fields below can be sent here or on an order row.</p>
+<h3 id="status">Status fields (orders or production)</h3>
+<table><tr><th>Field</th><th>Type</th><th>Meaning · what YQI does</th></tr>
+<tr><td><code>order_status</code></td><td>text</td><td><code>OPEN</code>, <code>CANCELLED</code>, <code>ON_HOLD</code>, <code>CLOSED</code>. A cancelled YTM leaves the inspection lists and Workload at once, and the team is told</td></tr>
+<tr><td><code>ex_factory_date</code></td><td>date</td><td>New ex-factory date. Workload plans on it at once</td></tr>
+<tr><td><code>wash_sent</code>, <code>wash_back</code></td><td>number</td><td>Sets sent to wash / back from wash so far (wash articles)</td></tr>
+<tr><td><code>wash_back_date</code></td><td>date</td><td>Last date sets came back from wash</td></tr>
+<tr><td><code>accessories_status</code>, <code>accessories_inhouse_date</code></td><td>text, date</td><td>Accessories and trims in-house, e.g. <code>IN-HOUSE</code>, <code>PARTIAL</code>, <code>PENDING</code> (for accessories inspection planning)</td></tr>
+<tr><td><code>fabric_status</code>, <code>fabric_inhouse_date</code></td><td>text, date</td><td>Fabric in-house, e.g. <code>IN-HOUSE</code>, <code>PARTIAL</code>, <code>PENDING</code> (when the order can start)</td></tr></table>
+<p>A PO change: send the order again with the new <code>po</code> on its lines (it replaces the old one). A line dropped from an order: send the order without it, or with <code>quantity</code> 0.</p>
 <pre><code>curl -X POST https://yqi-app.pages.dev/api/v1/production \
   -H "apiKey: YOUR_KEY" -H "content-type: application/json" -H "Idempotency-Key: PRD-20261225-1430" \
   -d '{ "updates": [
