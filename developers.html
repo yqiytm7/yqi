@@ -28,7 +28,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}th,td{te
 <tr><td><span class="m get">GET</span></td><td><code>/api/v1/ping</code></td><td>Test the key</td></tr>
 <tr><td><span class="m">POST</span></td><td><code>/api/v1/orders</code></td><td>Orders: send when an IOC is created or changed. The full order of each YTM (all its lines)</td></tr>
 <tr><td><span class="m">POST</span></td><td><code>/api/v1/production</code></td><td>Live production: cutting, stitching, packing, export totals and floor, as they change</td></tr>
-<tr><td><span class="m">POST</span></td><td><code>/api/v1/loading</code></td><td>Container loads / shipments</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/v1/loading</code></td><td>Container or truck loads: sets loaded per YTM, container, seal, cartons</td></tr>
 <tr><td><span class="m get">GET</span></td><td><code>/api/v1/requests/{id}</code></td><td>Was a request saved in YQI?</td></tr></table>
 <p>Base address: <code id="base">https://yqi-app.pages.dev</code> · JSON in, JSON out, UTF-8.</p></section>
 
@@ -98,11 +98,14 @@ table{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}th,td{te
 <table><tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
 <tr><td><code>date</code> <span class="req">required</span></td><td>date</td><td>Loading date</td></tr>
 <tr><td><code>ytm</code> <span class="req">required</span></td><td>text</td><td>YTM # (several: <code>"5573, 5574"</code>)</td></tr>
-<tr><td><code>container_no</code> <span class="req">required</span></td><td>text</td><td>Container number</td></tr>
+<tr><td><code>container_no</code> <span class="req">required</span></td><td>text</td><td>Container number (for a truck load send <code>vehicle</code> instead)</td></tr>
+<tr><td><code>quantity</code></td><td>number</td><td>Sets loaded in this load (one YTM per row). YQI adds the loads up and shows Loaded beside Packed</td></tr>
+<tr><td><code>design</code>, <code>size</code>, <code>set</code></td><td>text</td><td>The line loaded (optional; leave out for the whole YTM)</td></tr>
+<tr><td><code>container_type</code></td><td>text</td><td>e.g. 40' HC, truck</td></tr>
 <tr><td><code>po</code>, <code>customer</code>, <code>seal_no</code>, <code>vehicle</code>, <code>gate_pass</code>, <code>form_e</code>, <code>loading_point</code></td><td>text</td><td>As in the loading report</td></tr>
 <tr><td><code>cartons</code></td><td>number</td><td>Cartons loaded</td></tr><tr><td><code>pallets</code>, <code>cbm</code>, <code>in_time</code>, <code>out_time</code></td><td>text</td><td>As in the loading report</td></tr></table>
 <pre><code>{ "loads": [ { "date": "2026-12-16", "ytm": "5573", "po": "4500123456", "customer": "IKEA",
-  "container_no": "MSKU1234567", "seal_no": "ML123456", "cartons": 1450, "cbm": "67.5",
+  "container_no": "MSKU1234567", "seal_no": "ML123456", "cartons": 1450, "quantity": 5800, "cbm": "67.5",
   "vehicle": "TLA-123", "loading_point": "YTM-3", "in_time": "09:10", "out_time": "13:40" } ] }</code></pre></section>
 
 <section id="requests"><h2><span class="m get">GET</span> /api/v1/requests/{id}</h2>

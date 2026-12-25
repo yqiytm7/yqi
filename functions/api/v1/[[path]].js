@@ -3,7 +3,7 @@
 //     GET  /api/v1/ping                 test the key
 //     POST /api/v1/orders               { "orders":  [ ... ] }   one row per YTM line (design / size / set); send it when the IOC is made or changed
 //     POST /api/v1/production           { "updates": [ ... ] }   live cutting / stitching / packing / export totals and floor, per YTM or per line
-//     POST /api/v1/loading              { "loads":   [ ... ] }   container loads
+//     POST /api/v1/loading              { "loads":   [ ... ] }   container / truck loads, with sets loaded (quantity) per YTM or per line
 //     Optional header Idempotency-Key: <your batch id>  -> the same batch sent twice is kept once (30 days)
 //     GET  /api/v1/requests/{id}        what happened to a request you sent
 //   YQI app calls (header  authorization: Bearer <Firebase sign-in>):
@@ -90,8 +90,11 @@ function check(kind, body) {
     } else {
       const d = day(r.date); if (!d) S(r.date) ? bad.push({ row: i, field: "date", problem: "date must be YYYY-MM-DD" }) : miss("date");
       const ytm = S(r.ytm); if (!ytm) miss("ytm");
-      const cn = S(r.container_no); if (!cn) miss("container_no");
-      out.push({ date: d, ytm, po: S(r.po), customer: S(r.customer), container_no: cn, seal_no: S(r.seal_no), cartons: num("cartons", r.cartons) || 0, pallets: S(r.pallets), cbm: S(r.cbm), vehicle: S(r.vehicle), gate_pass: S(r.gate_pass), in_time: S(r.in_time), out_time: S(r.out_time), form_e: S(r.form_e), loading_point: S(r.loading_point) });
+      const cn = S(r.container_no), vh = S(r.vehicle); if (!cn && !vh) bad.push({ row: i, field: "container_no", problem: "required (or vehicle for a truck load)" });
+      const lq = num("quantity", r.quantity); if (lq != null && lq < 0) bad.push({ row: i, field: "quantity", problem: "must be 0 or more" });
+      if (lq != null && /[,;]/.test(ytm)) bad.push({ row: i, field: "quantity", problem: "send one row per YTM when you send quantity" });
+      out.push({ date: d, ytm, po: S(r.po), customer: S(r.customer), container_no: cn, seal_no: S(r.seal_no), cartons: num("cartons", r.cartons) || 0, pallets: S(r.pallets), cbm: S(r.cbm), vehicle: vh, gate_pass: S(r.gate_pass), in_time: S(r.in_time), out_time: S(r.out_time), form_e: S(r.form_e), loading_point: S(r.loading_point),
+        quantity: lq, design: S(r.design), size: S(r.size), set: S(r.set), container_type: S(r.container_type) });
     }
   });
   if (bad.length) return { err: E(422, "bad_rows", `${bad.length} problem(s). Nothing was saved. Fix and send again.`, { problems: bad.slice(0, 200) }) };
