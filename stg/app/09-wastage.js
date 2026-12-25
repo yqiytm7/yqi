@@ -2092,7 +2092,7 @@ function qaRpDue(){ var rp = FRD.rp || [], me = String(frName() || "").toLowerCa
 // CAPA: every failed QA inspection gets one in YQI's CAPA tracker (made once, by someone who can write CAPA)
 var QA_CPDONE = {};
 function qaCapaAuto(){ if(!FS || !lockOk() || !QAD) return; var wk = Date.now() - 60 * 864e5;
-  QAD.filter(function(x){ return x.status === "Completed" && x.result === "Fail" && (x.done || 0) > wk && !QA_CPDONE[x.id]; }).slice(0, 10).forEach(function(x){ QA_CPDONE[x.id] = 1;
+  QAD.filter(function(x){ return x.status === "Completed" && x.result === "Fail" && x.type !== "BC" && x.type !== "AC" && (x.done || 0) > wk && !QA_CPDONE[x.id]; /* product inspections only: no CAPA for barcode or accessories (25 Dec 2026) */ }).slice(0, 10).forEach(function(x){ QA_CPDONE[x.id] = 1;
     var ref = cpCol().doc("qa_" + String(x.id).replace(/[^\w-]/g, "_"));
     ref.get().then(function(d){ if(d.exists) return; var v = cpNew("5why", {source: "Inspection fail", customer: x.client, ytm: x.ytm, ref: x.no, po: x.po, issue: "QA " + x.type + " inspection failed · " + x.no + (x.style ? "\n" + x.style : ""), qaIns: x.id, date: ymd(new Date(x.done || Date.now()))});
       var c = cpClean(v); c.by = EMAIL; c.at = Date.now(); c.upd = c.at; c.updBy = EMAIL; c.no = cpNo(ref.id, c.date); c.auto = "qa"; return ref.set(c).then(function(){ FRD.capa = null; try{ frLoad(true); }catch(e){} }); })

@@ -500,7 +500,7 @@
     var next = function () {
       if (i >= steps.length || fail || held) return Promise.resolve();
       var at = i++, s = steps[at], k = riskOf(s) && kind(s) === "tap" ? sentKey(s) : "", r;
-      return Promise.resolve(one(s, at)).then(function () { if (k && !held && !CHOICE && !/nahi mila|abhi band/.test(fail)) SENT[k] = Date.now(); return next(); });
+      return Promise.resolve().then(function () { return one(s, at); }).then(function () { if (k && !held && !CHOICE && !/nahi mila|abhi band/.test(fail)) SENT[k] = Date.now(); return next(); });
     };
     return next().catch(function (e) { fail = String(e && e.message || e); }).then(function () {
       RUNNING = false; if (LIVE) LIVE.tool = false;
@@ -1228,6 +1228,7 @@
     RECOG.lang = SETTINGS.micLang || "ur-PK"; stopSpeak();
     RECOG.interimResults = false;
     RECOG.maxAlternatives = 1;
+    RECOG.onerror = function (e) { if (/not-allowed|service-not-allowed/.test(e && e.error || "")) { HISTORY.push({ role: "sys", text: "Allow the microphone for YQI in the browser settings." }); render(); } };
     RECOG.onstart = function () { LISTENING = true; renderOrb(); renderVoice(); var b = document.querySelector("#jvInputRow .mic"); if (b) b.classList.add("on"); };
     RECOG.onend = function () { LISTENING = false; renderOrb(); renderVoice(); var b = document.querySelector("#jvInputRow .mic"); if (b) b.classList.remove("on"); };
     RECOG.onresult = function (e) {
@@ -1279,7 +1280,7 @@
     var my = {}; AUDIO = my;
     var cut = text.search(/[.!?۔]\s/), parts = cut > 25 && cut < text.length - 20 ? [text.slice(0, cut + 1), text.slice(cut + 2)] : [text];
     var req = function (t) { var body = function (m) { return { model: m, voice: SETTINGS.gvoice || "Charon", text: "Read this aloud naturally, like a warm, friendly Pakistani colleague speaking Urdu in a calm conversational tone (not robotic, not too fast). English textile words stay English. Text: " + t }; }; return call("/tts", body(TTS_MODELS[0])).catch(function () { TTS_MODELS.push(TTS_MODELS.shift()); return call("/tts", body(TTS_MODELS[0])); }); };
-    var reqs = parts.map(function (t) { return req(t); }), i = 0;
+    var reqs = parts.map(function (t) { var p = req(t); p.catch(function () { }); return p; }), i = 0; // a half that is never played must not leave an unhandled error
     var playNext = function () {
       if (AUDIO !== my && !(AUDIO && AUDIO.__jv === my)) return;
       if (i >= reqs.length) { AUDIO = null; ANALYSER = null; return done(); }
@@ -1314,6 +1315,14 @@
     body.innerHTML = jobsHtml() + ALERTS.map(function (a) {
       return '<div class="jvCard jvAlert ' + esc(a.severity || "info") + '"><b>' + esc(a.title || "") + "</b>" + esc(a.detail || "") + "</div>";
     }).join("");
+    // 25 Dec 2026: alerts seen here are marked read for this person, so the orb's number goes
+    var uid = firebase.auth().currentUser && firebase.auth().currentUser.uid, ch = false;
+    if (uid) ALERTS.forEach(function (a) {
+      if (a.read && a.read[uid]) return;
+      var o = {}; o[uid] = true; a.read = Object.assign({}, a.read || {}, o); ch = true;
+      try { var u = {}; u["read." + uid] = true; firebase.firestore().collection("assistant_alerts").doc(a.id).update(u).catch(function () { }); } catch (e) { }
+    });
+    if (ch) renderOrb();
   }
   function renderAlertsOld(body) {
     if (!ALERTS.length) { body.innerHTML = '<div class="jvMsg sys">No alerts right now - Jarvis scans daily for OQL breaches, missing YTM numbers, overdue CAPA and gaps in internal inspection data.</div>'; return; }
@@ -1337,18 +1346,22 @@
       return '<div class="jvCard"><b>' + esc(p.tool) + '</b>' + esc(JSON.stringify(p.args)) +
         '<div class="jvRow"><button class="ok" data-ap="' + p.id + '">Approve</button><button class="no" data-rj="' + p.id + '">Reject</button></div></div>';
     }).join("");
-    body.querySelectorAll("[data-ap]").forEach(function (b) { b.onclick = function () { approve(b.getAttribute("data-ap")); }; });
-    body.querySelectorAll("[data-rj]").forEach(function (b) { b.onclick = function () { reject(b.getAttribute("data-rj")); }; });
+    // 25 Dec 2026: the first tap on Approve or Reject turns both off, so a card is never approved and then rejected
+    var lock = function (b) { var row = b.closest(".jvRow"); if (row) row.querySelectorAll("button").forEach(function (x) { x.disabled = true; }); };
+    body.querySelectorAll("[data-ap]").forEach(function (b) { var id = b.getAttribute("data-ap"); if (APPROVING[id]) b.disabled = true; b.onclick = function () { if (APPROVING[id]) return; lock(b); approve(id); }; });
+    body.querySelectorAll("[data-rj]").forEach(function (b) { var id = b.getAttribute("data-rj"); if (APPROVING[id]) b.disabled = true; b.onclick = function () { if (APPROVING[id]) return; lock(b); reject(id); }; });
   }
   var APPROVING = {};
+  var unlockCard = function (id) { delete APPROVING[id]; if (OPEN && TAB === "approve") render(); };
   function approve(id) {
     if (APPROVING[id]) return; APPROVING[id] = 1; // a double tap must not approve twice
     call("/assistantApprove", { pendingId: id }).then(function () { refreshPending(); })
-      .catch(function (e) { delete APPROVING[id]; alert("Could not approve: " + (e && e.message || e)); });
+      .catch(function (e) { unlockCard(id); alert("Could not approve: " + (e && e.message || e)); });
   }
   function reject(id) {
+    if (APPROVING[id]) return; APPROVING[id] = 1;
     call("/assistantReject", { pendingId: id }).then(function () { refreshPending(); })
-      .catch(function (e) { alert("Could not reject: " + (e && e.message || e)); });
+      .catch(function (e) { unlockCard(id); alert("Could not reject: " + (e && e.message || e)); });
   }
 
   // ---------------------------------------------------------------- settings / voices

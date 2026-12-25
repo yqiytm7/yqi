@@ -1008,7 +1008,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261225-132107", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261225-155944", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
@@ -1031,7 +1031,7 @@ setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000)
 })();
 })();
 
-;(function(){ try{ var go = function(){ [].slice.call(document.querySelectorAll('script[type="text/yqi"][data-src]')).forEach(function(s){ try{ fetch(s.getAttribute("data-src")).catch(function(){}); }catch(e){} }); };
+;(function(){ try{ var go = function(){ try{ if(!window.YQLV || localStorage.getItem("yqiFloor") || /^(qa|qc)$/.test(window.YQLV || "") || (navigator.connection && navigator.connection.saveData)) return; }catch(e){} [].slice.call(document.querySelectorAll('script[type="text/yqi"][data-src]')).forEach(function(s){ try{ fetch(s.getAttribute("data-src")).catch(function(){}); }catch(e){} }); };
   var t = function(){ if(window.requestIdleCallback) requestIdleCallback(go, {timeout: 4000}); else go(); }; if(document.readyState === "complete") setTimeout(t, 3500); else addEventListener("load", function(){ setTimeout(t, 3500); }); }catch(e){} })();
 
 // ----- Screen size: on a computer everything is drawn a bit smaller so more fits on the screen (Settings › Screen size) -----

@@ -45,7 +45,7 @@ function initials(n){ n = String(n || "?").trim().split(/\s+/); return ((n[0] ||
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 function lsJ(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
-function isOn(p){ return p && p.at && now() - p.at < 150000; }
+function isOn(p){ return p && p.at && now() - p.at < 390000; }
 function blkMap(){ return (ME && ME.bl) || {}; }
 function iBlocked(u){ return !!blkMap()[u]; }
 function blockedMe(u){ var p = PEOPLE[u]; return !!(p && p.bl && p.bl[MY]); }
@@ -257,7 +257,9 @@ function live(){
   setInterval(meetReminders, 30000);
   var cq = /[?&]chat=([^&]*)/.exec(location.search); if(cq) setTimeout(function(){ openPanel(); var id = decodeURIComponent(cq[1] || ""); if(id) openChat(id); }, 1500);
 }
-function presence(){ if(!ME || document.hidden) return; FS.collection("people").doc(MY).set({at: now()}, {merge: true}).catch(function(){}); }
+/* 25 Dec 2026: every write here is read by every open YQI (they all listen to "people"), so "online" is written at most every 5 minutes and only while YQI is on screen (Firebase daily read limit) */
+var PRES_AT = 0;
+function presence(){ if(!ME || document.hidden || !MY) return; if(now() - PRES_AT < 300000) return; PRES_AT = now(); FS.collection("people").doc(MY).set({at: now()}, {merge: true}).catch(function(){ PRES_AT = 0; }); }
 function unreadOf(c){ return (c.n && c.n[MY]) || 0; }
 function badge(){ var b = $("ycFabN"); if(!b) return; if(!ME){ b.textContent = "!"; b.style.display = ""; return; }
   var n = 0; Object.keys(CHATS).forEach(function(id){ var c = CHATS[id]; if(!(c.ar && c.ar[MY]) && !(c.mu && c.mu[MY])) n += unreadOf(c); });
@@ -292,13 +294,13 @@ function chatBack(){
   if(SV){ closeStory(); return; }
   if(closeSheet()) return;
   if(!panelOpen()){ BK.back(); return; }
-  if(ME && (STACK.length || VIEW !== "home")){ navBack(); return; }
+  if(ME && (STACK.length || VIEW !== "home")){ if(REC) recStop(true); navBack(); return; }
   closeNow(); BK.killTag("chat"); BK.purge();
 }
 function uiBack(){ if(BK.count("chat") > 0) BK.back(); else chatBack(); }
 function panelOpen(){ var p = $("ycP"); return !!(p && p.classList.contains("on")); }
 function openPanel(){ var p = $("ycP"); if(!p) return; ac(); p.classList.add("on"); p.classList.toggle("dk", DARK); document.documentElement.classList.add("ycLock"); pushH(); if(!ME){ VIEW = "profile"; STACK = []; PARAM = {setup: 1}; } paint(); askNotif(); }
-function closeNow(){ var p = $("ycP"); if(!p) return; closeSheet(); p.classList.remove("on"); document.documentElement.classList.remove("ycLock"); stopMsgs(); OPEN = null; VIEW = ME ? "home" : "profile"; STACK = []; PARAM = {}; }
+function closeNow(){ if(REC) recStop(true); var p = $("ycP"); if(!p) return; closeSheet(); p.classList.remove("on"); document.documentElement.classList.remove("ycLock"); stopMsgs(); OPEN = null; VIEW = ME ? "home" : "profile"; STACK = []; PARAM = {}; }
 function closePanel(){ closeNow(); BK.killTag("chat"); BK.purge(); }
 function askNotif(){ try{ if(window.Notification && Notification.permission === "default") Promise.resolve(Notification.requestPermission()).then(function(p){ if(p === "granted" && window.yqWebPush) window.yqWebPush(); }); }catch(e){} }
 function go(v, param){ STACK.push({v: VIEW, p: PARAM, o: OPEN}); pushH(); VIEW = v; PARAM = param || {}; paint(true); }
@@ -510,6 +512,7 @@ function openDm(u, draft){
     .then(function(){ CHATS[id] = CHATS[id] || {id: id, type: "dm", members: [MY, u].sort(), at: now(), by: MY, n: {}, rd: {}}; after(); }).catch(function(e){ toast("Could not open chat: " + (e.code || e.message)); });
 }
 function openChat(id, keepStack){
+  if(REC) recStop(true); /* a voice note being recorded belongs to the chat it was started in */
   if(!keepStack){ if(VIEW !== "chat"){ STACK.push({v: VIEW, p: PARAM, o: OPEN}); pushH(); } }
   OPEN = id; VIEW = "chat"; PARAM = {}; REPLY = null; MSGLIM = 60;
   MSGS = lsJ("yqc_m_" + id, []); stopMsgs(); paint(true); listenMsgs(id); readNow(id);
@@ -521,7 +524,7 @@ function listenMsgs(id){ stopMsgs();
     if(VIEW === "chat" && OPEN === id){ renderMsgs(); saveMsgs(id); } readNow(id); }, function(e){ toast("Messages could not load: " + (e.code || e.message)); }); }
 function stopMsgs(){ if(unMsgs){ try{ unMsgs(); }catch(e){} unMsgs = null; } }
 function readNow(id){ var c = CHATS[id]; if(!c || document.hidden || !panelOpen() || VIEW !== "chat") return; var lat = c.last && c.last.at || 0;
-  if(unreadOf(c) || !(c.rd && c.rd[MY] >= lat)){ var u = {}; u["n." + MY] = 0; u["rd." + MY] = now(); c.n = c.n || {}; c.n[MY] = 0; c.rd = c.rd || {}; c.rd[MY] = now(); FS.collection("chats").doc(id).update(u).catch(function(){}); badge(); } }
+  if(unreadOf(c) || !(c.rd && c.rd[MY] >= lat)){ var u = {}, rt = Math.max(now(), lat); /* a clock behind the sender's would write again on every update */ u["n." + MY] = 0; u["rd." + MY] = rt; c.n = c.n || {}; c.n[MY] = 0; c.rd = c.rd || {}; c.rd[MY] = rt; FS.collection("chats").doc(id).update(u).catch(function(){}); badge(); } }
 function chatHead(){
   var c = CHATS[OPEN], g = c.type === "group", oth = chatOther(c), p = person(oth);
   var sub = typers(c) || (g ? (c.members || []).map(first).join(", ") : (oth === MY ? "Message yourself" : lastSeen(p)));
@@ -611,7 +614,11 @@ function post(m, preview){
   (c.members || []).forEach(function(x){ if(x !== MY) u["n." + x] = FV.increment(1); });
   if(c.hid && c.hid[MY]){} MSGS.push(Object.assign({id: ref.id, pend: 1}, m)); renderMsgs();
   if((id === "grp_insp_int" || id === "grp_insp_ext") && window.yqRepackAfter && m.k !== "sys") setTimeout(function(){ try{ window.yqRepackAfter({gid: id, t: m.t || "", tg: m.tg || []}); }catch(e){} }, 900);
-  return ref.set(m).then(function(){ return FS.collection("chats").doc(id).update(u); }).then(function(){ pushNote(c, preview, m.mn); }).catch(function(e){ toast("Not sent: " + (e.code || e.message)); });
+  /* 25 Dec 2026: the message and the chat's last line / unread counts go in one write, so a send is never half done */
+  var bt = FS.batch(); bt.set(ref, m); bt.update(FS.collection("chats").doc(id), u);
+  return bt.commit().then(function(){ pushNote(c, preview, m.mn); }).catch(function(e){ toast("Not sent: " + (e.code || e.message));
+    if(OPEN === id){ MSGS = MSGS.filter(function(x){ return x.id !== ref.id; }); renderMsgs();
+      var tx = $("ycTx"); if(tx && !tx.value && m.k === "text" && m.t){ tx.value = m.t; inputMode(); } } });
 }
 // ---------- @mentions in groups: type @ to pick a member, @all for everyone ----------
 function menAuto(tx){ var c = CHATS[OPEN], old = $("ycMenP"); if(!c || c.type !== "group"){ if(old) old.remove(); return; }
@@ -709,14 +716,16 @@ function sendFile(f, name, cap){
 var REC = null;
 function recStart(){
   if(!navigator.mediaDevices || !window.MediaRecorder){ toast("Voice notes are not supported on this phone."); return; }
+  var cid0 = OPEN;
   navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then(function(st){
+    if(REC || !OPEN || OPEN !== cid0){ try{ st.getTracks().forEach(function(x){ x.stop(); }); }catch(e){} return; }
     var mt = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].filter(function(x){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0] || "";
     var r = new MediaRecorder(st, mt ? {mimeType: mt} : undefined), ch = [];
-    REC = {r: r, st: st, ch: ch, t0: now(), cancel: false};
+    REC = {r: r, st: st, ch: ch, t0: now(), cancel: false, cid: OPEN};
     r.ondataavailable = function(e){ if(e.data && e.data.size) ch.push(e.data); };
     r.onstop = function(){ var R = REC; REC = null; try{ st.getTracks().forEach(function(x){ x.stop(); }); }catch(e){} clearInterval(R && R.tm); var ib2 = $("ycIn"); if(ib2){ ib2.innerHTML = inputBar(); bindInput(); }
-      if(!R || R.cancel) return; var dur = (now() - R.t0) / 1000; if(dur < .8){ toast("Too short — hold on a little longer"); return; }
-      var b = new Blob(ch, {type: r.mimeType || mt || "audio/webm"}); var cid = OPEN;
+      if(!R || R.cancel || OPEN !== R.cid) return; var dur = (now() - R.t0) / 1000; if(dur < .8){ toast("Too short — hold on a little longer"); return; }
+      var b = new Blob(ch, {type: r.mimeType || mt || "audio/webm"}); var cid = R.cid;
       toast("Sending voice note…"); putFile(b, "voice." + (/mp4/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm"), true).then(function(f){ if(OPEN !== cid) return; return post({k: "voice", t: "", f: f, dur: Math.round(dur)}, "🎤 Voice note (" + fmtDur(dur) + ")"); }).catch(function(e){ toast(e.message); }); };
     r.start(250); var ib3 = $("ycIn"); if(ib3){ ib3.innerHTML = inputBar(); bind(ib3); }
     REC.tm = setInterval(function(){ var t = $("ycRecT"); if(t && REC) t.textContent = fmtDur((now() - REC.t0) / 1000); }, 300);
