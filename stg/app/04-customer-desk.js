@@ -349,6 +349,7 @@ window.yqWorkload = function(cust){ WLF.c = cust ? canonC(cust) : ""; var t = ne
     var stay = function(sel){ keepY(draw); if(sel){ var n = B.querySelector(sel); if(n) try{ n.focus({preventScroll: true}); }catch(e){} } };
     var CCM = {}; CC.L.forEach(function(g){ CCM[g.k] = g; });
     B.querySelectorAll("[data-cct]").forEach(function(b){ b.onclick = function(){ WLF.tab = b.dataset.cct; stay(); }; });
+    var ccrp = B.querySelector("[data-ccrp]"); if(ccrp) ccrp.onclick = function(){ var f0 = WLF.f || ymd(new Date()), t0 = WLF.t || f0; wprOpen({from: (new Date(t0 + "T00:00:00") - new Date(f0 + "T00:00:00")) / 864e5 <= 7 ? f0 : wprAdd(ymd(new Date()), 7), m: WLF.m}); };
     B.querySelectorAll("[data-cty]").forEach(function(b){ b.onclick = function(){ WLF.ty = b.dataset.cty; stay(); }; });
     var ccm = B.querySelector("[data-ccm]"); if(ccm) ccm.onchange = function(){ WLF.qm = ccm.value; stay("[data-ccm]"); };
     B.querySelectorAll("[data-ccg]").forEach(function(b){ b.onclick = function(){ wlCCOpen(CCM[b.dataset.ccg]); }; });
