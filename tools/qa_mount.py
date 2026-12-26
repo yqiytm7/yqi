@@ -90,6 +90,18 @@ js = must(js, '<tr><th rowspan="2">POM</th><th rowspan="2" class="c">Tol</th><th
 js = must(js, '<td class="c" style="white-space:nowrap">(+${p[2]}, -${p[2]})</td><td class="c">${v(p[1])}</td>', '<td class="c" style="white-space:nowrap">(+${p[2]}, -${p[2]})</td>${_yqRTd(i,it.id,p,v)}')
 js = must(js, '<th class="c">Std</th><th class="c">Tol</th><th>Pieces 1 to ${n}</th>', '${_yqRTh(i,it.id,\'Std\',\'\')}<th class="c">Tol</th><th>Pieces 1 to ${n}</th>')
 js = must(js, '<tr><td>${esc(p[0])}</td><td class="c">${v(p[1])}</td><td class="c">±${p[2]}</td>', '<tr><td>${esc(p[0])}</td>${_yqRTd(i,it.id,p,v)}<td class="c">±${p[2]}</td>')
+# 26 Dec 2026 (Hamza): a set (sheet set, duvet set, comforter set...) gets each component's own measurement points, under its own heading.
+# The One-liner's ARTICLE_NAME rows say which components a line has; LENGTH / WIDTH / THICKNESS per article give the standard size.
+js = must(js, "if(k)H[k]=i})}return}", "if(k)H[k]=i;const u=S(x).toUpperCase();if(H.ln==null&&/^(LENGTH|LENGHT|LEN)(?![A-Z])/.test(u))H.ln=i;else if(H.wd==null&&/^(WIDTH|WIDHT|WID)(?![A-Z])/.test(u))H.wd=i;else if(H.th==null&&/^(THICKNESS|THICK|THK|POCKET|DEPTH)(?![A-Z])/.test(u))H.th=i})}return}")
+js = must(js, "const art=S(g('art'));if(art)o.arts.add(art);", "const art=S(g('art'));if(art)o.arts.add(art);if(art&&H.ln!=null){const dd=[g('ln'),g('wd'),g('th')].map(v=>{const n=num(v);return n>0?String(Math.round(n*100)/100):''});if(dd.some(Boolean)){o.dm=o.dm||{};if(!o.dm[art])o.dm[art]=dd.join('x')}}")
+js = must(js, "arts:[...o.arts].join(', '),q:o.sq||o.aq", "arts:[...o.arts].join(', '),dims:o.dm?Object.entries(o.dm).map(([a,d])=>a+'='+d).join(';'):'',q:o.sq||o.aq")
+js = must(js, "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st'];", "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','dims'];")
+js = must(js, "art:o.arts,q:o.q,avail:o.p||o.q", "art:o.arts,dim:o.dims||'',q:o.q,avail:o.p||o.q")
+js = must(js, "art:x.art||'',prog:x.prog||'',src:x.src||'mn'}", "art:x.art||'',dim:x.dim||'',prog:x.prog||'',src:x.src||'mn'}")
+js = must(js, "POMS(i,it.id).map((p,pi)=>`<tr><td>${esc(p[0])}</td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[1]}\"", "POMS(i,it.id).map((p,pi,PA)=>`${_yqPg(PA,pi)}<tr><td>${esc(yqPn(p[0]))}</td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${yqStd(p[1])}\" placeholder=\"spec\"")
+js = must(js, "r.P.map((p,pi)=>`<tr><td>${esc(p[0])}</td><td class=\"c\" style=\"white-space:nowrap\">", "r.P.map((p,pi,PA)=>`${_yqPg(PA,pi)}<tr><td>${esc(yqPn(p[0]))}</td><td class=\"c\" style=\"white-space:nowrap\">")
+js = must(js, "${r.M.map((p,x)=>`<tr><td>${esc(p[0])}</td>", "${r.M.map((p,x,PA)=>`${_yqPg(PA,x)}<tr><td>${esc(yqPn(p[0]))}</td>")
+js = must(js, "POMS(i,x.id).map(p=>`<tr><td>${esc(p[0])}</td><td class=\"num\">${p[1]}</td>", "POMS(i,x.id).map((p,pi,PA)=>`${_yqPg(PA,pi,3)}<tr><td>${esc(yqPn(p[0]))}</td><td class=\"num\">${yqStd(p[1])||'—'}</td>")
 # 25 Dec 2026: the photo a person set on YQI shows beside their name on comments and in their own profile here
 js = must(js, "<div class=\"cmt-i${c.role==='Inspector'?' ins':''}\"><b>${esc(c.by)} <small>", "<div class=\"cmt-i${c.role==='Inspector'?' ins':''}\"><b>${_yqAvS(c.by)}${esc(c.by)} <small>")
 js = must(js, "${me.photo?`<img src=\"${esc(me.photo)}\" alt=\"My photo\">`", "${_yqMeP(me)?`<img src=\"${esc(_yqMeP(me))}\" alt=\"My photo\">`")
