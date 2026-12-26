@@ -336,3 +336,25 @@
 .yqa .yqpbl{grid-column:2/4;display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--mut)}
 .yqa .yqpick{border-radius:12px;background:var(--pass,#2e7d1f);color:#fff;padding:10px 12px}.yqa .yqpick b{font-size:13.5px}.yqa .yqpick small{display:block;opacity:.9;margin-top:2px}
 .yqa .yqpcs{border:1px solid var(--line);border-radius:12px;padding:9px 10px;margin-top:8px;display:grid;gap:3px}.yqa .yqpcs div{display:flex;justify-content:space-between;gap:8px}.yqa .yqpcs span{color:var(--mut)}.yqa .yqpcs em{color:var(--mut);font-weight:500}.yqa .yqsta{background:#e8f0fc;border-radius:10px;padding:7px 9px;margin:6px 0 0;font-size:11.5px}
+/* 26 Dec 2026: compact Design A on New inspection, two columns on a PC */
+.yqa .yqnx .yqnxg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:4px 18px;align-items:start}
+@media (max-width:900px){.yqa .yqnx .yqnxg{grid-template-columns:1fr}}
+.yqa .yqnx .yqst h4{margin:8px 0 5px}.yqa .yqnx .yqchip{padding:4px 9px;font-size:11.5px}.yqa .yqnx .yqszr{padding:6px 9px;gap:3px 8px}.yqa .yqnx .yqsz{gap:5px}
+.yqa .yqnx .yqpick{padding:8px 10px;margin-top:2px}.yqa .yqnx .yqpick b{font-size:12.5px}.yqa .yqnx .yqpcs{padding:6px 9px;margin-top:6px;font-size:12px}
+.yqa .yqpk .yqst h4{margin:9px 0 5px}.yqa .yqpk .yqchip{padding:4px 9px;font-size:11.5px}.yqa .yqpk .yqszr{padding:6px 9px}
+/* measurement chart while booking: the report's look (Hamza picked the full report chart, 26 Dec): tight rows, a heading per piece */
+.yqa .nxit tr.yqpg td,.yqa .ci-mst tr.yqpg td{background:#eef2f7;color:#1f2d3d;font-size:11.5px;padding:6px 8px}
+.yqa .ci-mst td,.yqa .nxit td{padding-top:3px;padding-bottom:3px}.yqa .ci-mst input,.yqa table.nxit input{min-height:30px;padding:4px 8px}
+.yqa .yqpgb{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px}.yqa .yqpgh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:2px}.yqa .yqpgh b{font-size:12.5px}.yqa .yqpgh small{margin-left:auto;font-size:11px}
+.yqa .yqh4{margin:6px 0 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}.yqa .yqpcsh{margin-top:4px;border-top:1px dashed var(--line);padding-top:4px}.yqa .yqpcsh:first-child{border:0;margin:0;padding:0}
+/* booking measurement chart in the full report's look (Hamza picked it, 26 Dec): item bar, piece headings, tight rows, cells that read as a table */
+.yqa table.yqm{border-collapse:collapse;width:100%;border:1px solid var(--line);font-size:12.5px}
+.yqa table.yqm tr.yqmi th{background:#dfe9da;color:#1f2d1c;font-weight:700;text-align:left;padding:7px 10px;font-size:12.5px;letter-spacing:0;text-transform:none}
+.yqa table.yqm thead tr:not(.yqmi) th{background:#f0f3ee;padding:6px 10px;font-size:11px;border-bottom:2px solid #2e6b2a}
+.yqa table.yqm td{padding:0 6px;border-bottom:1px solid var(--line);height:30px}
+.yqa table.yqm td input{border:0;background:transparent;padding:4px 4px;height:28px;min-height:0;box-shadow:none;font-size:12.5px;width:100%}
+.yqa table.yqm td input:focus{background:#fffbe6;outline:1px solid #c9a227}
+.yqa table.yqm td.num input,.yqa table.yqm td input.num{text-align:center}
+.yqa table.yqm tr.yqpg td,.yqa table.yqm tr.yqpg th{background:#eef2f6;font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;padding:6px 10px;height:auto}
+.yqa table.yqm .ci-x{padding:0 6px;min-height:0;height:24px}
+.yqa table.yqm td{padding:0 6px!important;height:30px!important}.yqa table.yqm td input{height:28px!important;min-height:0!important;padding:3px 4px!important;margin:0!important}
