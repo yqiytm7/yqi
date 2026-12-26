@@ -5963,7 +5963,7 @@ var WPRCSS = ".wpR{font:500 12.5px Inter,system-ui,sans-serif;color:#1c2a17;disp
 // open the report (from the One-liner screen or Workload › New & One-time); week = Monday of the week to show
 function wprOpen(opt){ opt = opt || {}; if(!$("yqWprCss")){ var st = document.createElement("style"); st.id = "yqWprCss"; st.textContent = WPRCSS; document.head.appendChild(st); }
   var S = {mon: wprMon(opt.from || wprAdd(ymd(new Date()), 7)), m: opt.m === "ship" ? "ship" : "plan"}, O = ycOpen("Weekly design plan", "New &amp; One-time · from the One-liner", '<div data-wpb>Loading the One-liner…</div>'), B = O.querySelector("[data-wpb]"), last = null;
-  var p = O.querySelector(".p"); if(p) p.style.width = "min(1480px,100%)"; B.style.padding = "14px clamp(10px,2vw,22px)";
+  O.style.zIndex = "2147483450"; var p = O.querySelector(".p"); if(p) p.style.width = "min(1480px,100%)"; B.style.padding = "14px clamp(10px,2vw,22px)";
   var draw = function(){ last = wprData(S.mon, S.m); var wk = wprWk(S.mon);
     B.innerHTML = '<div class="wpBar"><button type="button" data-wpv="-7" aria-label="Previous week">‹</button><button type="button" data-wpv="0">This week</button><button type="button" data-wpv="n">Next week</button><button type="button" data-wpv="7" aria-label="Following week">›</button><label class="mu">Week of <input type="date" data-wpd value="' + S.mon + '"></label><select data-wpm aria-label="Week by"><option value="plan"' + (S.m !== "ship" ? " selected" : "") + '>By plan inspection date</option><option value="ship"' + (S.m === "ship" ? " selected" : "") + '>By shipping date</option></select><span class="sp"></span><button type="button" data-wpp>Print</button><button type="button" class="p" data-wpf>⬇ Download PDF</button></div>' + wprHtml(last);
     B.querySelectorAll("[data-wpv]").forEach(function(b){ b.onclick = function(){ var v = b.dataset.wpv; S.mon = v === "0" ? wprMon() : v === "n" ? wprAdd(wprMon(), 7) : wprAdd(S.mon, parseInt(v, 10)); draw(); }; });
@@ -8109,7 +8109,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261226-182617", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261226-182926", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
