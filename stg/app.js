@@ -6285,6 +6285,8 @@ function yqFloorLogin(note){ suCss();
     var un = u.indexOf("@") >= 0 ? u : u + "@" + YQFL_DOM; b.disabled = true; say("Signing in…");
     fetch("/qa/api/login", {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify({username: un, password: pw, mob: false})}).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error === "Wrong email or password" ? "Wrong user name or password" : j.error || ("Sign-in did not work (" + r.status + ")")); return j; }); })
       .then(function(j){ var acc = !!j.me && j.me.role === "accinsp" && /@floors\.yqi$/.test(String(j.me.username || "")); // 23 Dec 2026: the 5 accessories inspection users sign in here too
+        // 26 Dec 2026: the Accessories tab is for acc-1 … acc-5; a floor's user name there opened the floor's offer page (SOMs view)
+        if(j.me && !acc && j.me.role === "production" && lsGet("yqi_dpt") === "acc" && $("yqFin") && /accessories/i.test((gate.querySelector(".lgh h1") || {}).textContent || "")){ fetch("/qa/api/logout", {method: "POST", headers: {authorization: "Bearer " + j.token}}).catch(function(){}); throw new Error("This is a floor's user name. Accessories sign-in is for acc-1 to acc-5 (People › Floor sign-ins › Accessories inspection users). For this floor, use the Floor tab."); }
         if(!j.me || !(acc || (j.me.role === "production" && j.me.unit))){ fetch("/qa/api/logout", {method: "POST", headers: {authorization: "Bearer " + j.token}}).catch(function(){}); throw new Error(/@floors\.yqi$/.test(String(j.me.username || "")) ? "This floor's sign-in is not set up as a floor yet. The YQI owner can press Add access for it in People › Floor sign-ins, then sign in again." : "This sign-in is only for floor users and accessories inspection users."); }
         lsSet("yqi_flu", u); try{ localStorage.setItem("yqiFloor", JSON.stringify({t: j.token, id: j.me.id, n: j.me.name, f: acc ? "" : j.me.unit, u: u, k: acc ? "acc" : ""})); }catch(e){} yqFloorStart(); })
       .catch(function(e){ b.disabled = false; say(e.message, 1); }); }; }
@@ -8035,7 +8037,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261226-115952", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261226-121557", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
