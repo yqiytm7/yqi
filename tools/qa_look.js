@@ -846,3 +846,5 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
   const r=_rf0.apply(this,arguments);
   if(k&&!a.isConnected){try{const L=_yqR.querySelectorAll(k);const n=L.length===1?L[0]:null;if(n&&n!==_yqSR.activeElement&&!n.disabled){n.focus({preventScroll:true});if(ss!=null&&typeof n.setSelectionRange==='function'){const m=String(n.value||'').length;try{n.setSelectionRange(Math.min(ss,m),Math.min(se,m))}catch(e){}}}}catch(e){}}
   return r}}
+/* 26 Dec 2026 (Hamza): a floor's computer shows Barcode inspection, Barcode reports and Label check full width like the rest of YQI on a PC, not in a narrow phone column */
+{const _rfl=render;render=function(){try{_yqR.classList.toggle('flpc',!!ME&&ME.role==='production'&&!isMobDev())}catch(e){}return _rfl.apply(this,arguments)}}

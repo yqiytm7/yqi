@@ -3267,7 +3267,7 @@ const bcPb=async(v,s)=>{const te=new TextEncoder(),k=await crypto.subtle.importK
 const bcIdEq=async(v,m,i)=>!!m&&!!v&&(m.id?bcNid(m.id)===v:m.ih?(String(m.ih).startsWith('p1:')?(await bcPb(v,i.id))===m.ih:bcFnv(v+'|'+i.id)===m.ih):false);
 function bcState(){if(!S.bcf){S.bcf=Object.assign(BC0(),lsGet('yqiBC',null)||{})}const c=S.bcf;if(!c.qcN&&ME)c.qcN=ME.name||'';if(!c.qcId&&ME&&ME.empid)c.qcId=ME.empid;return c}
 function bcSave(){lsSet('yqiBC',S.bcf)}
-const bcMob=()=>inspUI();const bcPhone=()=>isMobDev();
+const bcMob=()=>inspUI()&&!(ME&&ME.role==='production'&&!isMobDev());const bcPhone=()=>isMobDev();
 const bcWrap=(ti,sub,body,back)=>bcMob()?`<div class="phone full" id="phone"><div class="sb">${syncLine()}</div><div class="mh"><button type="button" class="ib" data-back aria-label="Back">‹</button><h2>${ti}<small>${sub}</small></h2></div><div class="mbody bc-mb">${body}</div></div>`:body;
 const bcTile=()=>`<a class="bc-tile" href="#axs"><span class="bc-ic">▣</span><span><b>Accessories inspection</b><small>Barcode scan and more</small></span><span>›</span></a>`;
 
@@ -3353,7 +3353,7 @@ V.bc=arg=>{const id=decodeURIComponent(arg||'');const i=id&&byId(id);
  const acts=i?`<button type="button" class="btn" data-cslist>Scanned list</button><button type="button" class="btn pri" data-bcfin>Finish &amp; report</button>`:'';
  if(i&&CS.pause&&!CS.unlock)setTimeout(alarmOn,0);
  setTimeout(()=>{const x=document.getElementById('bcin');if(x&&!bcPhone()&&!CS.pause&&!document.getElementById('csc'))x.focus()},60);
- const body=`${bcMob()?'':`<div class="top"><div><h1>Barcode inspection</h1><p>${i?esc(insNo(i))+' · scanning':'Accessories inspection · fill the details on the left, then scan'}</p></div><div class="row">${acts}</div></div>`}
+ const body=`${bcMob()?'':`<div class="top"><div><h1>Barcode inspection</h1><p>${i?esc(insNo(i))+' · scanning':(ME&&ME.role==='production'?esc(ME.unit||'Floor'):'Accessories inspection')+' · fill the details on the left, then scan'}</p></div><div class="row">${acts}</div></div>`}
  ${bcNet()}<div class="bc-g"><div class="bc-left">${left}</div><div class="bc-right">${right}${bcMob()&&i?`<div class="row bc-mact">${acts}</div>`:''}</div></div>`;
  return bcWrap('Barcode inspection',i?insNo(i):'Accessories inspection',body,i?'#axs':'#axs')};
 

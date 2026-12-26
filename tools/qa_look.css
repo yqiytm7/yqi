@@ -312,3 +312,5 @@
 .yqa .nxlk .yqav{margin-right:8px}
 .yqa .nxwa{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;display:grid;gap:8px}.yqa .nxwak{display:flex;gap:8px;align-items:center;font-weight:600}.yqa .nxwak input{width:auto;min-height:0}
 .yqa .nxwa label{margin:0}.yqa .nxwa .row{flex-wrap:wrap}
+/* 26 Dec 2026: floor computer, full-width pages with a little room at the sides */
+.yqa.insp.flpc main{padding:12px 18px}
