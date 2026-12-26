@@ -2606,7 +2606,7 @@ ROUTEP.create=ROUTEP.schedule||'inspections';
 (function(){const g=TREE.find(x=>x[0]==='g:insp');if(g&&!g[3].some(c=>c[0]==='create')){const k=g[3].findIndex(c=>c[0]==='inspections');g[3].splice(k+1,0,['create','+ Create inspection'])}})();
 const OL={meta:null,data:null,busy:'',err:'',tried:0};
 function olLoad(force){if(OL.busy)return;if(!force&&OL.tried&&Date.now()-OL.tried<60000)return;OL.tried=Date.now();OL.busy='meta';
- api('/ol').then(async r=>{OL.meta=r.meta||null;if(OL.meta&&(!OL.data||OL.data.at!==OL.meta.at)){OL.busy='data';const x=await fetch('/qa/api/ol/data',{headers:{authorization:'Bearer '+TOKEN}});if(!x.ok)throw new Error('Could not load the One Liner');const z=new Uint8Array(await x.arrayBuffer());const t=await ungz(z);OL.data=olUnpack(JSON.parse(t));kvSet('olc',{meta:OL.meta,z}).catch(()=>{})}OL.err=''}).catch(async e=>{if(!OL.data){try{const c=await kvGet('olc');if(c&&c.z){OL.meta=c.meta;OL.data=olUnpack(JSON.parse(await ungz(c.z)));OL.off=1;OL.err='';return}}catch(x){}}OL.err=e.message}).finally(()=>{OL.busy='';if(/^#(create|bc|axs)/.test(location.hash||'')&&!CS.pause)render()})}
+ api('/ol').then(async r=>{OL.meta=r.meta||null;if(OL.meta&&(!OL.data||OL.data.at!==OL.meta.at)){OL.busy='data';const x=await fetch('/qa/api/ol/data',{headers:{authorization:'Bearer '+TOKEN}});if(!x.ok)throw new Error('Could not load the One Liner');const z=new Uint8Array(await x.arrayBuffer());const t=await ungz(z);OL.data=olUnpack(JSON.parse(t));kvSet('olc',{meta:OL.meta,z}).catch(()=>{})}OL.err=''}).catch(async e=>{if(!OL.data){try{const c=await kvGet('olc');if(c&&c.z){OL.meta=c.meta;OL.data=olUnpack(JSON.parse(await ungz(c.z)));OL.off=1;OL.err='';return}}catch(x){}}OL.err=e.message}).finally(()=>{OL.busy='';if(/^#(create|bc|axs)/.test(location.hash||'')&&!CS.pause){if(/^#create/.test(location.hash||''))qaSoftR(/^#create/);else render()}})}
 function b64(u8){let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)}
 async function olUpload(file){if(!file)return;OL.busy='read';render();try{const d=await olBuild(file);OL.busy='send';render();const p=olPack(d);const z=await gz(JSON.stringify(p));
  const meta={name:file.name,at:d.at,open:d.open,lines:d.lines.length,by:ME.name,size:z.length};await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';toast('One Liner loaded: '+d.lines.length.toLocaleString()+' lines')}catch(e){OL.err=e.message;toast(e.message)}finally{OL.busy='';render()}}
@@ -3762,7 +3762,7 @@ const shLS=(k,v)=>{const K='yqSh'+k+':'+((ME&&ME.name)||'');try{if(v===undefined
 const shCl=()=>(SHA.d&&SHA.d.cl)||shLS('cl')||{};
 const shList=t=>{const c=shCl()[t];return c&&c.list&&c.list.length?c.list:shStd(t)};
 const shDrafts=()=>shLS('d')||[],shQueue=()=>shLS('q')||[];
-const shLoad=f=>{if((SHA.d&&!f)||SHA.busy||!navigator.onLine)return;SHA.busy=true;api('/shadow').then(r=>{SHA.d=r;SHA.err='';shLS('cl',r.cl||{})}).catch(e=>{SHA.err=e.message}).finally(()=>{SHA.busy=false;render()})};setTimeout(()=>{if(ME&&isLeadMe())shLoad()},5e3);setInterval(()=>{if(ME&&isLeadMe()&&!document.hidden&&navigator.onLine)shLoad(1)},3e5);
+const shLoad=f=>{if((SHA.d&&!f)||SHA.busy||!navigator.onLine)return;SHA.busy=true;api('/shadow').then(r=>{SHA.d=r;SHA.err='';shLS('cl',r.cl||{})}).catch(e=>{SHA.err=e.message}).finally(()=>{SHA.busy=false;qaSoftR(null)})};setTimeout(()=>{if(ME&&isLeadMe())shLoad()},5e3);setInterval(()=>{if(ME&&isLeadMe()&&!document.hidden&&navigator.onLine)shLoad(1)},3e5);
 const shPick=()=>INS.filter(i=>!i.deleted&&i.status!=='Canceled'&&i.status!=='Rejected'&&i.inspector&&(i.date||'')>=addD(-14)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const SHL=[['Y','Satisfactory'],['N','Not satisfactory'],['NA','N/A']];
 const shPill=(sc,ag)=>sc==null?'—':`<span class="pill ${sc>=90&&ag!=='N'?'p-pass':sc>=70&&ag!=='N'?'p-warn':'p-fail'}">${sc}%</span>`;
@@ -4005,6 +4005,15 @@ _yqR.addEventListener('change',()=>{_chg=1;setTimeout(()=>{_chg=0},0)},true)}
 {const _lo0=logout;logout=async function(silent){if(!silent&&_yqO.signOut){if(OUT.length&&!confirm(OUT.length+' changes are not uploaded yet. Log out anyway? They stay on this device.'))return;try{if(ME&&OUT.length)await kvSet('hold:'+ME.id,{INS,CAPAS,POS,X,OUT})}catch(e){}_yqO.signOut();return}return _lo0.apply(this,arguments)}}
 /* ===== YQI look of the QA part: one page of YQI (no own side menu), 5 menus, packing per item, one booking page.
    Added by tools/qa_mount.py after the QA app's own code. Edit HERE, then run tools/qa_mount.py. ===== */
+/* 26 Dec 2026 (Hamza): a box being typed in never closes by itself. A redraw that only refreshes data (One-liner wash, One Liner loaded,
+   newest records) waits while a box or a dialog is in use and runs once the person leaves the box; it only runs on the page it was meant for. */
+function qaBusyIn(){const a=_yqSR.activeElement;return !!(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))||!!($('#dlg')&&$('#dlg').open)}
+const _qaSoftW=new Set();
+function qaSoftR(re){if(re&&!re.test(location.hash||''))return;if(!qaBusyIn()){render();return}const k=String(re);if(_qaSoftW.has(k))return;_qaSoftW.add(k);
+ const go=()=>setTimeout(()=>{if(qaBusyIn())return;_yqSR.removeEventListener('focusout',go,true);try{$('#dlg')&&$('#dlg').removeEventListener('close',go)}catch(e){}_qaSoftW.delete(k);if(!re||re.test(location.hash||''))render()},350);
+ _yqSR.addEventListener('focusout',go,true);try{$('#dlg')&&$('#dlg').addEventListener('close',go)}catch(e){}}
+/* the One-liner's wash for a YTM may still be loading in YQI: ask again a few times only (it never keeps redrawing the page) */
+const _qaWN=new Map();function qaWashWait(con,re){const n=(_qaWN.get(con)||0)+1;_qaWN.set(con,n);return n<=8?setTimeout(()=>qaSoftR(re),1500):0}
 const NXI={srch:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',box:'<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>',ppl:'<circle cx="10" cy="8" r="4"/><path d="M3 21c0-4 3-7 7-7 1.5 0 2.8.4 4 1M19 14v6M16 17h6"/>',clk:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ok:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="m9 13 2 2 4-5"/>'};
 const nxIc=k=>`<svg class="nxi" viewBox="0 0 24 24" aria-hidden="true">${NXI[k]}</svg>`,nxN=n=>(+n||0).toLocaleString('en-US');
 const nxCol=s=>{let h=0;for(const c of String(s||''))h=(h*31+c.charCodeAt(0))%360;return`hsl(${h} 45% 36%)`};
@@ -4437,7 +4446,7 @@ function nxBook(){const w=nxW(),s=nxSum(w),p=s.p;if(!p||!s.q||nxBad(s)||!w.date)
 /* 25 Dec 2026 (Hamza: "sab types ki inspection"): Wash / Unwash from the One-liner and the shrinkage margin on this booking page too, as on the Trial run page.
    On Book every item gets data.shr {p,w} (the phone shows Actual size and With shrinkage, the report shows both) and data.wash (what the One-liner says). */
 let nxWT=0;
-function nxWash(w,s){const z=s.S0.find(x=>x.z&&x.z.p&&x.z.p.ol),con=z?z.z.p.po:(s.p&&s.p.ol?s.p.po:'');let r=null;if(con&&typeof window.YQWASH==='function'){r=window.YQWASH(con);if(r===null&&!nxWT)nxWT=setTimeout(()=>{nxWT=0;if((location.hash||'').startsWith('#new'))render()},1500)}
+function nxWash(w,s){const z=s.S0.find(x=>x.z&&x.z.p&&x.z.p.ol),con=z?z.z.p.po:(s.p&&s.p.ol?s.p.po:'');let r=null;if(con&&typeof window.YQWASH==='function'){r=window.YQWASH(con);if(r===null&&!nxWT){nxWT=qaWashWait(con,/^#new/);if(nxWT)setTimeout(()=>{nxWT=0},1500)}}
  const W=w.wash&&w.wash.set?w.wash:{on:!!(r&&r.w==='yes'),p:'',w:'before'};return{...W,r,lab:ciWLab(r)}}
 function nxWashH(w,s){const W=nxWash(w,s),bf=W.w!=='after';return`<div class="nxwa"><div class="row" style="justify-content:space-between;align-items:center"><b>Wash</b>${W.lab?`<span class="ci-src ${W.r&&W.r.w==='yes'?'ol':'mn'}">One-liner: ${esc(W.lab)}${W.r&&W.r.sub?' · '+esc(W.r.sub):''}</span>`:''}</div>
  <label class="nxwak"><input type="checkbox" data-nxwash="on"${W.on?' checked':''}> Wash article</label>${W.on?`<div class="row" style="gap:8px;align-items:flex-end"><label style="flex:0 0 120px">Shrinkage %<input inputmode="decimal" data-nxwash="p" value="${esc(W.p||'')}" placeholder="e.g. 3"></label><span class="yqshrs" role="group" aria-label="Product at the inspection"><button type="button" class="${bf?'':'on'}" aria-pressed="${!bf}" data-nxwashw="after">After wash</button><button type="button" class="${bf?'on':''}" aria-pressed="${bf}" data-nxwashw="before">Before wash</button></span></div><small class="muted">${+W.p>0?(bf?`Before wash: the QA measures against the size with shrinkage (actual + ${esc(W.p)}%).`:'After wash: the QA measures against the actual size.'):'Write the shrinkage %. The phone and the report then show the actual size and the size with shrinkage.'}</small>`:''}</div>`}
@@ -4739,7 +4748,7 @@ _yqON('click',e=>{if(!(location.hash||'').startsWith('#create'))return;const t=e
    The One-liner says it in "Stitching type sub" (Article Wash, Garment wash, Pre-cut wash), or the program's washing setting in YQI.
    Wash ticked: shrinkage % and After wash / Before wash. Before wash: required size = spec + shrinkage %, and the QA measures against it
    (the inspection gets data.shr per item, the same the phone already uses for "With shrinkage"). */
-let ciWT=0;const ciWashOf=con=>{if(!con||typeof window.YQWASH!=='function')return null;const r=window.YQWASH(con);if(r===null&&!ciWT)ciWT=setTimeout(()=>{ciWT=0;if((location.hash||'').startsWith('#create'))render()},1500);return r};
+let ciWT=0;const ciWashOf=con=>{if(!con||typeof window.YQWASH!=='function')return null;const r=window.YQWASH(con);if(r===null&&!ciWT){ciWT=qaWashWait(con,/^#create/);if(ciWT)setTimeout(()=>{ciWT=0},1500)}return r};
 const ciWLab=r=>!r||r.none?'':r.w==='yes'?'Wash':r.w==='pre'?'Pre-cut wash':'Unwash';
 function ciWash(c){const con=c.ytm0||((c.items.find(x=>x.src==='ol'&&x.con)||{}).con)||'',r=ciWashOf(con),W=c.wash&&c.wash.set?c.wash:{on:!!(r&&r.w==='yes'),p:'',w:'before'};return{...W,r,con,lab:ciWLab(r)}}
 const ciReq=(W,std)=>{const n=yqNum(std),p=+W.p;return W.on&&W.w==='before'&&p>0&&n!=null?Math.round(n*(1+p/100)*100)/100:null};
@@ -4796,7 +4805,7 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
 /* 24 Dec 2026: accessories work done by acc-1..acc-5 (or anyone) shows on the owner's screen without waiting: opening Accessories inspection,
    Barcode inspection or Label check records fetches the newest records (at most every 20 s); while such a page stays open it fetches every 60 s */
 {const ACCH=/^#(axs|bc$|bc-|bcday|lc-rec|over)/;let _accT=0;const fresh=()=>{try{if(!ME||!navigator.onLine||document.hidden)return;if(!ACCH.test(location.hash||''))return;
- if(Date.now()-_lastPull>2e4)pull();if(/^#lc-rec/.test(location.hash||'')&&!lxRecs.busy&&Date.now()-_accT>2e4){_accT=Date.now();LXLIST=null;render()}}catch(e){}};
+ if(Date.now()-_lastPull>2e4)pull();if(/^#lc-rec/.test(location.hash||'')&&!lxRecs.busy&&Date.now()-_accT>2e4){_accT=Date.now();LXLIST=null;qaSoftR(/^#lc-rec/)}}catch(e){}};
  _yqHC.push(()=>setTimeout(fresh,50));setInterval(()=>{if(_yqR.isConnected)fresh()},6e4)}
 /* ===== 23 Dec 2026: accessories inspection users (acc-1 … acc-5) — barcode reports also as a real PDF file (Download PDF); Print stays ===== */
 {const PB='<button class="btn pri" data-print>Print / save PDF</button>',fn=t=>String(t).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
@@ -4834,6 +4843,14 @@ _yqO.syncDlg=()=>{try{if(OUT.length)syncDlg();else{_yqO.sync();toast('Everything
   catch(z){console.warn(z);toast('The PDF could not be made. Check the internet and try again.')}
   b.disabled=false;b.textContent=old},true)}
 
+/* 26 Dec 2026 (Hamza): when any screen is drawn again while a box is being typed in (new data from the server, the One-liner, reminders),
+   the same box gets the cursor back at the same place, so the keyboard stays open and nothing typed is lost */
+{const qaEsc=v=>window.CSS&&CSS.escape?CSS.escape(v):String(v).replace(/[^\w-]/g,c=>'\\'+c);const qaKey=a=>{if(a.id)return'#'+qaEsc(a.id);const d=[...a.attributes].filter(x=>/^data-/.test(x.name)).map(x=>`[${x.name}="${qaEsc(x.value)}"]`).join('');if(d)return a.tagName.toLowerCase()+d;if(a.name)return a.tagName.toLowerCase()+`[name="${qaEsc(a.name)}"]`;return''};
+ const _rf0=render;render=function(){const a=_yqSR.activeElement;let k='',ss=null,se=null;
+  if(a&&_yqR.contains(a)&&(/^(TEXTAREA|SELECT)$/.test(a.tagName)||(a.tagName==='INPUT'&&!/^(checkbox|radio|file|button|submit|range|color)$/.test(a.type)))){try{k=qaKey(a)}catch(e){k=''}try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}}
+  const r=_rf0.apply(this,arguments);
+  if(k&&!a.isConnected){try{const L=_yqR.querySelectorAll(k);const n=L.length===1?L[0]:null;if(n&&n!==_yqSR.activeElement&&!n.disabled){n.focus({preventScroll:true});if(ss!=null&&typeof n.setSelectionRange==='function'){const m=String(n.value||'').length;try{n.setSelectionRange(Math.min(ss,m),Math.min(se,m))}catch(e){}}}}catch(e){}}
+  return r}}
 boot();
 
 };
