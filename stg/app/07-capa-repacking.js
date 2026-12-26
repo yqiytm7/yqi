@@ -437,4 +437,15 @@ function rpAfter(o){ var t = String(o.t || ""), insp = rpInspOf(t); if(!insp) re
 function repackRemind(){ if(!FLAGS.repack || !FS || ssGet("yqi_rpr")) return; ssSet("yqi_rpr", "1");
   RPCOL().where("email", "==", EMAIL).get().then(function(s){ var L = s.docs.map(function(d){ var x = d.data(); x._id = d.id; return x; }).filter(function(x){ return x.st !== "done" && rpState(x) === "late" || (x.st === "due" && x.due === rpToday()); });
     if(!L.length) return; yqAsk(L.slice(0, 5).map(function(x){ return "YTM " + (x.ytm || "—") + (x.cust ? " · " + x.cust : "") + (x.due ? " · due " + dmy(x.due) : ""); }).join("\n"), {title: "You have " + L.length + " repacking report" + (L.length > 1 ? "s" : "") + " to submit", ok: "Open", cancel: "Later"}).then(function(y){ if(y) repackView(true); }); }).catch(function(){}); }
-
+// ---------- 26 Dec 2026: YQI chat opens what a message names (YTM, inspection, CAPA, repacking) and makes a CAPA from a message ----------
+/* the chat closes first; the screen opens a moment later, after the chat's back-button steps are gone (else the app could step back too far) */
+function yqChatLater(f){ var open = !!document.querySelector("#ycP.on"); if(window.YQCHAT && YQCHAT.close) YQCHAT.close(); setTimeout(f, open ? 500 : 0); }
+window.yqChatOpen = function(k, v){ try{ v = String(v || ""); if(!v) return false;
+  var miss = function(what){ yqAsk(what + " " + v + " is not in your list (it may be in another team, or you may not have access).", {title: "Not found", alert: 1}); };
+  if(k === "ytm" && window.yqYtmCard){ yqChatLater(function(){ window.yqYtmCard(v); }); return true; }
+  if(k === "rpid"){ yqChatLater(function(){ rpOpenId(v); }); return true; }
+  if(k === "qi"){ toastQ("Opening " + v + "…"); yqChatLater(function(){ qiLoad().then(function(){ var x = (QIL || []).filter(function(y){ return (y.no || qiNo(y._id, y.date)) === v; })[0]; if(x) qiView(null, x._id); else miss("Inspection"); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not open", alert: 1}); }); }); return true; }
+  if(k === "ca"){ toastQ("Opening " + v + "…"); yqChatLater(function(){ capaLoad().then(function(){ var x = (CAPA || []).filter(function(y){ return (y.no || cpNo(y._id, y.date)) === v; })[0]; if(x) capaView(null, x._id); else miss("CAPA"); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not open", alert: 1}); }); }); return true; }
+  if(k === "rp"){ toastQ("Opening " + v + "…"); yqChatLater(function(){ rpLoad(false).then(function(){ var x = (RPL || []).filter(function(y){ return (y.no || rpNo(y)) === v; })[0]; if(x) rpOpenId(x._id); else miss("Repacking report"); }).catch(function(e){ yqAsk(errTxt(e), {title: "Could not open", alert: 1}); }); }); return true; }
+  }catch(e){} return false; };
+window.yqChatCapa = function(b){ try{ b = b || {}; yqChatLater(function(){ capaView({issue: String(b.issue || "") + (b.photo ? "\n(photo in the chat)" : ""), source: "YQI chat", ref: b.chat || "", ytm: b.ytm || "", by: b.from || ""}); }); }catch(e){ yqAsk(errTxt(e), {title: "Could not open CAPA", alert: 1}); } };

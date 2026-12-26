@@ -16,12 +16,12 @@ window.YQCHAT = {setToken: function(t, k){ setToken(t, k); },
   pushTo: function(emails, title, body){ try{ var E = (emails || []).map(function(e){ return String(e || "").toLowerCase(); }); var U = Object.keys(PEOPLE).filter(function(k){ return E.indexOf(String(PEOPLE[k].email || "").toLowerCase()) >= 0; }); if(U.length) pushSend(U, title, body, "", "qa", null); return U.length; }catch(e){ return 0; } },
   // notification to my own other devices (Altron watches)
   pushMe: function(title, body){ try{ var mine = (ME && ME.fcm) || {}, here = (window.YQPUSHTOK || {}).t, toks = Object.keys(mine).map(function(k){ return mine[k]; }).filter(function(x){ return x && x !== here; }); if(!toks.length || !PUSHURL || !AUTHO || !AUTHO.currentUser) return 0; AUTHO.currentUser.getIdToken().then(function(idt){ return fetch(PUSHURL, {method: "POST", body: JSON.stringify({idToken: idt, tokens: toks, title: title, body: String(body || "").slice(0, 180), cid: "", kind: "qa"})}); }).catch(function(){}); return toks.length; }catch(e){ return 0; } },
-  msg: function(id){ return msgById(id); }, feedGroups: function(){ return FEEDG; }, feedJoin: function(){ Object.keys(FEEDG).forEach(function(g){ if(!CHATS[g]) wantJoin(g); }); return Object.keys(FEEDG).map(function(g){ return g + ":" + (CHATS[g] ? "member" : "requested"); }); }, pushInit: function(){ pushInit(); }, openChat: function(cid){ try{ var pp = $("ycP"); if(!pp || !pp.classList.contains("on")) openPanel(); if(cid && CHATS[cid]) openChat(cid); }catch(e){} }, alert: function(rid, text){ try{ qaAlert(rid, text); }catch(e){} }, dmSend: function(uidOrEmail, t){ if(!MY) return Promise.resolve(false); var u = PEOPLE[uidOrEmail] ? uidOrEmail : Object.keys(PEOPLE).filter(function(k){ return String(PEOPLE[k].email || "").toLowerCase() === String(uidOrEmail).toLowerCase(); })[0]; if(!u || u === MY) return Promise.resolve(false);
+  msg: function(id){ return msgById(id); }, ytmPost: function(y, emails, t){ return ytmPost(y, emails, t); }, ytmOpen: function(y){ ytmGroupOpen(y); }, srvSearch: function(q){ return srvSearch(q); }, feedGroups: function(){ return FEEDG; }, feedJoin: function(){ Object.keys(FEEDG).forEach(function(g){ if(!CHATS[g]) wantJoin(g); }); return Object.keys(FEEDG).map(function(g){ return g + ":" + (CHATS[g] ? "member" : "requested"); }); }, pushInit: function(){ pushInit(); }, openChat: function(cid){ try{ var pp = $("ycP"); if(!pp || !pp.classList.contains("on")) openPanel(); if(cid && CHATS[cid]) openChat(cid); }catch(e){} }, alert: function(rid, text){ try{ qaAlert(rid, text); }catch(e){} }, dmSend: function(uidOrEmail, t){ if(!MY) return Promise.resolve(false); var u = PEOPLE[uidOrEmail] ? uidOrEmail : Object.keys(PEOPLE).filter(function(k){ return String(PEOPLE[k].email || "").toLowerCase() === String(uidOrEmail).toLowerCase(); })[0]; if(!u || u === MY) return Promise.resolve(false);
   var id = dmId(MY, u), at = now(), ref = FS.collection("chats").doc(id), m = {k: "text", t: String(t).slice(0, 5000), by: MY, at: at};
   return ref.set({type: "dm", members: [MY, u].sort(), made: at, by: MY}, {merge: true}).then(function(){ var up = {at: at, last: {t: m.t.slice(0, 120), by: MY, at: at, k: "text"}}; up["rd." + MY] = at; up["n." + u] = FV.increment(1); return ref.collection("m").add(m).then(function(){ return ref.update(up); }); }).then(function(){ try{ pushSend([u], fullName(MY), m.t.slice(0, 160), id, "msg", null); }catch(e){} return true; }).catch(function(){ return false; }); },
   people: function(){ return PEOPLE; }, setDark: function(v){ DARK = !!v; try{ var p = $("ycP"); if(p){ p.classList.toggle("dk", DARK); var w = $("ycW"); if(w) w.removeAttribute("data-v"); if(p.classList.contains("on")) paint(true); } }catch(e){} },
   postTo: function(cid, t){ var c = CHATS[cid]; if(!c || !MY) return Promise.resolve(false); var m = {k: "text", t: String(t).slice(0, 5000), by: MY, at: now()}, ref = FS.collection("chats").doc(cid).collection("m").doc(), u = {at: m.at, last: {t: m.t.slice(0, 120), by: MY, at: m.at, k: "text"}}; u["rd." + MY] = m.at; (c.members || []).forEach(function(x){ if(x !== MY) u["n." + x] = FV.increment(1); });
-  return ref.set(m).then(function(){ return FS.collection("chats").doc(cid).update(u); }).then(function(){ pushNote(c, m.t.slice(0, 120)); return true; }).catch(function(){ return false; }); }, start: start, close: function(){ try{ closePanel(); }catch(e){} }, openProfile: function(){ try{ openPanel(); setTimeout(function(){ go("profile", {}); }, 60); }catch(e){} }, // My account on the home page: the same profile and photo as the chat
+  return ref.set(m).then(function(){ return FS.collection("chats").doc(cid).update(u); }).then(function(){ pushNote(c, m.t.slice(0, 120)); return true; }).catch(function(){ return false; }); }, start: start, close: function(){ try{ if(panelOpen()) closePanel(); }catch(e){} }, openProfile: function(){ try{ openPanel(); setTimeout(function(){ go("profile", {}); }, 60); }catch(e){} }, // My account on the home page: the same profile and photo as the chat
   me: function(){ return ME; }, saveMe: meSave2, setPhoto: function(file, nm){ return (ME ? Promise.resolve() : meSave2({name: nm})).then(function(){ return cropUpload(file, "photo"); }).then(function(a){ if(!panelOpen()){ BK.killTag("chat"); BK.purge(); } return mePut({pt: a[0] ? a[0].u : "", ph: a[1].id}); }); }, rmPhoto: function(){ return mePut({pt: "", ph: ""}); }, openStaff: function(){ try{ openPanel(); setTimeout(function(){ go("staff", {}); }, 60); }catch(e){} }, fileUrl: function(id){ return fileUrl(id); }, putFile: function(f, n){ return putFile(f, n); }, fileFlush: function(id, ct){ return fileFlush(id, ct); }, photoOf: function(em, nm){ return photoOf(em, nm); }, refresh: function(){ var w = $("ycW"); if(w && VIEW !== "profile" && VIEW !== "tasknew") w.removeAttribute("data-v"); repaint(); }};
 
 // ---------- helpers ----------
@@ -220,17 +220,31 @@ function putFile(f, name, already){ return (already ? Promise.resolve(f) : shrin
   var id = hex(32), ct = x.type || f.type || "application/octet-stream", blob = x instanceof Blob ? x : new Blob([buf], {type: ct}), out = {id: id, name: name || f.name || "file", ct: ct, size: buf.byteLength};
   // no internet: keep the file on this phone, it uploads by itself when the internet is back
   if(navigator.onLine === false){ BU[id] = URL.createObjectURL(blob); return mcache().then(function(c){ return c ? c.put("/yqc-media/" + id, new Response(blob)) : null; }).then(function(){ try{ if(window.yqObFile) yqObFile(id, ct); }catch(e){} out.off = 1; return out; }); }
-  return upBlob(id, buf, ct).then(function(){ BU[id] = URL.createObjectURL(blob); mcPut(id, blob); return out; });
+  return d1Up(id, blob, ct, out.name).then(function(ok){ if(ok){ out.d1 = 1; return; } return upBlob(id, buf, ct); }).then(function(){ BU[id] = URL.createObjectURL(blob); mcPut(id, blob); return out; });
 }); }); }
+/* 26 Dec 2026: chat files go to the chat file store on the YQI server (Cloudflare D1, /api/f?ws=_chat), not into Firestore pieces.
+   No Firestore write or read at all for a file. If the store is not there or fails, the old Firestore pieces are used as before. */
+var D1NO = 0, D1HAS = {};
+function apiTok(){ return AUTHO && AUTHO.currentUser ? AUTHO.currentUser.getIdToken() : Promise.reject(new Error("not signed in")); }
+function d1Url(id){ return "/api/f?ws=_chat&id=" + id; }
+function d1Up(id, blob, ct, name){ if(D1NO > now()) return Promise.resolve(false);
+  return apiTok().then(function(t){ return fetch(d1Url(id), {method: "PUT", headers: {authorization: "Bearer " + t, "content-type": "application/octet-stream", "x-file-type": ct || "application/octet-stream", "x-file-name": encodeURIComponent(String(name || "").slice(0, 120))}, body: blob}); })
+    .then(function(r){ if(r.ok){ D1HAS[id] = 1; return true; } if(r.status === 503 || r.status === 404) D1NO = now() + 6e5; return false; }).catch(function(){ return false; }); }
+function d1Get(id){ if(D1NO > now() && !D1HAS[id]) return Promise.reject(new Error("no store"));
+  return apiTok().then(function(t){ return fetch(d1Url(id), {headers: {authorization: "Bearer " + t}}); }).then(function(r){ if(r.status === 503) D1NO = now() + 6e5; if(!r.ok) throw new Error("not in store " + r.status); return r.blob(); }); }
 function upBlob(id, buf, ct){ var s = b64(new Uint8Array(buf)), n = Math.max(1, Math.ceil(s.length / CHUNK)), ps = [];
   for(var i = 0; i < n; i++) ps.push(FS.collection("cblobc").doc(id + "_" + i).set({d: s.slice(i * CHUNK, (i + 1) * CHUNK)}));
   return Promise.all(ps).then(function(){ return FS.collection("cblob").doc(id).set({ct: ct, size: buf.byteLength, n: n, at: now(), by: MY}); }); }
-function fileFlush(id, ct){ return mcGet(id).then(function(b){ if(!b) return null; return b.arrayBuffer().then(function(buf){ return upBlob(id, buf, ct || b.type || "application/octet-stream"); }); }); }
+function fileFlush(id, ct){ return mcGet(id).then(function(b){ if(!b) return null; var t = ct || b.type || "application/octet-stream"; return d1Up(id, b, t, "").then(function(ok){ if(ok) return true; return b.arrayBuffer().then(function(buf){ return upBlob(id, buf, t); }); }); }); }
 var BU = {}, BP = {};
 function fileUrl(id){ if(BU[id]) return Promise.resolve(BU[id]); if(BP[id]) return BP[id];
   return (BP[id] = mcGet(id).then(function(b){ if(b) return (BU[id] = URL.createObjectURL(b));
+    return d1Get(id).then(function(bl){ mcPut(id, bl); return (BU[id] = URL.createObjectURL(bl)); }, function(){ return fs1(id); }); }));
+  function fs1(id){
     return FS.collection("cblob").doc(id).get().then(function(d){ if(!d.exists) throw new Error("missing"); var m = d.data(), ps = []; for(var i = 0; i < (m.n || 1); i++) ps.push(FS.collection("cblobc").doc(id + "_" + i).get());
-      return Promise.all(ps).then(function(a){ var bl = new Blob([unb64(a.map(function(x){ return x.exists ? x.data().d : ""; }).join(""))], {type: m.ct}); mcPut(id, bl); return (BU[id] = URL.createObjectURL(bl)); }); }); })); }
+      return Promise.all(ps).then(function(a){ var bl = new Blob([unb64(a.map(function(x){ return x.exists ? x.data().d : ""; }).join(""))], {type: m.ct}); mcPut(id, bl); return (BU[id] = URL.createObjectURL(bl)); }); }); } }
+/* a failed look-up can be tried again */
+var fileUrl0 = fileUrl; fileUrl = function(id){ var p = fileUrl0(id); p.catch(function(){ delete BP[id]; }); return p; };
 
 // ---------- cache for instant open ----------
 function saveCache(){ try{ lsSet("yqc_p", JSON.stringify(PEOPLE)); var c = {}; Object.keys(CHATS).forEach(function(k){ c[k] = CHATS[k]; }); lsSet("yqc_c", JSON.stringify(c)); }catch(e){} }
@@ -251,10 +265,13 @@ function start(o){ AUTHO = o.auth || null; setTimeout(pushInit, 2500);
 var LIVE = false;
 function live(){
   if(LIVE) return; LIVE = true; lvLoad(); setTimeout(markDay, 4000);
-  presence(); setInterval(presence, 60000); document.addEventListener("visibilitychange", function(){ if(!document.hidden){ presence(); if(OPEN && VIEW === "chat") readNow(OPEN); } });
-  FS.collection("people").onSnapshot(function(q){ var P = {}; q.docs.forEach(function(d){ P[d.id] = d.data(); }); PEOPLE = P; if(PEOPLE[MY]) ME = PEOPLE[MY]; saveSoon(); repaint(); if(window.yqMeOn) yqMeOn(); phTell(); }, function(){});
+  presence(true); setInterval(presence, 60000); document.addEventListener("visibilitychange", function(){ if(!document.hidden){ presence(); if(OPEN && VIEW === "chat") readNow(OPEN); } });
+  /* 26 Dec 2026: the whole people list is read once every 3 hours (kept on the device), not listened to all day.
+     My own profile and the people of the open chat stay live. This keeps Firebase's free daily reads for the work. */
+  pplLoad(false); setInterval(function(){ pplLoad(false); }, 6e5);
+  FS.collection("people").doc(MY).onSnapshot(function(d){ if(!d.exists) return; ME = d.data(); PEOPLE[MY] = ME; saveSoon(); repaint(); if(window.yqMeOn) yqMeOn(); }, function(){});
   FS.collection("chats").where("members", "array-contains", MY).onSnapshot(function(q){
-    var old = CHATS; CHATS = {}; q.docs.forEach(function(d){ var c = d.data(); c.id = d.id; CHATS[d.id] = c; });
+    var old = CHATS; CHATS = {}; q.docs.forEach(function(d){ var c = d.data(); c.id = d.id; CHATS[d.id] = c; }); pplMissing(); dlMark(old);
     if(!firstChats) Object.keys(CHATS).forEach(function(id){ var c = CHATS[id], o2 = old[id], l = c.last; if(!l || l.by === MY || l.k === "sys") return; if(o2 && o2.last && o2.last.at >= l.at) return; if(OPEN === id && panelOpen() && !document.hidden) return; if(c.mu && c.mu[MY]) return; notifyMsg(c); });
     firstChats = false; badge(); saveSoon(); repaint(); if(OPEN && CHATS[OPEN] && VIEW === "chat" && panelOpen()) readNow(OPEN);
   }, function(){});
@@ -265,9 +282,21 @@ function live(){
   setInterval(meetReminders, 30000);
   var cq = /[?&]chat=([^&]*)/.exec(location.search); if(cq) setTimeout(function(){ openPanel(); var id = decodeURIComponent(cq[1] || ""); if(id) openChat(id); }, 1500);
 }
-/* 25 Dec 2026: every write here is read by every open YQI (they all listen to "people"), so "online" is written at most every 5 minutes and only while YQI is on screen (Firebase daily read limit) */
-var PRES_AT = 0;
-function presence(){ if(!ME || document.hidden || !MY) return; if(now() - PRES_AT < 300000) return; PRES_AT = now(); FS.collection("people").doc(MY).set({at: now()}, {merge: true}).catch(function(){ PRES_AT = 0; }); }
+/* 26 Dec 2026: "online" is written when YQI opens and then every 5 minutes only while the chat is open on screen.
+   Nobody listens to the whole people list any more, so a write is read only by the people who have a chat with me open. */
+var PRES_AT = +lsGet("yqc_pres") || 0;
+function presence(first){ if(!ME || document.hidden || !MY) return; if(!first && !panelOpen()) return; if(now() - PRES_AT < 300000) return; PRES_AT = now(); lsSet("yqc_pres", String(PRES_AT)); FS.collection("people").doc(MY).set({at: now()}, {merge: true}).catch(function(){ PRES_AT = 0; }); }
+var PPL_AT = +lsGet("yqc_pat") || 0, PPL_BUSY = 0;
+function pplLoad(force){ if(!FS || PPL_BUSY) return Promise.resolve(); if(!force && now() - PPL_AT < 3 * 3600e3 && Object.keys(PEOPLE).length > 1) return Promise.resolve();
+  PPL_BUSY = 1; return FS.collection("people").get().then(function(q){ var P = {}; q.docs.forEach(function(d){ P[d.id] = d.data(); }); if(ME && P[MY]) P[MY] = Object.assign({}, P[MY], ME); PEOPLE = P; if(PEOPLE[MY]) ME = PEOPLE[MY]; PPL_AT = now(); lsSet("yqc_pat", String(PPL_AT)); lsSet("yqc_pha", String(Date.now())); saveSoon(); repaint(); phTell(); }).catch(function(){}).then(function(){ PPL_BUSY = 0; }); }
+function pplFresh(){ if(now() - PPL_AT > 20 * 60000) pplLoad(true); }
+var PPL_ASK = {};
+function pplMissing(){ var miss = []; Object.keys(CHATS).forEach(function(k){ (CHATS[k].members || []).forEach(function(u){ if(!PEOPLE[u] && u !== MY && !PPL_ASK[u] && miss.indexOf(u) < 0) miss.push(u); }); });
+  miss.slice(0, 10).forEach(function(u){ PPL_ASK[u] = 1; FS.collection("people").doc(u).get().then(function(d){ if(d.exists){ PEOPLE[u] = d.data(); saveSoon(); repaint(); } }).catch(function(){}); }); }
+var PW = null, PWK = "";
+function pplWatch(cid){ var c = CHATS[cid], oth = c ? (c.members || []).filter(function(u){ return u !== MY; }) : []; if(oth.length > 10) oth = []; var k = oth.slice().sort().join(","); if(k === PWK) return; pplUnwatch(); PWK = k; if(!oth.length) return;
+  try{ PW = FS.collection("people").where(firebase.firestore.FieldPath.documentId(), "in", oth).onSnapshot(function(q){ q.docs.forEach(function(d){ PEOPLE[d.id] = d.data(); }); saveSoon(); if(VIEW === "chat") chatUpdate(); }, function(){}); }catch(e){} }
+function pplUnwatch(){ if(PW){ try{ PW(); }catch(e){} PW = null; } PWK = ""; }
 function unreadOf(c){ return (c.n && c.n[MY]) || 0; }
 function badge(){ var b = $("ycFabN"); if(!b) return; if(!ME){ b.textContent = "!"; b.style.display = ""; return; }
   var n = 0; Object.keys(CHATS).forEach(function(id){ var c = CHATS[id]; if(!(c.ar && c.ar[MY]) && !(c.mu && c.mu[MY])) n += unreadOf(c); });
@@ -523,14 +552,14 @@ function openChat(id, keepStack){
   if(REC) recStop(true); /* a voice note being recorded belongs to the chat it was started in */
   if(!keepStack){ if(VIEW !== "chat"){ STACK.push({v: VIEW, p: PARAM, o: OPEN}); pushH(); } }
   OPEN = id; VIEW = "chat"; PARAM = {}; REPLY = null; MSGLIM = 60;
-  MSGS = lsJ("yqc_m_" + id, []); stopMsgs(); paint(true); listenMsgs(id); readNow(id);
+  MSGS = lsJ("yqc_m_" + id, []); stopMsgs(); paint(true); listenMsgs(id); readNow(id); pplWatch(id); presence();
 }
 function listenMsgs(id){ stopMsgs();
-  unMsgs = FS.collection("chats").doc(id).collection("m").orderBy("at", "desc").limit(MSGLIM).onSnapshot(function(q){
-    var pend = MSGS.filter(function(m){ return m.pend; }); var dmo = (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })(); var got = q.docs.map(function(d){ var m = d.data(); m.id = d.id; return m; }).filter(function(m){ return !m.demo || dmo; }).reverse();
+  unMsgs = FS.collection("chats").doc(id).collection("m").orderBy("at", "desc").limit(MSGLIM).onSnapshot({includeMetadataChanges: true}, function(q){
+    var pend = MSGS.filter(function(m){ return m.pend; }); var dmo = (function(){ try{ return localStorage.getItem("yqi_demo") === "1"; }catch(e){ return false; } })(); var got = q.docs.map(function(d){ var m = d.data(); m.id = d.id; if(d.metadata && d.metadata.hasPendingWrites && m.by === MY) m.pw = 1; return m; }).filter(function(m){ return !m.demo || dmo; }).reverse();
     var ids = {}; got.forEach(function(m){ ids[m.id] = 1; }); MSGS = got.concat(pend.filter(function(m){ return !ids[m.id]; }));
-    if(VIEW === "chat" && OPEN === id){ renderMsgs(); saveMsgs(id); } readNow(id); }, function(e){ toast("Messages could not load: " + (e.code || e.message)); }); }
-function stopMsgs(){ if(unMsgs){ try{ unMsgs(); }catch(e){} unMsgs = null; } }
+    if(VIEW === "chat" && OPEN === id){ renderMsgs(); saveMsgs(id); } readNow(id); if(!q.metadata.fromCache) try{ csAdd(id, got.filter(function(m){ return !m.pw; })); }catch(e){} }, function(e){ toast("Messages could not load: " + (e.code || e.message)); }); }
+function stopMsgs(){ if(unMsgs){ try{ unMsgs(); }catch(e){} unMsgs = null; } pplUnwatch(); }
 function readNow(id){ var c = CHATS[id]; if(!c || document.hidden || !panelOpen() || VIEW !== "chat") return; var lat = c.last && c.last.at || 0;
   if(unreadOf(c) || !(c.rd && c.rd[MY] >= lat)){ var u = {}, rt = Math.max(now(), lat); /* a clock behind the sender's would write again on every update */ u["n." + MY] = 0; u["rd." + MY] = rt; c.n = c.n || {}; c.n[MY] = 0; c.rd = c.rd || {}; c.rd[MY] = rt; FS.collection("chats").doc(id).update(u).catch(function(){}); badge(); } }
 function chatHead(){
@@ -562,14 +591,14 @@ function bindInput(){ var box = $("ycIn"); if(!box) return; bind(box); var tx = 
   tx.onkeydown = function(e){ if(e.key === "Enter" && !e.shiftKey && !/Android|iPhone|iPad/i.test(navigator.userAgent)){ e.preventDefault(); send(); } };
   inputMode(); }
 function inputMode(){ var tx = $("ycTx"), b = $("ycSendB"), cb = $("ycCamB"); if(!tx || !b) return; var has = !!tx.value.trim(); b.innerHTML = has ? IC.send : IC.mic; b.title = has ? "Send" : "Voice note"; if(cb) cb.style.display = has ? "none" : ""; }
-var tyT = 0; function typing(){ if(now() - tyT < 3500 || !OPEN) return; tyT = now(); var u = {}; u["ty." + MY] = now(); FS.collection("chats").doc(OPEN).update(u).catch(function(){}); }
+var tyT = 0; function typing(){ if(now() - tyT < 3500 || !OPEN) return; var tc = CHATS[OPEN]; if(tc && tc.type === "group" && (tc.members || []).length > 8) return; tyT = now(); var u = {}; u["ty." + MY] = now(); FS.collection("chats").doc(OPEN).update(u).catch(function(){}); }
 function wallClass(){ return "ycWall-" + (lsGet("yqc_wall") || "leaf"); }
 var MKEY = "";
 function renderMsgs(){
   var box = $("ycMsgs"); if(!box) return; var c = CHATS[OPEN] || {}, g = c.type === "group", hid = c.hid && c.hid[MY] || 0, fq = typeof PARAM.find === "string" ? PARAM.find.toLowerCase() : "";
   var bo = !g ? chatOther(c) : "", bat = bo && iBlocked(bo) ? blkMap()[bo] : 0;
   var list = MSGS.filter(function(m){ return m.at > hid && !(m.dm && m.dm[MY]) && !(bat && m.by === bo && m.at > bat); });
-  var key = list.map(function(m){ return m.id + (m.pend ? "p" : "") + (m.del ? "d" : "") + JSON.stringify(m.re || 0) + (m.st && m.st[MY] ? "s" : "") + (m.ack ? "a" + m.ack.at : "") + (m.fed ? "f" + m.fed.at + (m.fed.gone ? "g" : "") : ""); }).join(",") + "|" + JSON.stringify(c.rd || {}) + JSON.stringify(c.dl || {}) + "|" + Object.keys(PEOPLE).length + "|" + fq;
+  var key = list.map(function(m){ return m.id + (m.pend ? "p" : "") + (m.pw ? "w" : "") + (m.tx ? "x" : "") + (TRM[m.id] ? "t" : "") + (TXBUSY[m.id] ? "b" : "") + (m.ap ? JSON.stringify(m.ap) : "") + (m.del ? "d" : "") + JSON.stringify(m.re || 0) + (m.st && m.st[MY] ? "s" : "") + (m.ack ? "a" + m.ack.at : "") + (m.fed ? "f" + m.fed.at + (m.fed.gone ? "g" : "") : ""); }).join(",") + "|" + JSON.stringify(c.rd || {}) + JSON.stringify(c.dl || {}) + "|" + Object.keys(PEOPLE).length + "|" + fq;
   if(key === MKEY) return; MKEY = key;
   var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160 || !box.getAttribute("data-r");
   var h = MSGS.length >= MSGLIM ? '<div class="ycMore"><button data-c="more">Load earlier messages</button></div>' : "", lastDay = "", lastBy = "", lastAt = 0;
@@ -585,15 +614,17 @@ function renderMsgs(){
       if(m.rp) body += '<div class="ycQuote" data-c="jump" data-id="' + esc(m.rp.id) + '"><b style="color:' + colorOf(m.rp.by) + '">' + esc(m.rp.by === MY ? "You" : fullName(m.rp.by)) + '</b><span>' + esc(m.rp.t || "") + '</span></div>';
       if(m.fw) body += '<div class="ycFw">↪ Forwarded</div>';
       if(m.k === "img"){ media = true; var ar = m.w && m.h ? m.h / m.w : .75, wd = Math.min(260, Math.round(((($("ycW") || {}).clientWidth) || window.innerWidth || 400) * .64)), ht = Math.max(90, Math.min(340, Math.round(wd * ar)));
-        body += '<div class="ycImg" style="width:' + wd + 'px;height:' + ht + 'px" data-c="view" data-f="' + m.f.id + '"><img src="' + (BU[m.f.id] || m.th || "") + '" data-f="' + m.f.id + '" alt="">' + (m.pend ? '<i class="ycSpin"></i>' : '') + (m.t ? '' : '<span class="ycOver">' + hm(m.at) + (mine ? " " + tickOf(c, m.at) : "") + '</span>') + '</div>' + (m.t ? '<div class="ycTxt">' + linkify(m.t, fq) + '</div>' : ''); }
+        body += '<div class="ycImg" style="width:' + wd + 'px;height:' + ht + 'px" data-c="view" data-f="' + m.f.id + '"><img src="' + (BU[m.f.id] || m.th || "") + '" data-f="' + m.f.id + '" alt="">' + (m.pend ? '<i class="ycSpin"></i>' : '') + (m.t ? '' : '<span class="ycOver">' + hm(m.at) + (mine ? " " + (m.pw ? "🕓" : tickOf(c, m.at)) : "") + '</span>') + '</div>' + (m.t ? '<div class="ycTxt">' + linkify(m.t, fq) + '</div>' : ''); }
       else if(m.k === "voice") body += '<div class="ycVn"><button class="ycPlay' + ((m.by === MY ? Object.keys(m.pl || {}).some(function(u){ return u !== MY; }) : !!(m.pl && m.pl[MY])) ? " heard" : "") + '" data-c="play" data-f="' + m.f.id + '" data-id="' + m.id + '">▶</button><div class="ycWave">' + waveBars(m.id) + '</div><span>' + fmtDur(m.dur || 0) + '</span>' + avU(m.by, 34) + '</div>';
       else if(m.k === "file") body += '<button class="ycFile" data-c="dl" data-f="' + m.f.id + '" data-n="' + esc(m.f.name) + '"><span class="ycFic" style="background:' + fileCol(m.f.name) + '">' + esc(ext(m.f.name)) + '</span><span class="ycFn"><b>' + esc(m.f.name) + '</b><small>' + fmtSize(m.f.size) + ' · ' + esc(ext(m.f.name)) + '</small></span><span class="ycDlI">⬇</span></button>' + (m.t ? '<div class="ycTxt">' + linkify(m.t, fq) + '</div>' : '');
       else if(m.k === "call") body += '<div class="ycCallM" data-c="' + (m.video ? "vcall" : "call") + '"><span class="ycCallIc' + (/Missed|no one|declined|Busy/i.test(m.t) ? " miss" : "") + '">' + (m.video ? IC.video : IC.call) + '</span><span><b>' + esc(m.t) + '</b><small>' + (m.dur ? fmtDur(m.dur) : "Tap to call back") + '</small></span></div>';
+      else if(m.k === "video") body += videoBody(m);
       else if(m.k === "meet") body += '<div class="ycMeetM"><b>' + IL.cal + ' ' + esc(m.t) + '</b><small>' + esc(dayLbl(m.mat) + " at " + hm(m.mat)) + '</small><div class="ycMeetB"><button data-c="meetinfo" data-id="' + esc(m.mid) + '" class="gh">Agenda & minutes</button><button data-c="meetjoin" data-id="' + esc(m.mid) + '">Join</button></div></div>';
       else body += '<div class="ycTxt' + (/^\p{Extended_Pictographic}{1,3}$/u.test(m.t || "") ? " big" : "") + '">' + linkify(m.t, fq) + '</div>';
     }
     if(m.fed && !m.del && fdKind(m.t)) body += m.fed.ok ? '<div class="ycFed ok">✓ Saved to YQI · ' + esc(m.fed.s || "") + '</div>' : '<div class="ycFed bad">⚠ Not saved – fix: ' + esc((m.fed.err || []).join(", ")) + ' (long-press → Edit)</div>';
-    var meta = media && !m.t && !m.del && m.k === "img" ? "" : '<span class="ycMeta">' + (m.st && m.st[MY] ? '<i class="ycStar">' + IC.star + '</i>' : '') + (m.ed ? "edited " : "") + hm(m.at) + (mine && !m.del ? " " + (m.pend ? '<i class="ycTk">🕓</i>' : tickOf(c, m.at)) : "") + '</span>';
+    body += xtra(m, mine, c);
+    var meta = media && !m.t && !m.del && m.k === "img" ? "" : '<span class="ycMeta">' + (m.st && m.st[MY] ? '<i class="ycStar">' + IC.star + '</i>' : '') + (m.ed ? "edited " : "") + hm(m.at) + (mine && !m.del ? " " + (m.pend || m.pw ? '<i class="ycTk" title="Waiting for internet">🕓</i>' : tickOf(c, m.at)) : "") + '</span>';
     var re = m.re && Object.keys(m.re).length ? '<div class="ycRe" data-c="reinfo" data-id="' + m.id + '">' + reacts(m.re) + '</div>' : "";
     var who = g && !mine && firstOf ? '<div class="ycWho" style="color:' + colorOf(m.by) + '">' + nmT(m.by) + '</div>' : "";
     h += '<div class="ycMsg ' + (mine ? "me" : "th") + (firstOf ? " f" : "") + (re ? " hasre" : "") + '" id="m_' + m.id + '">' + (g && !mine ? '<span class="ycMav">' + (firstOf ? avU(m.by, 28) : "") + '</span>' : '') + '<div class="ycB' + (media ? " media" : "") + (m.k === "voice" ? " vn" : "") + '" data-lp="msg" data-id="' + m.id + '">' + who + body + meta + re + '</div>' + (m.del || m.pend ? '' : '<button class="ycReB" data-c="reactpick" data-id="' + m.id + '" title="React">' + IL.smile + '</button>') + '<i class="ycSwR">' + IL.reply + '</i></div>';
@@ -612,15 +643,15 @@ function linkify(t, hl){ var s = esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a hre
   return s; }
 
 // ---------- sending ----------
-function post(m, preview){
-  var id = OPEN, c = CHATS[id]; if(!c) return Promise.reject(new Error("no chat"));
+function post(m, preview, cid){
+  var id = cid || OPEN, c = CHATS[id]; if(!c) return Promise.reject(new Error("no chat")); var here = OPEN === id;
   m.by = MY; m.at = now(); if(REPLY){ m.rp = REPLY; REPLY = null; replyBar(); }
   if(c.type === "group" && m.t){ var mn = mentionsOf(m.t, c); if(mn.length) m.mn = mn; }
   var tg = []; if(c.cu) tg.push(c.cu); String(m.t || "").replace(/\b(YTM|PO|LOT)\s*[-#:]?\s*([A-Z0-9-]{3,})/gi, function(a, k, n){ tg.push(k.toUpperCase() + " " + n.toUpperCase()); }); if(tg.length) m.tg = tg.filter(function(x, i, a){ return a.indexOf(x) === i; }).slice(0, 6);
   var ref = FS.collection("chats").doc(id).collection("m").doc();
   var u = {at: m.at, last: {t: preview, by: MY, at: m.at, k: m.k}}; u["ty." + MY] = 0; u["rd." + MY] = m.at;
   (c.members || []).forEach(function(x){ if(x !== MY) u["n." + x] = FV.increment(1); });
-  if(c.hid && c.hid[MY]){} MSGS.push(Object.assign({id: ref.id, pend: 1}, m)); renderMsgs();
+  if(here){ MSGS.push(Object.assign({id: ref.id, pend: 1}, m)); renderMsgs(); }
   if((id === "grp_insp_int" || id === "grp_insp_ext") && window.yqRepackAfter && m.k !== "sys") setTimeout(function(){ try{ window.yqRepackAfter({gid: id, t: m.t || "", tg: m.tg || []}); }catch(e){} }, 900);
   /* 25 Dec 2026: the message and the chat's last line / unread counts go in one write, so a send is never half done */
   var bt = FS.batch(); bt.set(ref, m); bt.update(FS.collection("chats").doc(id), u);
@@ -714,11 +745,12 @@ function photoEd(files){ return new Promise(function(res){
 var PEI = {crop: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 002 2h14M2 6h14a2 2 0 012 2v14"/></svg>', rot: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>', pen: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/></svg>', hl: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l6-6 4 4-6 6M9 11l-4 4v3h3l5-3M9 11l4 4M3 21h8"/></svg>', undo: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>'};
 function sendFile(f, name, cap){
   var img = /^image\//.test(f.type) && !/svg/.test(f.type);
-  if(img){ var tmpId = "tmp" + hex(8); thumbOf(f, 360).then(function(th){ var pid = OPEN; var ph = {k: "img", t: cap || "", th: th ? th.u : "", w: th ? th.w : 0, h: th ? th.h : 0, f: {id: tmpId}};
+  var pid = OPEN;
+  if(img){ var tmpId = "tmp" + hex(8); thumbOf(f, 360).then(function(th){ var ph = {k: "img", t: cap || "", th: th ? th.u : "", w: th ? th.w : 0, h: th ? th.h : 0, f: {id: tmpId}};
       MSGS.push(Object.assign({id: tmpId, pend: 1, by: MY, at: now()}, ph)); renderMsgs();
-      return putFile(f, name).then(function(r){ MSGS = MSGS.filter(function(m){ return m.id !== tmpId; }); if(OPEN !== pid) return; ph.f = r; return post(ph, "📷 Photo" + (cap ? " " + cap.slice(0, 80) : "")); }); }).catch(function(e){ MSGS = MSGS.filter(function(m){ return m.id !== tmpId; }); renderMsgs(); toast(e.message || "Could not send"); }); return; }
+      return putFile(f, name).then(function(r){ MSGS = MSGS.filter(function(m){ return m.id !== tmpId; }); ph.f = r; return post(ph, "📷 Photo" + (cap ? " " + cap.slice(0, 80) : ""), pid); }); }).catch(function(e){ MSGS = MSGS.filter(function(m){ return m.id !== tmpId; }); renderMsgs(); toast(e.message || "Could not send"); }); return; }
   toast("Sending " + (f.name || "file") + "…");
-  putFile(f, name).then(function(r){ return post({k: "file", t: "", f: r}, "📄 " + r.name); }).catch(function(e){ toast(e.message || "Could not send"); });
+  putFile(f, name).then(function(r){ var vk = /^video\//.test(r.ct || f.type || ""); return post({k: vk ? "video" : "file", t: cap || "", f: r}, (vk ? "🎬 Video" : "📄 " + r.name), pid); }).catch(function(e){ toast(e.message || "Could not send"); });
 }
 // voice notes — tap mic to record, ✈ to send, 🗑 to cancel
 var REC = null;
@@ -734,7 +766,7 @@ function recStart(){
     r.onstop = function(){ var R = REC; REC = null; try{ st.getTracks().forEach(function(x){ x.stop(); }); }catch(e){} clearInterval(R && R.tm); var ib2 = $("ycIn"); if(ib2){ ib2.innerHTML = inputBar(); bindInput(); }
       if(!R || R.cancel || OPEN !== R.cid) return; var dur = (now() - R.t0) / 1000; if(dur < .8){ toast("Too short — hold on a little longer"); return; }
       var b = new Blob(ch, {type: r.mimeType || mt || "audio/webm"}); var cid = R.cid;
-      toast("Sending voice note…"); putFile(b, "voice." + (/mp4/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm"), true).then(function(f){ if(OPEN !== cid) return; return post({k: "voice", t: "", f: f, dur: Math.round(dur)}, "🎤 Voice note (" + fmtDur(dur) + ")"); }).catch(function(e){ toast(e.message); }); };
+      toast("Sending voice note…"); putFile(b, "voice." + (/mp4/.test(b.type) ? "m4a" : /ogg/.test(b.type) ? "ogg" : "webm"), true).then(function(f){ var vm = {k: "voice", t: "", f: f, dur: Math.round(dur)}; if(R.tx) vm.tx = R.tx; return post(vm, "🎤 Voice note (" + fmtDur(dur) + ")", cid); }).catch(function(e){ toast(e.message); }); };
     r.start(250); var ib3 = $("ycIn"); if(ib3){ ib3.innerHTML = inputBar(); bind(ib3); }
     REC.tm = setInterval(function(){ var t = $("ycRecT"); if(t && REC) t.textContent = fmtDur((now() - REC.t0) / 1000); }, 300);
     try{ var a = ac(), src = a.createMediaStreamSource(st), an = a.createAnalyser(); an.fftSize = 128; src.connect(an); var buf = new Uint8Array(an.frequencyBinCount);
@@ -764,6 +796,7 @@ function msgMenu(id, reactOnly){
   var m = msgById(id); if(!m || m.pend || m.k === "sys") return; var mine = m.by === MY, c = CHATS[OPEN];
   var acts = [];
   if(!m.del){ acts.push(["reply", IL.reply, "Reply"]); if(m.t) acts.push(["copy", IL.copy, "Copy"]); acts.push(["fwd", IL.fwd, "Forward"]); acts.push(["star", IL.star, m.st && m.st[MY] ? "Unstar" : "Star"]); if(mine && m.k === "text" && (now() - m.at < 15 * 60000 || fdKind(m.t))) acts.push(["edit", IL.edit, "Edit"]); if(mine) acts.push(["info", IL.info, "Info"]); }
+  try{ xMsgActs(m, mine, acts); }catch(e){}
   acts.push(["delme", IL.trash, "Delete for me"]); if(mine && !m.del && now() - m.at < 48 * 3600000) acts.push(["delall", IL.trash, "Delete for everyone"]);
   closeSheet(); var s = document.createElement("div"); s.id = "ycSheet"; s.className = "ycMsgOv" + (DARK ? " dk" : "");
   var pill = m.del ? "" : '<div class="ycPill2">' + EMO.map(function(e){ return '<button data-a="re" data-e="' + e + '" class="' + (m.re && m.re[MY] === e ? "on" : "") + '">' + e + '</button>'; }).join("") + '<button data-a="more" class="pl">' + IL.plus + '</button></div>';
@@ -782,6 +815,7 @@ function msgMenu(id, reactOnly){
   var doAct = function(a, el){
 
     var ref = FS.collection("chats").doc(OPEN).collection("m").doc(id), u = {};
+    if(XMA[a]) return XMA[a](m, ref);
     if(a === "re"){ var e = el.getAttribute("data-e"); u["re." + MY] = m.re && m.re[MY] === e ? FV.delete() : e; ref.update(u).catch(function(x){ toast(x.code || x.message); }); }
     else if(a === "reply"){ REPLY = {id: m.id, by: m.by, t: preview(m)}; replyBar(); var t = $("ycTx"); if(t) t.focus(); }
     else if(a === "copy"){ try{ navigator.clipboard.writeText(m.t); toast("Copied"); }catch(x){ toast("Could not copy"); } }
@@ -843,8 +877,9 @@ function chatMoreMenu(el){
   var c = CHATS[OPEN], g = c.type === "group", oth = chatOther(c);
   var items = [["info", IL.info, g ? "Group info" : "View contact"], ["find", IL.search, "Search in chat"], ["media", IL.media, "Media, links and docs"], ["wall", IL.wall, "Wallpaper"], ["cmute", c.mu && c.mu[MY] ? IL.bell : IL.bellOff, c.mu && c.mu[MY] ? "Unmute notifications" : "Mute notifications"], ["carch", IL.archive, c.ar && c.ar[MY] ? "Unarchive chat" : "Archive chat"]];
   if(!g && oth !== MY) items.push(["cblock", IL.block, iBlocked(oth) ? "Unblock" : "Block", "red"]);
+  try{ xChatItems(c, g, items); }catch(e){}
   items.push(["cdel", IL.trash, "Delete chat", "red"]);
-  menu(el, items, function(a){
+  menu(el, items, function(a){ if(XCM[a]) return XCM[a](c);
     if(a === "cblock") return askBlock(oth);
     if(a === "info" || a === "media") return go("info", {media: a === "media"});
     if(a === "find"){ PARAM.find = true; var w = $("ycW"); w.removeAttribute("data-v"); return paint(true); }
@@ -1138,7 +1173,7 @@ function taskNewView(w){ var P = PARAM, ppl = Object.keys(PEOPLE).filter(functio
   bind(w); var f = $("ycKt"); if(f && !t) f.focus(); }
 function taskSave(){ var t = ($("ycKt").value || "").trim(); if(!t) return toast("Write the task"); var who = $("ycKw").value, due = new Date($("ycKd").value).getTime() || 0, note = ($("ycKn").value || "").trim(), id = PARAM.id;
   var mem = [MY, who].filter(function(u, i, a){ return a.indexOf(u) === i; });
-  var p = id ? FS.collection("meets").doc(id).update({t: t, who: who, due: due, note: note, members: FV.arrayUnion.apply(null, mem)}) : FS.collection("meets").add({kind: "task", t: t, who: who, by: MY, members: mem, due: due, note: note, done: false, made: now(), mid: PARAM.mid || ""});
+  var p = id ? FS.collection("meets").doc(id).update({t: t, who: who, due: due, note: note, members: FV.arrayUnion.apply(null, mem)}) : FS.collection("meets").add({kind: "task", t: t, who: who, by: MY, members: mem, due: due, note: note, done: false, made: now(), mid: PARAM.mid || "", src: PARAM.src || null});
   p.then(function(){ toast(id ? "Task saved" : (who === MY ? "Task added" : "Task sent to " + first(who))); navBack(); }).catch(function(e){ toast(e.code || e.message); }); }
 function taskDone(id){ var t = TASKS[id]; if(!t) return; var d = !t.done; t.done = d; repaint(); FS.collection("meets").doc(id).update({done: d, doneAt: d ? now() : 0, doneBy: MY}).then(function(){ if(d) toast("Done ✓"); }).catch(function(e){ toast(e.code || e.message); }); }
 function sysPop(title, body, onClick){ msgSound();
@@ -1521,6 +1556,282 @@ function callUi(rebuild){
   stage.querySelectorAll(".ycTile").forEach(function(t){ var P = C0.pcs[t.getAttribute("data-u")]; t.classList.toggle("talk", !!(P && P.lvl > 16)); });
 }
 
+// ===================== 26 Dec 2026 · YQI Chat v3: 20 additions (owner's list) =====================
+// tap YTM / inspection / CAPA numbers, YTM groups, floor chat, server search, real ticks, video, voice → text,
+// translate, ready replies, message → task / CAPA / defect, approvals, floor broadcast, pinned notes,
+// customer-safe check, day summary, chat record PDF, reminders on the phone.
+var XACT = {}, XV = {}, XMA = {}, XCM = {};
+function isBossX(){ return isMg(MY) || window.YQLV === "auth" || EMAIL === "yqi.ytm7@gmail.com"; }
+function staffX(){ return amStaff() || EMAIL === "yqi.ytm7@gmail.com"; }
+function api(path, body){ return apiTok().then(function(t){ return fetch(path, {method: "POST", headers: {authorization: "Bearer " + t, "content-type": "application/json"}, body: JSON.stringify(body || {})}); }).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("Server " + r.status)); return j; }); }); }
+
+// ---------- AI (Altron's server, free Gemini): translate, voice → text, day summary ----------
+function aiAsk(sys, text, parts){
+  var url = (window.JARVIS_WORKER_URL || "https://yqi-jarvis.yqi-ytm7.workers.dev").replace(/\/$/, "") + "/assistantChat";
+  sys = "You are a helper inside YQI chat. Never call tools, never propose actions, never add anything that is not asked. " + sys;
+  return apiTok().then(function(t){ return fetch(url, {method: "POST", headers: {"content-type": "application/json", authorization: "Bearer " + t}, body: JSON.stringify({text: text, history: parts ? [{role: "user", parts: parts}] : [], scope: {sessionId: "yqchat"}, ctx: "(none)", sys: sys})}); })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("AI " + r.status)); var s = String(j.text || "").trim(); if(!s) throw new Error("No answer"); return s; }); }); }
+var TRM = lsJ("yqc_tr", {});
+function trSave(){ var k = Object.keys(TRM); if(k.length > 300) k.slice(0, k.length - 300).forEach(function(x){ delete TRM[x]; }); lsSet("yqc_tr", JSON.stringify(TRM)); }
+function translateMsg(m){ if(!m || !m.t) return; toast("Translating…");
+  aiAsk("Translate the user's message. If it is English or any other language, write it in simple Roman Urdu (Urdu in English letters). If it is already Urdu or Roman Urdu, write it in simple English. Keep numbers, YTM, PO and names exactly. Reply with the translation only.", m.t)
+    .then(function(s){ TRM[m.id] = s.slice(0, 2000); trSave(); MKEY = ""; renderMsgs(); }).catch(function(e){ toast("Could not translate: " + e.message); }); }
+function toEnglish(){ var tx = $("ycTx"); if(!tx || !tx.value.trim()) return toast("Type your message first, then tap Translate to English."); var t0 = tx.value; toast("Translating…");
+  aiAsk("Translate the user's text into clear, polite business English for a garment buyer. Keep numbers, YTM, PO, sizes and names exactly. Reply with the English text only.", t0)
+    .then(function(s){ var t2 = $("ycTx"); if(t2 && t2.value === t0){ t2.value = s; t2.style.height = "auto"; t2.style.height = Math.min(130, t2.scrollHeight) + "px"; inputMode(); t2.focus(); toast("Check the English, then send"); } }).catch(function(e){ toast("Could not translate: " + e.message); }); }
+// voice note → 16 kHz WAV → text (Urdu speech in Roman Urdu, English in English); saved on the message so everyone sees it
+function wav16(blob){ return blob.arrayBuffer().then(function(buf){ var A = window.AudioContext || window.webkitAudioContext; var a = new A(); return new Promise(function(ok, no){ a.decodeAudioData(buf, ok, no); }).then(function(ab){ try{ a.close(); }catch(e){}
+  var sec = Math.min(ab.duration, 180), O = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, Math.ceil(sec * 16000), 16000), src = O.createBufferSource(); src.buffer = ab; src.connect(O.destination); src.start(0); return O.startRendering(); }).then(function(r){
+  var d = r.getChannelData(0), n = d.length, out = new DataView(new ArrayBuffer(44 + n * 2)), w = function(o, s){ for(var i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true); out.setUint32(24, 16000, true); out.setUint32(28, 32000, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); w(36, "data"); out.setUint32(40, n * 2, true);
+  for(var i = 0; i < n; i++){ var v = Math.max(-1, Math.min(1, d[i])); out.setInt16(44 + i * 2, v < 0 ? v * 32768 : v * 32767, true); }
+  return b64(new Uint8Array(out.buffer)); }); }); }
+var TXBUSY = {};
+function transcribe(m){ if(!m || !m.f || TXBUSY[m.id]) return; TXBUSY[m.id] = 1; MKEY = ""; renderMsgs(); var cid = OPEN;
+  fileUrl(m.f.id).then(function(u){ return fetch(u).then(function(r){ return r.blob(); }); }).then(wav16).then(function(data){
+    return aiAsk("Write down the words spoken in this voice note. Urdu or Punjabi speech: write it in Roman Urdu (English letters). English speech: write English. Keep numbers, YTM, PO and names exactly. No comments, only the words.", "Voice note to text", [{inlineData: {mimeType: "audio/wav", data: data}}, {text: "(voice note attached)"}]); })
+    .then(function(s){ s = s.slice(0, 3000); m.tx = s; return FS.collection("chats").doc(cid).collection("m").doc(m.id).update({tx: s}); })
+    .catch(function(e){ toast("Could not make text: " + (e.message || e)); }).then(function(){ delete TXBUSY[m.id]; MKEY = ""; if(OPEN === cid) renderMsgs(); }); }
+
+// ---------- 5 · tap YTM, inspection, CAPA and repacking numbers ----------
+var LKRE = /\b(?:(YTM)[\s#:.-]*(\d{3,6}[A-Z]?)|((?:QI|CA)-\d{6}-[A-Z0-9]{3,6}|RP-\d{4}-[A-Z0-9]{3,6}))\b/g;
+function linkNums(html){ return html.replace(/(^|>)([^<]+)/g, function(a, b, txt){ return b + txt.replace(LKRE, function(m0, y, n, code){ if(y) return '<span class="ycLk" data-c="lk" data-k="ytm" data-v="' + esc(n) + '">' + m0 + '</span>'; return '<span class="ycLk" data-c="lk" data-k="' + code.slice(0, 2).toLowerCase() + '" data-v="' + esc(code) + '">' + m0 + '</span>'; }); }); }
+var linkify0 = linkify; linkify = function(t, hl){ var s = linkify0(t, hl); try{ s = linkNums(s); }catch(e){} return s; };
+function openThing(k, v){ if(window.yqChatOpen && window.yqChatOpen(k, v)){ return; } if(k === "ytm" && window.yqYtmCard) return window.yqYtmCard(v); toast("Open YQI to see " + v); }
+XACT.lk = function(el){ var k = el.getAttribute("data-k"), v = el.getAttribute("data-v");
+  if(k !== "ytm") return openThing(k, v);
+  menu(el, [["card", IL.info, "YTM " + v + " details"], ["grp", IL.users, "YTM " + v + " chat"]], function(a){ if(a === "card") openThing("ytm", v); else ytmGroupOpen(v); }); };
+// assign / booking / CAPA sign messages get an Open button
+function openBtns(m){ var t = String(m.t || ""), h = "", x;
+  if((x = /(?:Inspection (?:assigned to you|booked)):\s*((?:QI)-\d{6}-[A-Z0-9]{3,6}|[^\s\n]+)/.exec(t))) h += '<button class="ycOb" data-c="lk" data-k="qi" data-v="' + esc(x[1]) + '">Open inspection</button>';
+  if((x = /CAPA\s+(CA-\d{6}-[A-Z0-9]{3,6})/.exec(t))) h += '<button class="ycOb" data-c="lk" data-k="ca" data-v="' + esc(x[1]) + '">' + (/sign/i.test(t) ? "Open CAPA to sign" : "Open CAPA") + '</button>';
+  if((x = /[?&]rp=([A-Za-z0-9]{10,40})/.exec(t))) h += '<button class="ycOb" data-c="lk" data-k="rpid" data-v="' + esc(x[1]) + '">Open repacking report</button>';
+  return h ? '<div class="ycObs">' + h + '</div>' : ""; }
+
+// ---------- 6 · one group per YTM: QC, QA and the people of the inspection join by themselves ----------
+function ytmSlug(y){ return String(y || "").toUpperCase().replace(/^YTM[\s#:.-]*/, "").replace(/[^A-Z0-9]/g, "").slice(0, 20); }
+function ytmGid(y){ return "grp_ytm_" + ytmSlug(y).toLowerCase(); }
+function uidOf(x){ x = String(x || "").toLowerCase(); if(PEOPLE[x]) return x; return Object.keys(PEOPLE).filter(function(k){ return String(PEOPLE[k].email || "").toLowerCase() === x; })[0] || ""; }
+function ytmEnsure(y, emails){ var s = ytmSlug(y); if(!s || !MY) return Promise.resolve(""); var gid = ytmGid(s), ref = FS.collection("chats").doc(gid), add = (emails || []).map(uidOf).filter(Boolean);
+  var made = CHATS[gid] ? Promise.resolve(true) : ensureGroup(gid, "YTM " + s, "Everything about YTM " + s + ": inspections, photos, decisions", "");
+  return made.then(function(ok){ if(!ok) return ""; var c = CHATS[gid], need = add.filter(function(u){ return !c || (c.members || []).indexOf(u) < 0; }); if(c) c.ytm = s;
+    return (need.length || !c ? ref.set({ytm: s, members: FV.arrayUnion.apply(null, add.length ? add.concat([MY]) : [MY])}, {merge: true}) : Promise.resolve()).then(function(){ return gid; }); }).catch(function(){ return ""; }); }
+function ytmGroupOpen(y){ toast("Opening YTM " + ytmSlug(y) + " chat…"); ytmEnsure(y, []).then(function(gid){ if(!gid) return toast("Asked to join YTM " + ytmSlug(y) + " chat. A member will add you."); var t = 0, iv = setInterval(function(){ if(CHATS[gid] || ++t > 20){ clearInterval(iv); if(CHATS[gid]){ openPanel(); openChat(gid); } } }, 250); }); }
+function ytmPost(y, emails, text){ return ytmEnsure(y, emails).then(function(gid){ if(!gid) return false; var t = 0; return new Promise(function(ok){ var iv = setInterval(function(){ if(CHATS[gid] || ++t > 24){ clearInterval(iv); if(!CHATS[gid]) return ok(false); post({k: "text", t: String(text).slice(0, 5000)}, String(text).slice(0, 120), gid).then(function(){ ok(true); }, function(){ ok(false); }); } }, 250); }); }); }
+
+// ---------- 10 · real ticks: grey ✓✓ once it reached the phone, blue once read (direct chats and small groups) ----------
+function dlMark(old){ if(firstChats || !MY) return; Object.keys(CHATS).forEach(function(id){ var c = CHATS[id], l = c.last; if(!l || l.by === MY || l.k === "sys") return; if(c.type === "group" && (c.members || []).length > 8) return;
+  var d = (c.dl && c.dl[MY]) || 0, r = (c.rd && c.rd[MY]) || 0; if(d >= l.at || r >= l.at) return; if(OPEN === id && panelOpen() && !document.hidden) return; var u = {}; u["dl." + MY] = l.at; c.dl = c.dl || {}; c.dl[MY] = l.at; FS.collection("chats").doc(id).update(u).catch(function(){}); }); }
+tickOf = function(c, at){ var oth = (c.members || []).filter(function(u){ return u !== MY; }), rd = c.rd || {}, dl = c.dl || {};
+  var seen = oth.length && oth.every(function(u){ return (rd[u] || 0) >= at; }), got = oth.length && oth.every(function(u){ return (dl[u] || rd[u] || 0) >= at; });
+  return '<i class="ycTk' + (seen ? " sn" : "") + '">' + (seen || got ? "✓✓" : "✓") + '</i> '; };
+
+// ---------- message extras: voice text, translation, video, approvals, open buttons ----------
+function xtra(m, mine, c){ if(m.del) return ""; var h = "";
+  if(m.k === "voice"){ if(m.tx) h += '<div class="ycVtx">📝 ' + esc(m.tx) + '</div>'; else if(TXBUSY[m.id]) h += '<div class="ycVtx soft">📝 Making text…</div>'; else if(staffX()) h += '<button class="ycTxB" data-c="vtx" data-id="' + m.id + '">📝 Text</button>'; }
+  if(TRM[m.id]) h += '<div class="ycTr">🌐 ' + esc(TRM[m.id]) + '</div>';
+  if(m.k === "text") h += openBtns(m);
+  if(m.ap) h += apCard(m, mine, c);
+  return h; }
+XACT.vtx = function(el){ transcribe(msgById(el.getAttribute("data-id"))); };
+function videoBody(m){ return '<div class="ycVid" data-c="vplay" data-f="' + m.f.id + '"><span class="ycVidP">▶</span><span><b>Video</b><small>' + fmtSize(m.f.size || 0) + ' · tap to play</small></span></div>' + (m.t ? '<div class="ycTxt">' + linkify(m.t) + '</div>' : ''); }
+XACT.vplay = function(el){ var id = el.getAttribute("data-f"); el.innerHTML = '<span class="ycVidP">…</span>'; fileUrl(id).then(function(u){ var v = document.createElement("video"); v.src = u; v.controls = true; v.playsInline = true; v.autoplay = true; v.className = "ycVidV"; el.replaceWith(v); }).catch(function(){ el.innerHTML = '<span class="ycVidP">!</span><span><b>Video missing</b></span>'; }); };
+
+// ---------- 15 · approvals in the chat (release note, CAPA sign, re-inspection or anything): Approve / Reject, saved on the message ----------
+function apCard(m, mine, c){ var ap = m.ap || {}, R = ap.r || {}, k = Object.keys(R).sort(function(a, b){ return R[a].at - R[b].at; });
+  var h = '<div class="ycAp"><div class="ycApH">' + (ap.done ? (ap.done === "ok" ? "✅ Approved" : "⛔ Rejected") : "🟡 Waiting for approval") + '</div>';
+  h += k.map(function(u){ var x = R[u]; return '<div class="ycApR ' + (x.r === "ok" ? "ok" : "no") + '">' + (x.r === "ok" ? "✓ Approved" : "✗ Rejected") + ' by ' + esc(fullName(u)) + ' · ' + esc(dayLbl(x.at)) + ' ' + hm(x.at) + (x.n ? '<i>“' + esc(x.n) + '”</i>' : '') + '</div>'; }).join("");
+  if(!mine && !R[MY] && !ap.done) h += '<div class="ycApB"><button data-c="apok" data-id="' + m.id + '">Approve</button><button class="no" data-c="apno" data-id="' + m.id + '">Reject</button></div>';
+  if(mine && !ap.done && k.length) h += '<div class="ycApB"><button class="gh" data-c="apclose" data-id="' + m.id + '">Close: ' + (k.every(function(u){ return R[u].r === "ok"; }) ? "approved" : "rejected") + '</button></div>';
+  return h + '</div>'; }
+function apSet(id, r){ var m = msgById(id); if(!m) return; var cid = OPEN;
+  ask(r === "ok" ? "You approve: " + (m.ap && m.ap.q || m.t || "") : "You reject: " + (m.ap && m.ap.q || m.t || ""), {title: r === "ok" ? "Approve?" : "Reject?", input: "", placeholder: r === "ok" ? "Note (optional)" : "Why? (optional)", ok: r === "ok" ? "Approve" : "Reject", danger: r !== "ok"}).then(function(n){ if(n === null || n === false) return;
+    var u = {}; u["ap.r." + MY] = {r: r, at: now(), n: String(n || "").slice(0, 300)}; var c = CHATS[cid], oth = c ? (c.members || []).filter(function(x){ return x !== m.by; }) : [];
+    if(c && c.type !== "group") u["ap.done"] = r; /* in a direct chat one answer closes it */
+    FS.collection("chats").doc(cid).collection("m").doc(id).update(u).then(function(){ try{ window.yqAct && window.yqAct(r === "ok" ? "approve" : "reject", "Chat approvals", (m.ap && m.ap.q) || m.t, [chatTitle(c)], id); }catch(e){}
+      pushSend([m.by], (r === "ok" ? "✅ Approved by " : "⛔ Rejected by ") + fullName(MY), String((m.ap && m.ap.q) || m.t || "").slice(0, 140), cid, "msg", null); toast(r === "ok" ? "Approved" : "Rejected"); }).catch(function(e){ toast(e.code || e.message); }); }); }
+XACT.apok = function(el){ apSet(el.getAttribute("data-id"), "ok"); };
+XACT.apno = function(el){ apSet(el.getAttribute("data-id"), "no"); };
+XACT.apclose = function(el){ var id = el.getAttribute("data-id"), m = msgById(id); if(!m) return; var R = (m.ap || {}).r || {}, ok = Object.keys(R).every(function(u){ return R[u].r === "ok"; }); FS.collection("chats").doc(OPEN).collection("m").doc(id).update({"ap.done": ok ? "ok" : "no", "ap.at": now()}).catch(function(e){ toast(e.code || e.message); }); };
+function askApproval(){ var cid = OPEN; ask("What should be approved? For example: release note for YTM 1884, CAPA sign, re-inspection.", {title: "Ask for approval", input: "", multi: 1, placeholder: "Write the request", ok: "Send"}).then(function(q){ q = String(q || "").trim(); if(!q) return; post({k: "text", t: "🟡 Approval needed: " + q, ap: {q: q.slice(0, 1000), by: MY, r: {}}}, "🟡 Approval needed: " + q.slice(0, 100), cid); }); }
+
+// ---------- 13 · ready replies for QA ----------
+var TPL0 = ["Shade issue: please check the shade against the approved standard and confirm.", "Measurement out of tolerance: please re-check and correct before packing.", "Re-inspection due: please offer the lot again for inspection.", "Please share the root cause and corrective action today.", "Inspection passed ✅ You can go ahead with packing / loading.", "Inspection failed ❌ The lot is on hold until rework and re-inspection.", "Please send clear photos of the issue.", "Approved sample is needed before bulk production.", "Care label and size label to be checked against the approved artwork.", "Carton marking and packing list to be checked before loading."];
+var TPLU = null;
+function tplLoad(){ if(TPLU) return Promise.resolve(TPLU); TPLU = lsJ("yqc_tpl", null); var ref = FS.collection("people").doc(MY).collection("cfg").doc("tpl");
+  return ref.get().then(function(d){ TPLU = d.exists ? (d.data().L || []) : (TPLU || []); lsSet("yqc_tpl", JSON.stringify(TPLU)); return TPLU; }).catch(function(){ TPLU = TPLU || []; return TPLU; }); }
+function tplSave(){ lsSet("yqc_tpl", JSON.stringify(TPLU || [])); return FS.collection("people").doc(MY).collection("cfg").doc("tpl").set({L: (TPLU || []).slice(0, 40), at: now()}).catch(function(){}); }
+function tplSheet(){ tplLoad().then(function(U){ var L = U.map(function(t, i){ return ["u" + i, t]; }).concat(TPL0.map(function(t, i){ return ["d" + i, t]; }));
+  sheet('<div class="ycShT">Ready replies</div><div class="ycTpl">' + L.map(function(x){ return '<button class="ycAct" data-a="' + x[0] + '"><span>⚡</span>' + esc(x[1]) + '</button>'; }).join("") + '</div><button class="ycAct" data-a="new"><span>' + IL.plus + '</span>Add my own reply</button>' + (U.length ? '<button class="ycAct red" data-a="clr"><span>' + IL.trash + '</span>Remove my own replies</button>' : ''), function(a){
+    if(a === "new") return ask("", {title: "New ready reply", input: "", multi: 1, ok: "Save"}).then(function(t){ t = String(t || "").trim(); if(!t) return; TPLU.unshift(t.slice(0, 400)); tplSave(); toast("Saved"); });
+    if(a === "clr") return ask("", {title: "Remove all your own ready replies?", ok: "Remove", danger: 1}).then(function(y){ if(y){ TPLU = []; tplSave(); } });
+    var x = L.filter(function(r){ return r[0] === a; })[0]; if(!x) return; var tx = $("ycTx"); if(tx){ tx.value = (tx.value ? tx.value + " " : "") + x[1]; tx.style.height = "auto"; tx.style.height = Math.min(130, tx.scrollHeight) + "px"; inputMode(); tx.focus(); } }); }); }
+
+// ---------- 18 · before sending into a chat with a customer: internal numbers, cost or another customer's name ----------
+function extOf(c){ if(!c || custOf(MY)) return ""; if(c.type === "group") return grpCust(c); var o = chatOther(c); return custOf(o) || ""; }
+function extCheck(t, c){ var cu = extOf(c); if(!cu || !t) return []; var w = [], s = String(t);
+  if(/\b(cost|costing|price|rate|margin|profit|discount|invoice|PKR|Rs\.?|USD|EUR)\b|[$€£]\s?\d/i.test(s)) w.push("money (cost, price or rate)");
+  if(/\b(?:QI|CA)-\d{6}-[A-Z0-9]{3,6}\b|\bRP-\d{4}-[A-Z0-9]{3,6}\b|-CUT-\d{3,}|\b(internal|confidential|do not share|not for buyer|OQL target)\b/i.test(s)) w.push("an internal number or note");
+  var mine = String(cu).toLowerCase(), others = (window.YQCUST || []).filter(function(n){ n = String(n || ""); return n.length >= 3 && n.toLowerCase() !== mine && new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(s); });
+  if(others.length) w.push("another customer's name (" + others.slice(0, 3).join(", ") + ")");
+  return w; }
+function extGate(t, c){ var w = extCheck(t, c); if(!w.length) return Promise.resolve(true); return ask("This chat has the customer (" + extOf(c) + "). Your message has " + w.join(", and ") + ".", {title: "Send to the customer?", ok: "Send anyway"}); }
+send = function(){ var p0 = $("ycMenP"); if(p0) p0.remove(); var tx = $("ycTx"); if(!tx) return; var t = tx.value.trim(); if(!t) return; var cid = OPEN, c = CHATS[cid];
+  extGate(t, c).then(function(y){ if(!y) return; if(OPEN === cid){ var tx2 = $("ycTx"); if(tx2 && tx2.value.trim() === t){ tx2.value = ""; tx2.style.height = "auto"; inputMode(); tx2.focus(); } } post({k: "text", t: t.slice(0, 5000)}, t.slice(0, 120), cid); }); };
+
+// ---------- 14 · message → task, CAPA or defect ----------
+function msgYtm(m){ var x = /\bYTM[\s#:.-]*(\d{3,6}[A-Z]?)/i.exec(String(m.t || "") + " " + (m.tg || []).join(" ")); return x ? x[1] : ((CHATS[OPEN] || {}).ytm || ""); }
+XMA.mtask = function(m){ go("tasknew", {t: (preview(m) || "").slice(0, 280), who: MY, src: {cid: OPEN, mid: m.id}}); };
+XMA.mcapa = function(m){ var base = {issue: String(m.t || preview(m)).slice(0, 1500), ytm: msgYtm(m), photo: m.k === "img" && m.f ? m.f.id : "", from: fullName(m.by), chat: chatTitle(CHATS[OPEN])}; if(window.yqChatCapa){ window.yqChatCapa(base); } else toast("Open YQI on the web to make a CAPA"); };
+XMA.mdef = function(m){ var c = CHATS[OPEN], y = msgYtm(m), t = "⚠️ Defect reported" + (y ? " · YTM " + y : "") + "\n" + (m.t || preview(m)) + "\nFrom " + fullName(m.by) + " in " + chatTitle(c);
+  var g = CHATS.grp_qa_alerts; if(!g) return toast("Join the QA Alerts group first");
+  var x = {k: m.k === "img" ? "img" : "text", t: t.slice(0, 5000)}; ["f", "th", "w", "h"].forEach(function(f){ if(m.k === "img" && m[f] != null) x[f] = m[f]; });
+  post(x, t.slice(0, 120), "grp_qa_alerts").then(function(){ toast("Sent to QA Alerts"); }); };
+XMA.mtr = function(m){ translateMsg(m); };
+XMA.mtx = function(m){ transcribe(m); };
+XMA.mpin = function(m){ var c = CHATS[OPEN]; if(!c) return; var pins = (c.pins || []).filter(function(p){ return p.id !== m.id; }), on = !(c.pins || []).some(function(p){ return p.id === m.id; });
+  if(on){ pins.unshift({id: m.id, t: preview(m).slice(0, 160), by: m.by, at: m.at}); pins = pins.slice(0, 5); }
+  FS.collection("chats").doc(OPEN).update({pins: pins}).then(function(){ toast(on ? "Pinned" : "Unpinned"); }).catch(function(e){ toast(e.code || e.message); }); };
+function xMsgActs(m, mine, acts){ if(m.del) return; var c = CHATS[OPEN] || {};
+  if(m.t && staffX()) acts.push(["mtr", li('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.4 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.4-3.5-8.5S9.6 6.1 12 3.5z"/>'), TRM[m.id] ? "Translate again" : "Translate"]);
+  if(m.k === "voice" && staffX()) acts.push(["mtx", IL.notes, m.tx ? "Make text again" : "Voice note to text"]);
+  if(staffX()){ acts.push(["mtask", IL.check, "Make a task"]); acts.push(["mcapa", IL.agenda, "Make a CAPA"]); if(c.id !== "grp_qa_alerts") acts.push(["mdef", IL.bell, "Report as defect"]); }
+  if(c.type === "group" && (staffX() || (c.admins || []).indexOf(MY) >= 0)) acts.push(["mpin", IL.pin, (c.pins || []).some(function(p){ return p.id === m.id; }) ? "Unpin message" : "Pin message"]); }
+
+// ---------- 17 · pinned notes for a group: SOP, approved sample, care label rules + pinned messages ----------
+function pinBanner(c){ var P = c.pinT || {}, n = (c.pins || []).length + ["sop", "sample", "care"].filter(function(k){ return P[k]; }).length; if(!n) return "";
+  return '<button class="ycPinB" data-c="pins">' + IL.pin + '<span>' + esc([P.sop ? "SOP" : "", P.sample ? "Approved sample" : "", P.care ? "Care label rules" : "", (c.pins || []).length ? (c.pins.length + " pinned") : ""].filter(Boolean).join(" · ")) + '</span></button>'; }
+var PINL = [["sop", "SOP"], ["sample", "Approved sample"], ["care", "Care label rules"]];
+XACT.pins = function(){ var c = CHATS[OPEN]; if(!c) return; var P = c.pinT || {}, adm = (c.admins || []).indexOf(MY) >= 0 || isBossX();
+  sheet('<div class="ycShT">Pinned in ' + esc(chatTitle(c)) + '</div>' + PINL.map(function(x){ return '<div class="ycPinS"><b>' + x[1] + '</b><div>' + (P[x[0]] ? linkify(P[x[0]]) : '<span class="ycSoft">Not added</span>') + '</div>' + (adm ? '<button class="ycMk" data-a="e_' + x[0] + '">Edit</button>' : '') + '</div>'; }).join("") +
+    ((c.pins || []).length ? '<div class="ycShT" style="margin-top:6px">Pinned messages</div>' + c.pins.map(function(p){ return '<button class="ycAct" data-a="j_' + esc(p.id) + '"><span>' + IL.pin + '</span>' + esc(first(p.by)) + ': ' + esc(p.t) + '</button>'; }).join("") : ''), function(a){
+    if(a.indexOf("e_") === 0){ var k = a.slice(2), lbl = PINL.filter(function(x){ return x[0] === k; })[0][1]; return ask("Everyone in the group sees this at the top of the chat.", {title: lbl, input: P[k] || "", multi: 1, ok: "Save"}).then(function(v){ if(v === null || v === false) return; var u = {}; u["pinT." + k] = String(v).trim().slice(0, 3000); FS.collection("chats").doc(OPEN).update(u).then(function(){ toast("Saved"); }).catch(function(e){ toast(e.code || e.message); }); }); }
+    if(a.indexOf("j_") === 0){ var id = a.slice(2), e = $("m_" + id); if(e){ e.scrollIntoView({block: "center"}); e.classList.add("ycFlash"); setTimeout(function(){ e.classList.remove("ycFlash"); }, 1400); } else toast("Scroll up or tap Load earlier messages to see it"); } }); };
+
+// ---------- 19 · the day's summary of a chat (what was decided, what is pending) ----------
+function dayStart(){ var d = new Date(now()); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function localSum(L){ var by = {}, dec = [], pend = [], files = 0; L.forEach(function(m){ by[m.by] = (by[m.by] || 0) + 1; if(m.k !== "text") files++; var t = String(m.t || "");
+    if(/\b(ok|done|approved|final|confirm|confirmed|pass(ed)?|tay|theek|ho gaya|kar diya|release)\b/i.test(t)) dec.push(first(m.by) + ": " + t.slice(0, 110)); else if(/\?|pending|kal|tomorrow|please|plz|baqi|due|wait/i.test(t)) pend.push(first(m.by) + ": " + t.slice(0, 110)); });
+  return L.length + " messages today from " + Object.keys(by).map(function(u){ return first(u) + " (" + by[u] + ")"; }).join(", ") + (files ? ", " + files + " photos / files" : "") + ".\n\nDecided / done:\n" + (dec.slice(-6).map(function(x){ return "• " + x; }).join("\n") || "• Nothing clear") + "\n\nStill open:\n" + (pend.slice(-6).map(function(x){ return "• " + x; }).join("\n") || "• Nothing clear"); }
+function daySummary(cid){ var c = CHATS[cid]; if(!c) return; var w = sheetBusy("Today in " + chatTitle(c), "Reading today's messages…");
+  FS.collection("chats").doc(cid).collection("m").where("at", ">=", dayStart()).orderBy("at").limit(300).get().then(function(q){ var L = q.docs.map(function(d){ var x = d.data(); x.id = d.id; return x; }).filter(function(m){ return !m.del && m.k !== "sys" && !(m.dm && m.dm[MY]); });
+    if(!L.length){ w.set("No messages in this chat today."); return; }
+    var txt = L.map(function(m){ return hm(m.at) + " " + fullName(m.by) + ": " + (m.k === "text" ? m.t : preview(m)) + (m.tx ? " [voice: " + m.tx + "]" : ""); }).join("\n").slice(-14000);
+    w.set(localSum(L) + "\n\n(Making a better summary…)");
+    return aiAsk("Summarise today's chat of a garment quality team in simple Roman Urdu. Three short parts with these headings: 'Kya tay hua', 'Kya baqi hai (kis ke zimme)', 'Khatra / dhyan'. Bullet points, at most 10 in all. Use only what the messages say. Keep YTM, PO and names exactly.", txt).then(function(s){ w.set(s); }, function(){ w.set(localSum(L)); }); }).catch(function(e){ w.set("Could not read today's messages: " + (e.code || e.message)); }); }
+function sheetBusy(title, msg){ sheet('<div class="ycShT">' + esc(title) + '</div><div class="ycSumB" id="ycSumB">' + esc(msg) + '</div>', function(){}); return {set: function(t){ var b = $("ycSumB"); if(b) b.innerHTML = esc(t).replace(/\n/g, "<br>"); }}; }
+function eveningCard(){ var h = new Date(now()).getHours(); if(h < 18) return ""; var ds = dayStart(), L = visibleChats(false).filter(function(c){ return c.type === "group" && c.last && c.last.at >= ds && c.last.k !== "sys"; }).slice(0, 4); if(!L.length) return "";
+  return '<div class="ycEve"><b>🌙 Aaj ka khulasa</b><span>Tap a group for what was decided today and what is still open.</span><div>' + L.map(function(c){ return '<button data-c="dsum" data-id="' + c.id + '">' + esc(chatTitle(c)) + '</button>'; }).join("") + '</div></div>'; }
+XACT.dsum = function(el){ daySummary(el.getAttribute("data-id")); };
+
+// ---------- 20 · chat record as a PDF (for a customer question or a dispute) ----------
+function ldJsX(u){ return new Promise(function(ok, no){ var s = document.createElement("script"); s.src = u; s.onload = ok; s.onerror = function(){ no(new Error("Could not load the PDF maker")); }; document.head.appendChild(s); }); }
+function chatPdf(cid){ var c = CHATS[cid]; if(!c) return; var w = sheetBusy("Chat record (PDF)", "Reading the messages…"), L = [];
+  var get = function(before){ var q = FS.collection("chats").doc(cid).collection("m").orderBy("at", "desc").limit(250); if(before) q = q.startAfter(before); return q.get().then(function(s){ s.docs.forEach(function(d){ var x = d.data(); x.id = d.id; L.push(x); }); w.set("Read " + L.length + " messages…"); if(s.docs.length === 250 && L.length < 1000) return get(s.docs[s.docs.length - 1]); }); };
+  get(null).then(function(){ L = L.filter(function(m){ return !(m.dm && m.dm[MY]) && !(c.hid && c.hid[MY] && m.at <= c.hid[MY]); }).reverse(); if(!L.length) throw new Error("No messages");
+    w.set("Making the PDF of " + L.length + " messages…");
+    return (window.html2canvas ? Promise.resolve() : ldJsX("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js")).then(function(){ return window.jspdf ? null : ldJsX("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"); }).then(function(){
+      var box = document.createElement("div"); box.style.cssText = "position:fixed;left:-12000px;top:0;width:794px;background:#fff;color:#111;font:13px/1.45 Arial,sans-serif;padding:28px";
+      var lastD = "", h = '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #2F5A1A;padding-bottom:8px;margin-bottom:10px"><div><b style="font-size:18px;color:#2F5A1A">YQI chat record</b><div style="font-size:14px;font-weight:700">' + esc(chatTitle(c)) + '</div><div style="color:#555">' + esc((c.members || []).map(fullName).join(", ")).slice(0, 600) + '</div></div><div style="text-align:right;color:#555">' + esc(new Date(L[0].at).toLocaleDateString("en-GB")) + ' – ' + esc(new Date(L[L.length - 1].at).toLocaleDateString("en-GB")) + '<br>' + L.length + ' messages<br>Made ' + esc(new Date(now()).toLocaleString("en-GB")) + ' by ' + esc(fullName(MY)) + '</div></div>';
+      L.forEach(function(m){ var d = new Date(m.at).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", year: "numeric"}); if(d !== lastD){ h += '<div style="margin:10px 0 4px;font-weight:700;color:#2F5A1A">' + esc(d) + '</div>'; lastD = d; }
+        var body = m.del ? "<i>(message deleted)</i>" : m.k === "sys" ? "<i>" + esc(m.t) + "</i>" : esc(m.k === "text" ? m.t : preview(m)).replace(/\n/g, "<br>") + (m.tx ? '<br><span style="color:#555">📝 ' + esc(m.tx) + '</span>' : '') + (m.ap ? '<br><span style="color:#555">' + esc(Object.keys((m.ap || {}).r || {}).map(function(u){ var x = m.ap.r[u]; return (x.r === "ok" ? "Approved" : "Rejected") + " by " + fullName(u) + " " + new Date(x.at).toLocaleString("en-GB") + (x.n ? " (" + x.n + ")" : ""); }).join("; ")) + '</span>' : '') + (m.th && m.k === "img" ? '<br><img src="' + m.th + '" style="max-width:220px;max-height:180px;border-radius:6px;margin-top:4px">' : '') + (m.ed ? ' <span style="color:#888">(edited)</span>' : '');
+        h += '<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px solid #eee;page-break-inside:avoid"><span style="width:44px;color:#777;flex:none">' + hm(m.at) + '</span><b style="width:150px;flex:none">' + esc(m.k === "sys" ? "" : fullName(m.by)) + '</b><span style="flex:1;word-break:break-word">' + body + '</span></div>'; });
+      box.innerHTML = h; document.body.appendChild(box);
+      return Promise.all([].slice.call(box.querySelectorAll("img")).map(function(im){ return im.complete ? null : new Promise(function(r){ im.onload = im.onerror = r; }); })).then(function(){ return window.html2canvas(box, {scale: 1.6, backgroundColor: "#fff", useCORS: true}); }).then(function(cv){ box.remove();
+        var P = new window.jspdf.jsPDF({unit: "pt", format: "a4"}), pw = P.internal.pageSize.getWidth(), ph = P.internal.pageSize.getHeight(), sl = Math.floor(cv.width * ph / pw), y = 0, pg = 0;
+        while(y < cv.height){ var hh = Math.min(sl, cv.height - y), part = document.createElement("canvas"); part.width = cv.width; part.height = hh; part.getContext("2d").drawImage(cv, 0, y, cv.width, hh, 0, 0, cv.width, hh); if(pg++) P.addPage(); P.addImage(part.toDataURL("image/jpeg", .82), "JPEG", 0, 0, pw, hh * pw / cv.width); y += hh; }
+        var name = "YQI-chat-" + chatTitle(c).replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + "-" + ymdL(now()) + ".pdf", blob = P.output("blob"), N = window.YQNATIVE;
+        if(N && N.saveFile){ var fr = new FileReader(); fr.onload = function(){ N.saveFile({name: name, data: String(fr.result).split(",")[1] || "", mime: "application/pdf"}); }; fr.readAsDataURL(blob); }
+        else { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.dataset.chat = 1; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 6e4); }
+        w.set("PDF ready: " + name + " (" + L.length + " messages, " + pg + " pages)."); }); }); }).catch(function(e){ w.set("Could not make the PDF: " + (e.code || e.message)); }); }
+
+// ---------- 9 · search: names for all staff; old messages through the YQI server ----------
+canBrowse = (function(cb0){ return function(){ return cb0() || staffX(); }; })(canBrowse);
+var CSQ = {}, CSAT = 0;
+function csAdd(cid, L){ var c = CHATS[cid]; if(!c || !L.length) return; var seen = lsJ("yqc_cs", {}), add = L.filter(function(m){ return !m.pend && !seen[m.id] && !m.del && (m.t || m.tx || (m.f && m.f.name)); }).slice(-80); if(!add.length) return;
+  add.forEach(function(m){ seen[m.id] = 1; }); var k = Object.keys(seen); if(k.length > 4000) k.slice(0, k.length - 4000).forEach(function(x){ delete seen[x]; }); lsSet("yqc_cs", JSON.stringify(seen));
+  (CSQ[cid] = CSQ[cid] || {mem: c.members || [], L: []}).L = CSQ[cid].L.concat(add.map(function(m){ return {id: m.id, by: m.by, at: m.at, k: m.k, t: String(m.t || "").slice(0, 1500), tx: String(m.tx || "").slice(0, 1500), fn: m.f && m.f.name || ""}; })); clearTimeout(CSAT); CSAT = setTimeout(csFlush, 4000); }
+function csFlush(){ var Q = CSQ; CSQ = {}; var chats = Object.keys(Q).map(function(cid){ return {cid: cid, mem: Q[cid].mem, L: Q[cid].L.slice(0, 120)}; }); if(!chats.length) return; api("/api/cs", {op: "add", chats: chats}).catch(function(){}); }
+function srvSearch(q){ return api("/api/cs", {op: "find", q: q, cids: Object.keys(CHATS)}).then(function(j){ return j.hits || []; }); }
+XV.srch = function(w){ var q = PARAM.q || ""; w.innerHTML = bar(BACKB(), '<b>Search all messages</b>', "Every chat you are in") + '<div class="ycForm" style="padding:6px 14px"><input id="ycSq2" placeholder="Word, YTM, PO or name" value="' + esc(q) + '"></div><div class="ycScroll" id="ycSrL">' + (q ? '<div class="ycEmpty sm"><span>Searching…</span></div>' : '<div class="ycEmpty sm"><span>Type at least 3 letters.</span></div>') + '</div>'; bind(w);
+  var si = $("ycSq2"), t = 0; si.focus(); si.oninput = function(){ clearTimeout(t); t = setTimeout(function(){ PARAM.q = si.value.trim(); run(); }, 450); };
+  function run(){ var L = $("ycSrL"), qq = PARAM.q; if(!L) return; if(qq.length < 3){ L.innerHTML = '<div class="ycEmpty sm"><span>Type at least 3 letters.</span></div>'; return; } L.innerHTML = '<div class="ycEmpty sm"><span>Searching…</span></div>';
+    srvSearch(qq).then(function(H){ if(PARAM.q !== qq || !$("ycSrL")) return; var loc = msgSearch(qq.toLowerCase()).map(function(h){ return {cid: h.c, id: h.m.id, by: h.m.by, at: h.m.at, t: preview(h.m)}; }), ids = {}; H.forEach(function(h){ ids[h.id] = 1; }); H = H.concat(loc.filter(function(h){ return !ids[h.id]; })).sort(function(a, b){ return b.at - a.at; }).slice(0, 80);
+      $("ycSrL").innerHTML = H.map(function(h){ var c = CHATS[h.cid]; if(!c) return ""; return '<button class="ycRow" data-c="openmsg" data-id="' + h.cid + '" data-m="' + esc(h.id) + '">' + avC(c, 44) + '<div class="ycRm"><div class="ycR1"><b>' + esc(chatTitle(c)) + '</b><time>' + esc(shortT(h.at)) + '</time></div><div class="ycR2"><span>' + esc(first(h.by)) + ': ' + esc(String(h.t || h.tx || h.fn || "")).slice(0, 110) + '</span></div></div></button>'; }).join("") || '<div class="ycEmpty sm"><span>Nothing found.</span></div>'; bind($("ycSrL")); })
+      .catch(function(e){ var x = $("ycSrL"); if(x) x.innerHTML = '<div class="ycEmpty sm"><span>Search is not reachable now: ' + esc(e.message) + '</span></div>'; }); }
+  if(q) run(); };
+XACT.srvsrch = function(){ go("srch", {q: SEARCHQ || ""}); };
+
+// ---------- 7 + 16 · floor chat (floor and accessories sign-ins talk to QC / QA) and floor broadcast ----------
+var FL = {list: null, at: 0, unread: 0};
+function flList(force){ if(!staffX()) return Promise.resolve([]); if(!force && FL.list && now() - FL.at < 9e4) return Promise.resolve(FL.list);
+  return api("/api/fc", {op: "floors"}).then(function(j){ FL.list = j.floors || []; FL.at = now(); FL.unread = FL.list.reduce(function(s, f){ return s + (f.unread || 0); }, 0); badgeFl(); return FL.list; }).catch(function(){ return FL.list || []; }); }
+function badgeFl(){ var e = $("ycFlN"); if(e){ e.textContent = FL.unread || ""; e.style.display = FL.unread ? "" : "none"; } }
+setInterval(function(){ if(MY && staffX() && !document.hidden && LIVE) flList(false); }, 3e5);
+function floorRow(){ if(!staffX()) return ""; return '<button class="ycRow ycArchRow" data-c="floors"><span class="ycAv" style="width:50px;height:50px;background:transparent;color:#3d9a1f">🏭</span><div class="ycRm"><div class="ycR1"><b>Floors</b><time class="nw" id="ycFlN" style="' + (FL.unread ? "" : "display:none") + '">' + (FL.unread || "") + '</time></div><div class="ycR2"><span>Chat with floor and accessories sign-ins</span></div></div></button>'; }
+XACT.floors = function(){ go("floors", {}); };
+XV.floors = function(w){ w.innerHTML = bar(BACKB(), '<b>Floors</b>', "Floor and accessories sign-ins", isBossX() ? ib("flbc", IL.users, "Broadcast to floors") : "") + '<div class="ycScroll" id="ycFlL"><div class="ycEmpty sm"><span>Loading…</span></div></div>' + (isBossX() ? '<button class="ycFab2" data-c="flbc" title="Broadcast">📣</button>' : ''); bind(w);
+  flList(true).then(function(L){ var el = $("ycFlL"); if(!el) return; el.innerHTML = L.map(function(f){ return '<button class="ycRow" data-c="flopen" data-id="' + esc(f.floor) + '"><span class="ycAv" style="width:46px;height:46px;background:#2a5a8a">🏭</span><div class="ycRm"><div class="ycR1"><b>' + esc(f.floor) + '</b><time class="' + (f.unread ? "nw" : "") + '">' + (f.at ? shortT(f.at) : "") + '</time></div><div class="ycR2"><span>' + esc(f.last ? (f.lby ? f.lby + ": " : "") + f.last : (f.users || 0) + " sign-in" + (f.users === 1 ? "" : "s") + " · no messages yet") + '</span>' + (f.unread ? '<i class="ycBadge">' + f.unread + '</i>' : '') + '</div></div></button>'; }).join("") || '<div class="ycEmpty"><span>No floor sign-ins yet. The owner gives them in People › Floor sign-ins.</span></div>'; bind(el); }); };
+XACT.flopen = function(el){ go("floor", {f: el.getAttribute("data-id")}); };
+var FLT = 0;
+XV.floor = function(w){ var f = PARAM.f; clearInterval(FLT); w.innerHTML = bar(BACKB(), '<b>🏭 ' + esc(f) + '</b>', "Floor chat · the floor sees what you write") + '<div class="ycMsgs ycScroll ' + wallClass() + '" id="ycFlM"><div class="ycEmpty sm"><span>Loading…</span></div></div><div class="ycIn"><div class="ycPill"><textarea id="ycFlT" rows="1" placeholder="Message to ' + esc(f) + '"></textarea></div><button class="ycSend" data-c="flsend">' + IC.send + '</button></div>'; bind(w);
+  var load = function(){ if(VIEW !== "floor" || PARAM.f !== f){ clearInterval(FLT); return; } api("/api/fc", {op: "thread", floor: f}).then(function(j){ var el = $("ycFlM"); if(!el) return; var atB = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+    el.innerHTML = (j.msgs || []).map(flMsgHtml).join("") || '<div class="ycSafe"><span>Write to ' + esc(f) + '. They see it on their floor screen.</span></div>'; if(atB) el.scrollTop = el.scrollHeight; FL.at = 0; }).catch(function(e){ var el = $("ycFlM"); if(el && !el.children.length) el.innerHTML = '<div class="ycEmpty sm"><span>' + esc(e.message) + '</span></div>'; }); };
+  load(); FLT = setInterval(load, 15000); };
+function flMsgHtml(m){ var mine = m.kind === "yqi" && m.uid === MY; return '<div class="ycMsg ' + (mine ? "me" : "th") + ' f"><div class="ycB">' + (mine ? '' : '<div class="ycWho" style="color:' + colorOf(m.name) + '">' + esc(m.name) + (m.kind === "floor" ? " · floor" : "") + '</div>') + (m.bc ? '<div class="ycFw">📣 Broadcast</div>' : '') + (m.ph ? '<img class="ycFlI" src="data:image/jpeg;base64,' + m.ph + '" alt="">' : '') + (m.t ? '<div class="ycTxt">' + linkify(m.t) + '</div>' : '') + '<span class="ycMeta">' + esc(dayLbl(m.at)) + ' ' + hm(m.at) + (mine && m.seen ? ' <i class="ycTk sn">✓✓</i>' : mine ? ' <i class="ycTk">✓</i>' : '') + '</span></div></div>'; }
+XACT.flsend = function(){ var tx = $("ycFlT"), t = tx && tx.value.trim(), f = PARAM.f; if(!t) return; tx.value = ""; api("/api/fc", {op: "send", floor: f, t: t, name: ME ? ME.name : ""}).then(function(){ if(VIEW === "floor") XV.floor($("ycW")); }).catch(function(e){ tx.value = t; toast("Not sent: " + e.message); }); };
+XACT.flbc = function(){ flList(true).then(function(L){ if(!L.length) return toast("No floor sign-ins yet"); go("flbc", {sel: {}, L: L}); }); };
+XV.flbc = function(w){ var L = PARAM.L || [], sel = PARAM.sel; w.innerHTML = bar(BACKB(), '<b>📣 Broadcast to floors</b>', Object.keys(sel).length + " chosen") + '<div class="ycScroll"><div class="ycForm"><label>Message</label><textarea id="ycBcT" rows="3" maxlength="1500" placeholder="Every chosen floor sees this on its screen">' + esc(PARAM.t || "") + '</textarea></div><div class="ycChips"><button data-c="bcall">All floors</button><button data-c="bcnone">None</button></div>' +
+  L.map(function(f){ var on = !!sel[f.floor]; return '<button class="ycRow ycSel' + (on ? " on" : "") + '" data-c="bcsel" data-id="' + esc(f.floor) + '"><span class="ycCkb">' + (on ? "✓" : "") + '</span><div class="ycRm"><div class="ycR1"><b>' + esc(f.floor) + '</b></div></div></button>'; }).join("") + '<div class="ycSec">Earlier broadcasts</div><div id="ycBcH"><div class="ycEmpty sm"><span>Loading…</span></div></div></div><div class="ycFoot"><button class="ycPb" data-c="bcgo">Send</button></div>'; bind(w);
+  var tx = $("ycBcT"); tx.oninput = function(){ PARAM.t = tx.value; };
+  api("/api/fc", {op: "bclist"}).then(function(j){ var el = $("ycBcH"); if(!el) return; el.innerHTML = (j.list || []).map(function(b){ return '<div class="ycRow"><div class="ycRm"><div class="ycR1"><b>' + esc(b.t.slice(0, 80)) + '</b><time>' + esc(shortT(b.at)) + '</time></div><div class="ycR2"><span>Seen by ' + b.seen.length + ' of ' + b.floors.length + ' floors' + (b.seen.length < b.floors.length ? ' · not yet: ' + esc(b.floors.filter(function(f){ return b.seen.indexOf(f) < 0; }).slice(0, 6).join(", ")) : '') + '</span></div></div></div>'; }).join("") || '<div class="ycEmpty sm"><span>None yet.</span></div>'; }).catch(function(){}); };
+XACT.bcsel = function(el){ var f = el.getAttribute("data-id"); if(PARAM.sel[f]) delete PARAM.sel[f]; else PARAM.sel[f] = 1; XV.flbc($("ycW")); };
+XACT.bcall = function(){ (PARAM.L || []).forEach(function(f){ PARAM.sel[f.floor] = 1; }); XV.flbc($("ycW")); };
+XACT.bcnone = function(){ PARAM.sel = {}; XV.flbc($("ycW")); };
+XACT.bcgo = function(){ var t = String(($("ycBcT") || {}).value || "").trim(), F = Object.keys(PARAM.sel || {}); if(!t) return toast("Write the message"); if(!F.length) return toast("Choose floors");
+  ask(F.length + " floor" + (F.length > 1 ? "s" : "") + " will see this on their screen.", {title: "Send broadcast?", ok: "Send"}).then(function(y){ if(!y) return; api("/api/fc", {op: "bc", floors: F, t: t, name: ME ? ME.name : ""}).then(function(){ toast("Broadcast sent"); PARAM.t = ""; PARAM.sel = {}; XV.flbc($("ycW")); }).catch(function(e){ toast("Not sent: " + e.message); }); }); };
+
+// ---------- 4 · phone notifications: new task, meeting, QA Alerts (app closed too) ----------
+var taskSave0 = taskSave; taskSave = function(){ var who = ($("ycKw") || {}).value, t = String(($("ycKt") || {}).value || "").trim(), src = PARAM.src || null, isNew = !PARAM.id; taskSave0(); if(isNew && t && who && who !== MY) pushSend([who], "📋 New task from " + fullName(MY), t.slice(0, 160), "", "task", null); };
+
+var meetSave0 = meetSave; meetSave = function(){ var title = (($("ycMt") || {}).value || "").trim() || "Meeting", at = new Date(($("ycMd") || {}).value).getTime(), mem = Object.keys(PARAM.sel || {}).map(function(k){ return k.slice(2); }); meetSave0(); if(at && !isNaN(at) && mem.length) pushSend(mem, "📅 Meeting: " + title, dayLbl(at) + " at " + hm(at) + " · by " + fullName(MY), "", "meet", null); };
+var qaAlert0 = qaAlert; qaAlert = function(rid, text){ var c = CHATS.grp_qa_alerts; qaAlert0(rid, text); if(!c) return; var k = "yqc_qal_" + rid; if(lsGet(k)) return; lsSet(k, "1"); pushSend((c.members || []).filter(function(u){ return u !== MY; }), "⚠️ QA Alerts", String(text).slice(0, 170), "grp_qa_alerts", "msg", c); };
+
+// ---------- hooks into the views ----------
+var paintX0 = paint; paint = function(full){ if(XV[VIEW] && panelOpen()){ var w = $("ycW"); if(!w) return; var key = VIEW + ":x"; if(!full && w.getAttribute("data-v") === key) return; w.setAttribute("data-v", key); $("ycP").classList.toggle("dk", DARK); return XV[VIEW](w); } return paintX0(full); };
+var actX0 = act; act = function(a, el){ if(XACT[a]) return XACT[a](el); return actX0(a, el); };
+var staffView0 = staffView; staffView = function(w){ pplFresh(); return staffView0(w); };
+var pickView0 = pickView; pickView = function(w){ pplFresh(); return pickView0(w); };
+var chatsList0 = chatsList; chatsList = function(){ var h = chatsList0(), q = (SEARCHQ || "").trim();
+  if(!q && ME){ var i = h.indexOf('</div>'); var pre = eveningCard() + floorRow(); h = i >= 0 && h.indexOf('class="ycChips"') >= 0 ? h.slice(0, i + 6) + pre + h.slice(i + 6) : pre + h; if(staffX()) flList(false); }
+  if(q.length >= 3) h += '<button class="ycRow" data-c="srvsrch"><span class="ycAv" style="width:44px;height:44px;background:#2a5a8a">' + IC.search + '</span><div class="ycRm"><div class="ycR1"><b>Search all messages for “' + esc(q) + '”</b></div><div class="ycR2"><span>Older messages too, in every chat you are in</span></div></div></button>';
+  return h; };
+attachSheet = function(){
+  sheet('<div class="ycAttach">' + [["doc", IC.doc, "Document", "#7a4adb"], ["cam", IC.cam.replace('fill="currentColor"', 'fill="#fff"'), "Camera", "#d9435f"], ["gal", IC.gal, "Gallery / video", "#2a7ad9"], ["meet", IC.meet.replace('fill="currentColor"', 'fill="#fff"'), "Meeting", "#1f9a6a"], ["tpl", '<b style="color:#fff;font-size:22px">⚡</b>', "Ready reply", "#c8871a"], ["apr", '<b style="color:#fff;font-size:20px">✔</b>', "Ask approval", "#3d9a1f"]].concat(staffX() ? [["en", '<b style="color:#fff;font-size:15px">EN</b>', "Translate to English", "#2a5a8a"]] : []).map(function(a){ return '<button data-a="' + a[0] + '"><span style="background:' + a[3] + '">' + a[1] + '</span>' + a[2] + '</button>'; }).join("") + '</div>', function(a){
+    if(a === "doc") $("ycFile").click(); else if(a === "cam") $("ycCam").click(); else if(a === "gal") $("ycGal").click(); else if(a === "meet") go("meetnew", {cid: OPEN}); else if(a === "tpl") tplSheet(); else if(a === "apr") askApproval(); else if(a === "en") toEnglish(); }); };
+var chatHeadX0 = chatHead; chatHead = function(){ var h = chatHeadX0(), c = CHATS[OPEN]; if(!c) return h; var pb = c.type === "group" ? pinBanner(c) : ""; return pb ? h.replace(/<\/div>$/, pb + '</div>') : h; };
+function xChatItems(c, g, items){ items.splice(3, 0, ["dsum", IL.notes, "Today's summary"]); if(g) items.splice(4, 0, ["pins", IL.pin, "Pinned notes"]); items.push(["cpdf", IL.archive, "Chat record (PDF)"]); }
+XCM.dsum = function(c){ daySummary(c.id); }; XCM.pins = function(){ XACT.pins(); }; XCM.cpdf = function(c){ chatPdf(c.id); };
+
+// ---------- floor screen (no YQI email): its own small chat with QC and QA, and broadcasts ----------
+window.YQFCHAT = {open: function(tok, floor){ fcOpen(tok, floor); }, badge: function(tok, el){ fcBadge(tok, el); }};
+function fcApi(tok, body){ return fetch("/api/fc", {method: "POST", headers: {authorization: "Floor " + tok, "content-type": "application/json"}, body: JSON.stringify(body || {})}).then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw new Error(j.error || ("Server " + r.status)); return j; }); }); }
+function fcBadge(tok, el){ var go2 = function(){ if(document.hidden) return; fcApi(tok, {op: "unread"}).then(function(j){ var n = j.unread || 0; el.textContent = n ? n : ""; el.style.display = n ? "" : "none"; }).catch(function(){}); }; go2(); setInterval(go2, 6e4); }
+var FCT = 0;
+function fcOpen(tok, floor){ css(); var old = document.getElementById("ycFc"); if(old) old.remove(); var v = document.createElement("div"); v.id = "ycFc"; v.className = "ycFc";
+  v.innerHTML = '<div class="ycFcH"><button data-f="x">' + IC.back + '</button><div><b>QC / QA chat</b><span>' + esc(floor || "") + '</span></div></div><div class="ycFcM" id="ycFcM"><div class="ycEmpty sm"><span>Loading…</span></div></div><div class="ycFcI"><button data-f="ph" title="Photo">' + IC.cam + '</button><textarea id="ycFcT" rows="1" placeholder="Write to QC / QA"></textarea><button data-f="s" class="ycSend">' + IC.send + '</button><input type="file" id="ycFcF" accept="image/*" hidden></div>';
+  document.body.appendChild(v);
+  var load = function(){ if(!document.getElementById("ycFc")){ clearInterval(FCT); return; } fcApi(tok, {op: "thread"}).then(function(j){ var el = $("ycFcM"); if(!el) return; var atB = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+    el.innerHTML = (j.msgs || []).map(function(m){ var mine = m.kind === "floor"; return '<div class="ycMsg ' + (mine ? "fme" : "fth") + '"><div class="ycB">' + (mine ? '' : '<div class="ycWho">' + esc(m.name) + '</div>') + (m.bc ? '<div class="ycFw">📣 Broadcast</div>' : '') + (m.ph ? '<img class="ycFlI" src="data:image/jpeg;base64,' + m.ph + '" alt="">' : '') + (m.t ? '<div class="ycTxt">' + esc(m.t).replace(/\n/g, "<br>") + '</div>' : '') + '<span class="ycMeta">' + esc(dayLbl(m.at)) + ' ' + hm(m.at) + (mine && m.seen ? ' <i class="ycTk sn">✓✓</i>' : mine ? ' <i class="ycTk">✓</i>' : '') + '</span></div></div>'; }).join("") || '<div class="ycSafe"><span>Write to your QC and QA here. They answer from YQI.</span></div>';
+    if(atB) el.scrollTop = el.scrollHeight; }).catch(function(e){ var el = $("ycFcM"); if(el) el.innerHTML = '<div class="ycEmpty sm"><span>' + esc(e.message) + '</span></div>'; }); };
+  var sendT = function(t, ph){ return fcApi(tok, {op: "send", t: t, ph: ph || ""}).then(load); };
+  v.addEventListener("click", function(e){ var b = e.target.closest("[data-f]"); if(!b) return; var k = b.getAttribute("data-f");
+    if(k === "x"){ clearInterval(FCT); v.remove(); return; }
+    if(k === "s"){ var tx = $("ycFcT"), t = tx.value.trim(); if(!t) return; tx.value = ""; sendT(t).catch(function(er){ tx.value = t; toast("Not sent: " + er.message); }); }
+    if(k === "ph") $("ycFcF").click(); });
+  $("ycFcF").onchange = function(){ var f = this.files[0]; this.value = ""; if(!f) return; toast("Sending photo…"); imgResize(f, 900).then(function(o){ return o.c.toDataURL("image/jpeg", .7).split(",")[1]; }).then(function(d){ if(d.length > 300000) throw new Error("Photo too big"); return sendT(($("ycFcT").value || "").trim(), d); }).then(function(){ $("ycFcT").value = ""; }).catch(function(er){ toast("Not sent: " + er.message); }); };
+  load(); clearInterval(FCT); FCT = setInterval(load, 15000); }
+
 // ---------- styles ----------
 function wallSvg(dark){
   var leaf = dark ? "%23182a16" : "%23dde8d1", leaf2 = dark ? "%23142312" : "%23e4edda", tx = dark ? "%23172815" : "%23d7e3cb";
@@ -1662,6 +1973,18 @@ function css(){
   "#ycCall #ycSelf{position:absolute;right:14px;bottom:130px;width:110px;height:150px;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.6);background:#000;transform:scaleX(-1);z-index:4;box-shadow:0 8px 20px rgba(0,0,0,.4)}#ycCall #ycSelf.back{transform:none}",
   "#ycCall .ycCbar{display:flex;justify-content:center;gap:14px;padding:16px 10px max(30px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.45));position:relative;z-index:3;flex-wrap:wrap}#ycCall .ycCbar button{width:60px;height:60px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;position:relative;margin-bottom:18px}#ycCall .ycCbar button small{position:absolute;top:65px;font-size:11.5px;color:#cfe8b0;white-space:nowrap}#ycCall .ycCbar button.on{background:#fff;color:#16230f}#ycCall .ycCbar .end{background:#e5484d}",
   "#ycCall.min{inset:auto 12px 90px auto;width:190px;height:auto;border-radius:18px;box-shadow:0 12px 30px rgba(0,0,0,.45);cursor:pointer;overflow:hidden}#ycCall.min .ycCtop,#ycCall.min .ycStage,#ycCall.min #ycSelf{display:none}#ycCall.min .ycCinfo{position:static!important;padding:12px 12px 4px;text-align:left}#ycCall.min .ycCinfo b{font-size:14px}#ycCall.min .ycCinfo span{font-size:12px}#ycCall.min .ycCbar{padding:6px 10px 12px;gap:10px;justify-content:flex-start}#ycCall.min .ycCbar button{width:40px;height:40px;margin:0}#ycCall.min .ycCbar small{display:none}#ycCall.min .ycCbar button:not(.end):not([data-k=mute]){display:none}"
+,
+  "#ycP .ycLk{color:#1a6fb0;font-weight:700;text-decoration:underline dotted;cursor:pointer}#ycP .ycObs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#ycP .ycOb{border:0;background:" + G2 + ";color:#fff;border-radius:9px;padding:6px 10px;font:700 12.5px inherit;font-family:inherit;cursor:pointer}",
+  "#ycP .ycVtx{margin-top:5px;padding:6px 8px;border-radius:8px;background:rgba(0,0,0,.05);font-size:13.5px;line-height:1.4;white-space:pre-wrap}#ycP .ycVtx.soft{color:var(--tx2)}#ycP .ycTxB{margin-top:4px;border:1px solid var(--ln);background:var(--bg);color:var(--tx);border-radius:8px;padding:3px 9px;font:700 12px inherit;font-family:inherit;cursor:pointer}#ycP .ycTr{margin-top:5px;padding:6px 8px;border-left:3px solid #2a7ad9;border-radius:6px;background:rgba(42,122,217,.08);font-size:13.5px;white-space:pre-wrap}",
+  "#ycP .ycVid{display:flex;align-items:center;gap:10px;min-width:200px;padding:10px;border-radius:10px;background:rgba(0,0,0,.06);cursor:pointer}#ycP .ycVidP{width:40px;height:40px;border-radius:50%;background:#1f2a1a;color:#fff;display:grid;place-items:center;font-size:16px;flex:none}#ycP .ycVid b{display:block;font-size:14px}#ycP .ycVid small{color:var(--tx2);font-size:12px}#ycP .ycVidV{width:min(280px,64vw);max-height:360px;border-radius:9px;background:#000;display:block}",
+  "#ycP .ycAp{margin-top:6px;border:1px solid var(--ln);border-radius:10px;padding:7px 9px;background:var(--bg)}#ycP .ycApH{font-weight:800;font-size:13.5px}#ycP .ycApR{font-size:12.5px;margin-top:3px}#ycP .ycApR.ok{color:#2a7a16}#ycP .ycApR.no{color:#b3261e}#ycP .ycApR i{display:block;color:var(--tx2)}#ycP .ycApB{display:flex;gap:8px;margin-top:7px}#ycP .ycApB button{flex:1;border:0;border-radius:9px;padding:8px;background:" + G2 + ";color:#fff;font:800 13px inherit;font-family:inherit;cursor:pointer}#ycP .ycApB button.no{background:#c8373d}#ycP .ycApB button.gh{background:var(--bg2);color:var(--tx)}",
+  "#ycP .ycPinB{display:flex;align-items:center;gap:8px;width:100%;border:0;border-bottom:1px solid var(--ln);background:var(--bg2);color:var(--tx);padding:7px 14px;font:700 13px inherit;font-family:inherit;text-align:left;cursor:pointer}#ycP .ycPinB span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ycSheet .ycPinS{padding:8px 14px;border-bottom:1px solid rgba(0,0,0,.06);display:flex;flex-direction:column;gap:3px}#ycSheet .ycPinS div{white-space:pre-wrap;font-size:14px}#ycSheet .ycPinS .ycMk{align-self:flex-start;border:1px solid #cfdcc4;background:#fff;border-radius:8px;padding:4px 10px;font:700 12px inherit;font-family:inherit}",
+  "#ycSheet .ycTpl{max-height:52vh;overflow:auto}#ycSheet .ycTpl .ycAct{font-weight:600;font-size:14px;align-items:flex-start}#ycSheet .ycSumB{padding:4px 16px 18px;font-size:14.5px;line-height:1.55;max-height:60vh;overflow:auto;white-space:normal}",
+  "#ycP .ycEve{margin:8px 12px;padding:12px;border-radius:14px;background:linear-gradient(135deg,#1c3a2a,#2F5A1A);color:#fff;display:flex;flex-direction:column;gap:4px}#ycP .ycEve span{font-size:12.5px;opacity:.85}#ycP .ycEve div{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}#ycP .ycEve button{border:0;border-radius:9px;background:rgba(255,255,255,.18);color:#fff;padding:6px 10px;font:700 12.5px inherit;font-family:inherit;cursor:pointer}",
+  "#ycP .ycFlI,.ycFc .ycFlI{display:block;max-width:240px;max-height:260px;border-radius:9px;margin-bottom:4px}#ycP .ycBadge{margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:" + G2 + ";color:#fff;font:800 11.5px/20px inherit;font-style:normal;text-align:center;padding:0 5px}",
+  ".ycFc{position:fixed;inset:0;z-index:2147483200;display:flex;flex-direction:column;background:light-dark(#efeae2,#0b141a);color:light-dark(#16230f,#e9f1ec);color-scheme:light dark;font:15px/1.4 Manrope,Inter,system-ui,sans-serif}.ycFcH{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#2F5A1A;color:#fff}.ycFcH button{border:0;background:none;color:#fff;cursor:pointer}.ycFcH b{display:block;font-size:16px}.ycFcH span{font-size:12px;opacity:.85}",
+  ".ycFcM{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:4px}.ycFc .ycMsg{display:flex;flex:none;width:100%}.ycFc .ycMsg.fth{justify-content:flex-start}.ycFc .ycMsg.fme{justify-content:flex-end}.ycFc .ycB{flex:0 1 auto;min-width:60px;max-width:min(80%,420px);word-break:break-word;padding:6px 9px;border-radius:12px;background:light-dark(#fff,#1f2c33);box-shadow:0 1px 1px rgba(0,0,0,.1)}.ycFc .ycMsg.fme .ycB{background:light-dark(#d9f6c5,#005c4b)}.ycFc .ycWho{font-size:12.5px;font-weight:800;color:#2a5a8a}.ycFc .ycMeta{display:block;text-align:right;font-size:11px;opacity:.7}.ycFc .ycTk.sn{color:#34b7f1}.ycFc .ycFw{font-size:12px;font-style:italic;opacity:.75}.ycFc .ycSafe,.ycFc .ycEmpty{text-align:center;opacity:.8;margin:20px 0}",
+  ".ycFcI{display:flex;gap:8px;align-items:flex-end;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:light-dark(#f0f2f5,#1f2c33)}.ycFcI textarea{flex:1;border:0;border-radius:20px;padding:10px 14px;font:15px/1.35 inherit;font-family:inherit;resize:none;max-height:120px;background:light-dark(#fff,#2a3942);color:inherit}.ycFcI button{border:0;width:44px;height:44px;border-radius:50%;background:#2F5A1A;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none}.ycFcI button[data-f=ph]{background:light-dark(#dfe8d4,#2a3942);color:inherit}"
   ].join("\n");
   document.head.appendChild(s);
 }

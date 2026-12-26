@@ -17,3 +17,9 @@ jobs:
       - run: python tools/setpw.py
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      # 26 Dec 2026: YQI chat reminders (meetings and tasks) on the phone, even when YQI is closed
+      - run: python tools/remind.py
+        if: always()
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
