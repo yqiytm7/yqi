@@ -132,8 +132,8 @@ function olCachePut(at, m, info){ try{ if(!window.caches || !at) return; caches.
 // what is on this device shows at once; then one small question to the server tells if a newer file is there
 var OLPTR = "yqi_ol_ptr", OLCHK = null;
 // other screens (Workload, cards, Altron) see live orders only: a cancelled YTM leaves them; a new ex-factory date from SAP / Oracle is the ship date they plan on
-function olView(m){ var v = {}, n = 0; Object.keys(m || {}).forEach(function(k){ var o = m[k]; if(o && o.cxl){ n++; return; } if(o && o.exf && o.exf !== o.ship){ o = Object.assign({}, o, {shipEnd: o.ship, ship: o.exf}); n++; } v[k] = o; }); return n ? v : m; }
-function olPut(m, info){ OL = m; OLINFO = info; window.YQOL = olView(m); window.YQOLI = info; try{ if(info && info.at) localStorage.setItem(OLPTR, JSON.stringify(info)); }catch(e){} return m; }
+function olLiveView(m){ var v = {}, n = 0; Object.keys(m || {}).forEach(function(k){ var o = m[k]; if(o && o.cxl){ n++; return; } if(o && o.exf && o.exf !== o.ship){ o = Object.assign({}, o, {shipEnd: o.ship, ship: o.exf}); n++; } v[k] = o; }); return n ? v : m; }
+function olPut(m, info){ OL = m; OLINFO = info; window.YQOL = olLiveView(m); window.YQOLI = info; try{ if(info && info.at) localStorage.setItem(OLPTR, JSON.stringify(info)); }catch(e){} return m; }
 function olPtr(){ try{ return JSON.parse(localStorage.getItem(OLPTR) || "null"); }catch(e){ return null; } }
 function olCheck(){ if(OLCHK) return OLCHK; var had = (OLINFO || {}).at; OLCHK = olLoad(true).then(function(){ OLCHK = null; var nw = (OLINFO || {}).at !== had; if(nw){ try{ mtFresh(); }catch(e){} try{ if(document.querySelector("#yqWst.olv") && window.__wstRedraw) __wstRedraw(); }catch(e){} } return nw; }, function(){ OLCHK = null; return false; }); return OLCHK; }
 function olLoad(force){ if(OL && !force) return Promise.resolve(OL); if(OLP && !force) return OLP; if(!FS) return Promise.resolve(OL || {});
