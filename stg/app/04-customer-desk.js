@@ -166,7 +166,7 @@ function peopleAdmin(into){ if(!OWNER) return; if(!into || !into.querySelector) 
     if(k === "view" || k === "insp" || k === "bc"){ L.m[em] = "qa"; L.rl[em] = k; if(k !== "view") L.hx[em] = all.filter(function(x){ return x !== (k === "bc" ? "scan" : "qi"); }); return; }
     delete L.rl[em]; L.m[em] = k === "qa" || k === "qc" ? k : "guest"; }
   // the work in QA inspection follows the kind (only when the kind changes; an admin's own choice there stays otherwise)
-  function akQa(em, u, k, ed){ if(!u || u.role === "admin") return Promise.resolve(); var du = (LEVELS.du || {})[em] || [], r = {qc: "inspector", qa: "inspector", insp: "inspector", bc: "barcode", view: "yqview", mgmt: ed || du.indexOf("lead") >= 0 || du.indexOf("somos") >= 0 ? "planner" : "yqview"}[k];
+  function akQa(em, u, k, ed){ if(!u || u.role === "admin" || u.role === "production" || u.role === "accinsp" || u.role === "customer" || (typeof qaIsFloorUser === "function" && qaIsFloorUser(u))) return Promise.resolve(); // 26 Dec 2026: a floor or accessories sign-in keeps its own kind var du = (LEVELS.du || {})[em] || [], r = {qc: "inspector", qa: "inspector", insp: "inspector", bc: "barcode", view: "yqview", mgmt: ed || du.indexOf("lead") >= 0 || du.indexOf("somos") >= 0 ? "planner" : "yqview"}[k];
     if(!r || r === u.role) return Promise.resolve(); return qaApi("/users/" + u.id, {method: "PUT", body: {role: r}}).then(function(){ return qaUsers(true); }).catch(function(e){ toastQ("QA inspection was not changed: " + errTxt(e)); }); }
   function setLv(L, em, v){ if(RANK[v]){ L.m[em] = "qa"; L.rl[em] = v; } else { L.m[em] = v; delete L.rl[em]; } }
   // per-person access: what they see, whether they can change data, role title, modules on/off
