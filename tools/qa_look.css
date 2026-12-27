@@ -376,6 +376,7 @@
 .yqa:not(.insp) .btn.red:not(.zz):hover{background:var(--fail)!important;color:light-dark(#fff,#1C0A06)!important}
 .yqa.insp[data-theme=dark] .btn.red{color:#2a0d08}
 .yqa .cs-seg button.on{color:light-dark(#fff,#08160c)}
+.yqa .nxtb button.on em,.yqa .nxtb a.on em{opacity:1}
 /* dark theme twins (27 Dec 2026, tools/gen_dark.py): own dark colours for parts that only had light ones, and every colour rule one step stronger so buttons keep their variants; reports keep their paper colours; screen only */
 @media screen{
 .yqa[data-theme=dark] input:not(.rep *):not(.rep),.yqa[data-theme=dark] select:not(.rep *):not(.rep),.yqa[data-theme=dark] textarea:not(.rep *):not(.rep){border:1px solid var(--line);background:var(--card)}
