@@ -1,10 +1,9 @@
 # YQI pre-production alerts, server part (26 Dec 2026). Runs with the 5-minute job (.github/workflows/setpw.yml), after remind.py.
-# The app makes the alerts (qi records of type "ppa") when a One-liner brings a New / One-time program; this job:
-#   1. sends each new alert: a message from "YQI Pre-production" to the QA manager (chat) with the answer buttons, the same card in the group, a phone notification
-#   2. writes each answer into the group (when the phone could not) and keeps every copy of the card up to date; all 4 recorded closes the alert
-#   3. once a working day (Sunday not), at the owner's hour: an alert still without an answer (or a "will do" past its date) goes one step up:
+# The owner sends each alert himself from Workload (the app posts the card in chat). This job only:
+#   once a working day (Sunday not), at the owner's hour: an alert still without an answer (or a "will do" past its date) goes one step up:
 #      reminder to the QA manager, then his senior, then that senior, then straight to the top of Deputation (Obaid sahab), each with the dates so far
-# Nothing at all while Settings › Deputation › Pre-production alerts is Off (ol/_ppa mode). In Test only the test accounts get anything.
+# Nothing at all unless the owner has turned the reminders on (Settings › Deputation › Pre-production alerts, ol/_ppa rem = "on").
+# Since 27 Dec 2026 the alerts themselves are sent only by the owner, from Workload, by the app; this job never sends a new alert.
 # Reads: 1 a run while Off. Logs print counts only (public repository).
 import os, json, time
 from datetime import datetime, timezone, timedelta
@@ -44,7 +43,7 @@ def nm(T):
 
 
 def ok(a):
-    return bool(a) and a.get("s") in ("done", "yqi", "no")
+    return bool(a) and a.get("s") in ("done", "yqi", "ext", "no")
 
 
 def st_txt(a):
@@ -55,6 +54,8 @@ def st_txt(a):
     if s == "done":
         pl = (a.get("app") or "another app") if a.get("pl") == "Other" else (a.get("pl") or "")
         return "Done on " + pl + (" · " + str(a.get("no")) if a.get("no") else "")
+    if s == "ext":
+        return "Explained · report " + str(a.get("no") or "")
     if s == "will":
         return "Will do" + (" by " + datetime.strptime(a["d"], "%Y-%m-%d").strftime("%d %b") if a.get("d") else "")
     return "No answer yet"
@@ -184,7 +185,7 @@ class Job:
 
     # ---------- 1. a new alert ----------
     def card(self, x, uid):
-        return {"id": x["_id"], "u": uid, "cust": x.get("cust", ""), "prog": x.get("prog", ""), "ty": x.get("ty", "N"), "pl": place(x), "insp": x.get("insp", ""), "t": x.get("t") or {}, "lv": x.get("lv") or 0, "test": bool(x.get("test"))}
+        return {"id": x["_id"], "u": uid, "cust": x.get("cust", ""), "prog": x.get("prog", ""), "ty": x.get("ty", "N"), "pl": place(x), "insp": x.get("insp", ""), "t": x.get("t") or {}, "sel": x.get("sel") or [k for k, _ in PPT], "lv": x.get("lv") or 0, "test": bool(x.get("test"))}
 
     def send_new(self, ref, x, S):
         test = bool(x.get("test"))
@@ -257,7 +258,8 @@ class Job:
     def step(self, ref, x, S, test, tu):
         td = ymd(self.now)
         T = x.get("t") or {}
-        pend = [k for k, _ in PPT if not ok(T.get(k)) and (not (T.get(k) or {}).get("s") or ((T.get(k) or {}).get("s") == "will" and (T.get(k) or {}).get("d", "9") < td))]
+        sel = x.get("sel") or [k for k, _ in PPT]
+        pend = [k for k, _ in PPT if k in sel and not ok(T.get(k)) and (not (T.get(k) or {}).get("s") or ((T.get(k) or {}).get("s") == "will" and (T.get(k) or {}).get("d", "9") < td))]
         if not pend:
             return
         last = x.get("lastAt") or x.get("sentAt") or self.now
@@ -282,7 +284,7 @@ class Job:
             pl = ", ".join(nm(k) + (" (will do by " + datetime.strptime(T[k]["d"], "%Y-%m-%d").strftime("%d %b") + ")" if (T.get(k) or {}).get("s") == "will" and T[k].get("d") else "") for k in pend)
             why = "; ".join(str((T.get(k) or {}).get("note")) for k in pend if (T.get(k) or {}).get("note"))
             if p["r"] == "qa":
-                txt = "⏰ Reminder: " + what + "\nStill open: " + pl + "\nFirst sent " + day(x.get("sentAt") or last) + ". Please answer: I will do it, or Done already with the report number."
+                txt = "⏰ Reminder: " + what + "\nStill open: " + pl + "\nFirst sent " + day(x.get("sentAt") or last) + ". Please answer in YQI chat: I will do it, or Explain with the report number and the report PDF."
             elif p["r"] == "top":
                 txt = "⛔ Not done despite reminders: " + what + "\nQA manager: " + (x.get("asgName") or "—") + "\nStill open: " + pl + "\nDates: " + "; ".join(dates) + "\nReason given: " + (why or "none")
             else:
@@ -310,38 +312,16 @@ class Job:
         sref = self.db.collection("ol").document("_ppa")
         sd = sref.get()
         S = sd.to_dict() if sd.exists else {}
-        mode = S.get("mode") or "off"
-        if mode not in ("test", "on"):
-            print("pre-production: off")
+        # 27 Dec 2026: the owner sends every alert himself from Workload (the app posts it in chat); this job only does the
+        # reminders and the reporting line, and only when he has turned them on (Settings › Deputation › Pre-production alerts)
+        mode = "on" if S.get("rem") == "on" else "off"
+        if mode != "on":
+            print("pre-production reminders: off")
             return
-        test = mode == "test"
+        test = False
         srv = S.get("srv") or {}
-        tu = [u for u in (self.uid(e) for e in (S.get("test") or [])) if u] if test else []
-        last = srv.get("last") or datetime(2020, 1, 1, tzinfo=timezone.utc)
-        mx = last
-        # new alerts (ppNew stays true until sent, so an alert made while the mode was different is sent when it fits)
-        for d in self.db.collection("qi").where("ppNew", "==", True).limit(200).stream():
-            x = d.to_dict() or {}
-            x["_id"] = d.id
-            if x.get("type") != "ppa" or bool(x.get("test")) != test or x.get("st") != "new":
-                continue
-            try:
-                self.send_new(d.reference, x, S)
-            except Exception as e:
-                print("alert failed:", type(e).__name__, str(e)[:80])
-        # answers and owner changes since the last run
-        for d in self.db.collection("qi").where("ppUp", ">", last).order_by("ppUp").limit(300).stream():
-            x = d.to_dict() or {}
-            x["_id"] = d.id
-            if x.get("ppUp") and x["ppUp"] > mx:
-                mx = x["ppUp"]
-            if x.get("type") != "ppa" or bool(x.get("test")) != test:
-                continue
-            try:
-                if x.get("st") in ("open", "no") and x.get("sentAt"):
-                    self.answers(self.db.collection("qi").document(d.id), dict(self.db.collection("qi").document(d.id).get().to_dict() or {}, _id=d.id))
-            except Exception as e:
-                print("alert failed:", type(e).__name__, str(e)[:80])
+        tu = []
+        mx = srv.get("last") or datetime(2020, 1, 1, tzinfo=timezone.utc)
         # once a working day at the owner's hour (in Test with fast steps: every run)
         p = datetime.fromtimestamp(self.now / 1000, PKT)
         due = (test and S.get("testMin")) or (p.weekday() != 6 and p.hour >= int(S.get("hour") or 10) and srv.get("escDay") != p.strftime("%Y-%m-%d"))
