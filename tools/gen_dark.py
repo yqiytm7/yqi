@@ -114,6 +114,8 @@ def run(src,scopes,unscoped_prefix='.yqdk '):
             elif COL.search(v) or 'var(' in v or 'light-dark' in v or 'transparent' in v or 'none' in v.strip(): decls.append(k.strip()+':'+v.strip()+('!important' if imp else ''))
         if not decls: continue
         if not CHG[0] and not IDENT[0]: continue
+        if CHG[0] and any(d.split(':',1)[0].strip().lower() in ('background','background-color') and '#172515' in d or re.search(r'background[^:]*:[^;]*#[0-3][0-9a-f][0-3]',d) for d in decls) and not any(d.split(':',1)[0].strip().lower()=='color' for d in decls):
+            if any(re.search(r'(^|[\s>+~])(input|select|textarea|button|option)\b[^\s>+~]*$',x.strip()) for x in sel.split(',')): decls.append('color:#e2eadf')
         sels=[]
         for one in sel.split(','):
             one=one.strip()

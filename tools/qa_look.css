@@ -1658,3 +1658,34 @@
 .yqa[data-theme=dark] .yqsta:not(.rep *):not(.rep){background:#152337}
 .yqa[data-theme=dark] .yqpcsh:not(.rep *):not(.rep){border-top:1px dashed var(--line)}
 }
+/* dark theme (27 Dec 2026): coloured buttons and badges whose colour turns light in dark get dark text instead of white */
+@media screen{
+.yqa[data-theme=dark] .btn.navy:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .btn.red:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .btn.grn:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .sph:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .tabs button.on:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .toast:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .steps .done .dot:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .steps .warn .dot:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .steps .bad .dot:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .seg button.y:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .seg button.n:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .seg button.na:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .lC:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .lM:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .lm:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .cover:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .sec>h2 em:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .sb:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .mh:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .cs-seg button.on:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .bc-tile:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .bc-rh:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .ow-steps li.on button:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .ow-tick:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .sha-ph span button:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .shb-ic:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .phxb:not(.rep *):not(.rep):not(.zz){color:#08160c}
+.yqa[data-theme=dark] .tsPick button.on:not(.rep *),.yqa[data-theme=dark] .tsP button.on:not(.rep *):not(.rep):not(.zz){color:#08160c}
+}
