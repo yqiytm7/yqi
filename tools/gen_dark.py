@@ -110,6 +110,7 @@ def run(src,scopes,unscoped_prefix='.yqdk '):
             if kk not in ('color','fill','stroke','background','background-color','background-image','border','border-color','border-top','border-bottom','border-left','border-right','border-top-color','border-bottom-color','border-left-color','border-right-color','outline','outline-color','-webkit-text-fill-color'): continue
             n=None if (keepbg and kk in ('color','fill','stroke')) else conv(k,v)
             if n: decls.append(k.strip()+':'+n.strip()+('!important' if imp else '')); CHG[0]=True
+            elif any(x in v for x in ('url(','"',"'",'+','\\')): continue
             elif COL.search(v) or 'var(' in v or 'light-dark' in v or 'transparent' in v or 'none' in v.strip(): decls.append(k.strip()+':'+v.strip()+('!important' if imp else ''))
         if not decls: continue
         if not CHG[0] and not IDENT[0]: continue
