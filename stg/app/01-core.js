@@ -202,6 +202,62 @@ function yqThemeApply(){ var dk = yqDarkNow();
 // the page itself stays "light" for the browser: on a dark Windows it painted the text of boxes white on our white boxes. Dark pages of YQI say so themselves
 try{ document.documentElement.classList.toggle("yqdk", yqDarkNow()); document.documentElement.style.colorScheme = "light"; }catch(e){}
 try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(){ if(yqTheme() === "auto") yqThemeApply(); }); }catch(e){}
+// ---------- readable text in both themes: a last check on every screen. Text whose colour is too close to the colour behind it gets its own darker (light theme) or lighter (dark theme) shade of the same colour ----------
+(function(){
+  var MARK = "data-yqcg", busy = false, queue = [], timer = 0, roots = [];
+  function rgb(s){ var m = s && s.match(/rgba?\(([^)]+)\)/); if(!m) return null; var p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+  function lin(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function lum(c){ return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); }
+  function ratio(a, b){ var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function mix(t, b){ var a = t[3] + b[3] * (1 - t[3]); if(a <= 0) return b; return [0, 1, 2].map(function(i){ return (t[i] * t[3] + b[i] * b[3] * (1 - t[3])) / a; }).concat([a]); }
+  function up(e){ return e.parentElement || (e.parentNode && e.parentNode.host) || null; }
+  function hsl(c){ var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+    if(d){ s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+  function fromHsl(h, s, l){ function f(p, q, t){ if(t < 0) t += 1; if(t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }
+    if(!s) return [l * 255, l * 255, l * 255]; var q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255]; }
+  // the colour actually behind an element (null when a picture is behind it)
+  function behind(el){ var lay = [];
+    for(var e = el; e && e.nodeType === 1; e = up(e)){ var s = getComputedStyle(e), im = s.backgroundImage;
+      if(im && im !== "none"){ if(/url\(/.test(im) || /color\(|lab\(|lch\(|oklch|color-mix/.test(im)) return null;
+        var g = (im.match(/rgba?\([^)]+\)/g) || []).map(rgb).filter(Boolean); if(g.length){ var av = [0, 1, 2].map(function(i){ return g.reduce(function(t, c){ return t + c[i]; }, 0) / g.length; }).concat([Math.max.apply(null, g.map(function(c){ return c[3]; }))]); lay.push(av); if(av[3] >= .95) break; } }
+      var c = rgb(s.backgroundColor); if(!c && s.backgroundColor && s.backgroundColor !== "transparent") return null; if(c && c[3] > 0){ lay.push(c); if(c[3] >= .95) break; } }
+    var bg = [255, 255, 255, 1]; for(var i = lay.length - 1; i >= 0; i--) bg = mix(lay[i], bg); return bg; }
+  function faded(el){ var o = 1; for(var e = el; e && e.nodeType === 1; e = up(e)) o *= +getComputedStyle(e).opacity; return o < .6; }
+  function fix(el){ var s = getComputedStyle(el); if(s.visibility === "hidden" || s.display === "none") return;
+    var fg = rgb(s.color); if(!fg || fg[3] < .05) return; var bg = behind(el); if(!bg) return; fg = mix(fg, bg);
+    var fs = parseFloat(s.fontSize) || 14, need = (fs >= 18 || (fs >= 14 && +s.fontWeight >= 600)) ? 3 : 3.6;
+    if(ratio(fg, bg) >= need || faded(el)) return;
+    var dk = lum(bg) < .3, h = hsl(fg), l = h[2], c = fg, n = 0;
+    while(ratio(c, bg) < 4.6 && n++ < 40){ l = dk ? Math.min(.97, l + .025) : Math.max(.05, l - .025); c = fromHsl(h[0], Math.min(h[1], dk ? .7 : .85), l); if(l <= .05 || l >= .97) break; }
+    if(ratio(c, bg) < 4.5) c = dk ? [236, 242, 233] : [22, 32, 18];
+    if(!el.hasAttribute(MARK)) el.setAttribute(MARK, el.style.getPropertyValue("color") + "|" + el.style.getPropertyPriority("color"));
+    el.style.setProperty("color", "rgb(" + c.slice(0, 3).map(Math.round).join(",") + ")", "important"); }
+  function hasText(el){ for(var n = el.firstChild; n; n = n.nextSibling) if(n.nodeType === 3 && /[^\s\u200b]/.test(n.nodeValue) && /[A-Za-z0-9\u0600-\u06FF\u0900-\u097F#%:×✕›‹+\-.,]/.test(n.nodeValue)) return true; return false; }
+  function scan(root){ var list = [];
+    if(root.nodeType === 1 && hasText(root)) list.push(root);
+    var all = root.querySelectorAll ? root.querySelectorAll("*") : [];
+    for(var i = 0; i < all.length && list.length < 1500; i++){ var e = all[i]; if(e.shadowRoot) watch(e.shadowRoot); if(/^(SCRIPT|STYLE|OPTION|NOSCRIPT|TEXTAREA|CANVAS|svg)$/i.test(e.tagName)) continue; if(hasText(e) || /^(INPUT|SELECT)$/.test(e.tagName)) list.push(e); }
+    if(root.shadowRoot) watch(root.shadowRoot);
+    for(var j = 0; j < list.length; j++){ var r = list[j].getBoundingClientRect(); if(r.width < 1 || r.height < 1) continue; try{ fix(list[j]); }catch(x){} } }
+  function run(){ timer = 0; busy = true; var q = queue; queue = []; var seen = [];
+    q.forEach(function(n){ if(!n.isConnected) return; for(var k = 0; k < seen.length; k++) if(seen[k] === n || seen[k].contains && seen[k].contains(n)) return; seen.push(n); });
+    seen.forEach(scan); busy = false; }
+  function later(n){ queue.push(n); if(!timer) timer = setTimeout(function(){ (window.requestIdleCallback || setTimeout)(run, {timeout: 600}); }, 250); }
+  function watch(root){ if(roots.indexOf(root) >= 0) return; roots.push(root);
+    new MutationObserver(function(ms){ if(busy) return; for(var i = 0; i < ms.length; i++){ var m = ms[i];
+      if(m.type === "childList"){ for(var j = 0; j < m.addedNodes.length; j++){ var a = m.addedNodes[j]; if(a.nodeType === 1) later(a); else if(a.nodeType === 3 && a.parentElement) later(a.parentElement); } }
+      else if(m.type === "attributes" && m.target.nodeType === 1 && m.target !== document.documentElement) later(m.target);
+      else if(m.type === "characterData" && m.target.parentElement) later(m.target.parentElement); } })
+      .observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-theme"], characterData: true}); later(root.host || root.documentElement || root); }
+  // theme changed: take every earlier shade off, then look again with the new colours
+  function redo(){ roots.forEach(function(r){ (r.querySelectorAll ? r.querySelectorAll("[" + MARK + "]") : []).forEach(function(e){ var o = (e.getAttribute(MARK) || "|").split("|"); busy = true; if(o[0]) e.style.setProperty("color", o[0], o[1] || ""); else e.style.removeProperty("color"); e.removeAttribute(MARK); busy = false; }); later(r.host || r.documentElement || r); }); }
+  window.yqContrastRedo = function(){ setTimeout(redo, 60); };
+  try{ var oas = Element.prototype.attachShadow; Element.prototype.attachShadow = function(o){ var r = oas.apply(this, arguments); try{ if(o && o.mode === "open") setTimeout(function(){ watch(r); }, 0); }catch(x){} return r; }; }catch(e){}
+  function start(){ if(roots.indexOf(document) >= 0) return; watch(document); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+  try{ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", window.yqContrastRedo); }catch(e){}
+  var lastDk = document.documentElement.classList.contains("yqdk"); try{ new MutationObserver(function(){ var d = document.documentElement.classList.contains("yqdk"); if(d !== lastDk){ lastDk = d; window.yqContrastRedo(); } }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }catch(e){}
+})();
 function yqThemeName(){ return {auto: "Auto (phone)", light: "Light", dark: "Dark"}[yqTheme()]; }
 // ---------- languages (Google translates the page; English is the base) ----------
 var YQLANGS = [["en", "English", "English"], ["ur", "Urdu", "اردو"], ["zh-CN", "Chinese", "中文"], ["hi", "Hindi", "हिन्दी"], ["ar", "Arabic", "العربية"], ["es", "Spanish", "Español"], ["pt", "Portuguese", "Português"], ["bn", "Bengali", "বাংলা"], ["id", "Indonesian", "Bahasa Indonesia"], ["ru", "Russian", "Русский"], ["fr", "French", "Français"], ["de", "German", "Deutsch"], ["tr", "Turkish", "Türkçe"], ["ja", "Japanese", "日本語"], ["ko", "Korean", "한국어"], ["it", "Italian", "Italiano"], ["vi", "Vietnamese", "Tiếng Việt"], ["fa", "Persian", "فارسی"], ["th", "Thai", "ไทย"], ["ms", "Malay", "Bahasa Melayu"]];
@@ -1011,7 +1067,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261227-125048", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261227-135053", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
