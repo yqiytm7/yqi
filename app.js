@@ -4588,7 +4588,7 @@ function trView(o, y){ sheetStep(o, function(){ trBoard(o, ""); }); trCss(); var
     $("yqTrBk").onclick = function(){ trBoard(o, ""); };
     $("yqTrXl").onclick = function(){ var rows = [["Stage", "Report no", "Date", "Type", "Inspector", "Lot / qty", "Result", "Remarks"]]; TR_ST.forEach(function(t, i){ var L = r.R[t[0]]; if(!L.length) rows.push([t[1], "", "", "", "", "", TRL[r.S[i]] || "Not yet", ""]); L.forEach(function(x){ rows.push([t[1], x.no, x.date, x.type === "old" ? "Old software" : qiName(x.type), x.insp || x.email, x.lot || x.aq || x.pcs || "", trRes(x) || "", x.remarks || ""]); }); }); yqAoaDl("YQI-tracker-YTM-" + y, rows, "YTM " + y + " · " + (o2.cust || "")); };
     B.querySelectorAll("[data-x]").forEach(function(b){ b.onclick = function(){ var rp = trRpRecs().filter(function(z){ return z._id === b.dataset.x; })[0]; if(rp){ rpOpenId(rp._id); return; } var x = (QIL || []).filter(function(z){ return z._id === b.dataset.x; })[0]; if(x){ qiShow(o, x); sheetStep(o, function(){ trView(o, y); }); } }; });
-    B.querySelectorAll("[data-new]").forEach(function(b){ b.onclick = function(){ var qk = TR_QA[b.dataset.new]; if(qk && typeof qaOpen === "function"){ var g = {}; olFill(g, y).then(function(){ window.__yqPPgo = {k: qk, ys: [String(y)], p: {fac: g.factory || "", client: g.cust || "", po: String(y), ol: true, items: []}}; qaOpen("#ppgo"); }, function(){ window.__yqPPgo = {k: qk, ys: [String(y)], p: {fac: "", client: "", po: String(y), ol: true, items: []}}; qaOpen("#ppgo"); }); return; } var t = TR_NEW[b.dataset.new], base = {ytm: y, date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}; if(t.indexOf("co:") === 0){ base.type = "co"; base.co = t.slice(3); base.startAt = coNow(); base.insp = typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : (window.YQMENAME || ""); } else base.type = t; if(base.type !== "co") olFill(base, y).then(function(){ qiForm(o, base); }); else qiForm(o, base); }; });
+    B.querySelectorAll("[data-new]").forEach(function(b){ b.onclick = function(){ var qk = TR_QA[b.dataset.new]; if(qk && typeof qaOpen === "function"){ var g = {}, s0 = o.__sec, v0 = o.__qv, go = function(){ window.__yqPPgo = {k: qk, ys: [String(y)], p: {fac: g.factory || "", client: g.cust || "", po: String(y), ol: true, items: []}}; if(document.getElementById("yqSh") !== o) return qaOpen("#ppgo"); o.__qaRet = function(){ o.__sec = s0; o.__qv = v0; setTimeout(function(){ if(document.getElementById("yqSh") !== o) return; trView(o, y); sheetStep(o, function(){ qiList(o); }); }, 30); }; o.__sec = "qa"; o.__qaGoNext = "#ppgo"; qiList(o); }; olFill(g, y).then(go, go); return; } var t = TR_NEW[b.dataset.new], base = {ytm: y, date: ymd(new Date()), aqlMa: "2.5", aqlMi: "4.0", target: 5, limit: 40, defects: [], rolls: [{}], tests: [{}]}; if(t.indexOf("co:") === 0){ base.type = "co"; base.co = t.slice(3); base.startAt = coNow(); base.insp = typeof window.YQMENAME === "function" ? String(window.YQMENAME() || "") : (window.YQMENAME || ""); } else base.type = t; if(base.type !== "co") olFill(base, y).then(function(){ qiForm(o, base); }); else qiForm(o, base); }; });
     B.querySelectorAll("[data-old]").forEach(function(b){ b.onclick = function(){ trOld(o, y, b.dataset.old); }; });
     o.querySelector(".ycpBody").scrollTop = 0; }); }
 function trOld(o, y, st){ sheetStep(o, function(){ trView(o, y); }); trCss(); if(!$("yqFriCss")){ var st0 = document.createElement("style"); st0.id = "yqFriCss"; st0.textContent = FRICSS; document.head.appendChild(st0); } var B = o.querySelector("#yqRpB"), o2 = trOl(y) || {}, F = [];
@@ -5008,7 +5008,7 @@ function qcScreen(o){ var B = o.querySelector("#yqRpB"); if(!B) return; try{ loc
   qcStep(o); }
 // the round back button of the green bar: first one step back inside QA / QC, then the four choices
 function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
-function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) try{ if(QA_OPT) QA_OPT.retHost = !!o.__qaRet; }catch(e){} sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} if(o.__qaRet){ var rf = o.__qaRet; o.__qaRet = null; try{ QA_OPT.retHost = false; }catch(e){} rf(); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
   if(!o.__sec){ qiWarm(o); return qiHub(o); } var r;
@@ -5036,7 +5036,7 @@ function qaScreen(o){ sheetTop(); try{ srvChip(o, false); }catch(e){} var B = o.
   if(QA_HOST && !QA_BOOT) return QA_SHOW(o);
   B.innerHTML = '<div class="qaWait">Opening QA…</div>'; qiSecBar(o); qaBoot(); }
 var QA_SHOW = function(o){ var b2 = o.querySelector("#yqRpB"), sec = o.__sec; if(!b2 || (sec !== "qa" && sec !== "axs")) return; var go = o.__qaGoNext || ""; o.__qaGoNext = ""; if(QA_HOST.parentNode !== b2){ b2.innerHTML = ""; b2.appendChild(QA_HOST); } qiSecBar(o);
-    var sw = QA_SEC !== sec; QA_SEC = sec; if(QA_OPT.section) QA_OPT.section(sec === "axs", sw, go); else if(go) QA_OPT.go(go); };
+    var sw = QA_SEC !== sec; QA_SEC = sec; QA_OPT.retHost = !!o.__qaRet; if(QA_OPT.section) QA_OPT.section(sec === "axs", sw, go); else if(go) QA_OPT.go(go); };
 // where QA is wanted now: its own screen, or a page inside Settings
 function qaSpot(){ var ap = $("yqApkB"); if(ap) return ap; var o = $("yqSh"); if(!o) return null; return o.__sec === "qa" || o.__sec === "axs" ? o.querySelector("#yqRpB") : o.__st ? o.querySelector("#stQa") : null; }
 function qaPage(B, page){ B.innerHTML = '<div id="stQa" data-p="' + page + '"><div class="qaWait">Opening…</div></div>'; if(QA_HOST && !QA_BOOT) qaPageShow(); else qaBoot(); }
@@ -6973,7 +6973,7 @@ var trIndexQa0 = trIndex; trIndex = function(){ var IX = trIndexQa0.apply(this, 
       var st = trStage(x); if(!st) return; var ys = qaYtms(q, pi);
       ys.forEach(function(y0){ var y = trY(y0); if(!y) return; var xy = ys.length > 1 && q.ya ? Object.assign({}, x, {lot: +q.ya[y] || 0}) : x; IX.y[y] = IX.y[y] || {}; (IX.y[y][st] = IX.y[y][st] || []).push(xy); }); }); }catch(e){}
   return IX; };
-var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ o.__sec = "qa"; o.__qaGoNext = "#report-" + x.qaId; return qiList(o); } return qiShowQa0.apply(this, arguments); };
+var qiShowQa0 = qiShow; qiShow = function(o, x){ if(x && x.qa && x.qaId){ if(o.__sec !== "qa" && o.__sec !== "axs"){ var s0 = o.__sec, v0 = o.__qv; o.__qaRet = function(){ o.__sec = s0; o.__qv = v0; qiList(o); }; } o.__sec = "qa"; o.__qaGoNext = "#report-" + x.qaId; return qiList(o); } return qiShowQa0.apply(this, arguments); };
 var qiListQaF = qiList; qiList = function(o){ if(!QAD) qaFetch(false).then(function(){ if(QAD && QAD.length) mtFresh(); }); return qiListQaF.apply(this, arguments); };
 // Quality Intelligence dashboard: QA inspections (run in YQI) for the chosen customer and dates
 function qaDashSec(rg, kpi, pc){ if(window.__qaNo) return ""; var c = String(HCUST || "").toLowerCase(), f = rg && rg.from || "", t = rg && rg.to || "";
@@ -8818,7 +8818,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261228-201421", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261228-201709", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
