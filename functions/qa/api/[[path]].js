@@ -1,3 +1,4 @@
+import { add as addAct } from "../../lib/act.js";
 // YQI · QA inspection server (YQI's own copy).
 // YQI · QA inspection server: only /qa/api/* runs here.
 const J = (o, s = 200) => new Response(o && o.raw ? JSON.stringify({ ...o, raw: undefined }).replace('"@recs"', () => o.raw) : JSON.stringify(o), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -18,6 +19,9 @@ function ready(db) {
     "CREATE TABLE IF NOT EXISTS y1_vsess (h TEXT PRIMARY KEY, uid TEXT NOT NULL, exp INTEGER NOT NULL, at INTEGER)",
     "CREATE TABLE IF NOT EXISTS y1_tries (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS y1_kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS y1_dev (did TEXT NOT NULL, acct TEXT NOT NULL, kind TEXT, name TEXT, uid TEXT, sh TEXT, qh TEXT, ip TEXT, place TEXT, isp TEXT, ua TEXT, os TEXT, br TEXT, model TEXT, phone INTEGER, app TEXT, site TEXT, scr TEXT, tz TEXT, lang TEXT, label TEXT, plabel TEXT, at INTEGER, seen INTEGER, ips TEXT, st TEXT, stby TEXT, stat INTEGER, PRIMARY KEY(did, acct))",
+    "CREATE INDEX IF NOT EXISTS y1_dev_sh ON y1_dev(sh)",
+    "CREATE INDEX IF NOT EXISTS y1_dev_seen ON y1_dev(seen)",
     "CREATE TABLE IF NOT EXISTS y1_recs (kind TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL, own TEXT, by_name TEXT, data TEXT NOT NULL, PRIMARY KEY(kind, id)) WITHOUT ROWID",
     "CREATE INDEX IF NOT EXISTS y1_recs_seq ON y1_recs(seq)",
     "CREATE TABLE IF NOT EXISTS y1_push (uid TEXT PRIMARY KEY, ep TEXT NOT NULL, at INTEGER)",
@@ -46,12 +50,15 @@ async function slow(db, k, max, ms) { // counts tries; throws when there are too
   const now = Date.now(), r = await db.prepare("INSERT INTO y1_tries(k,n,until) VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=CASE WHEN until<?3 THEN 1 ELSE n+1 END, until=CASE WHEN until<?3 THEN ?2 ELSE until END RETURNING n").bind(k, now + ms, now).first();
   if (r.n > max) throw new E("Too many tries. Wait a few minutes and try again.", 429);
 }
-async function session(db, u, mob) { const t = (mob ? "m" : "p") + rnd(32), now = Date.now(); await db.batch([db.prepare("DELETE FROM y1_sessions WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_sessions(h,uid,exp) VALUES(?,?,?)").bind(await sha(t), u.id, now + 60 * DAY)]); return { token: t, me: pub(u) }; }
+// 28 Dec 2026: a floor or accessories user name stays signed in on its computer until someone signs it out (no end date); others 60 days, renewed while used
+// (only sign-ins made by the new YQI screens, which send their device id: the live screens keep 60 days until this is released)
+const FLOORU = u => /@floors\.yqi$/.test(String(u && u.username || "")), SESSD = (u, lg) => (lg && FLOORU(u) ? 3650 : 60) * DAY;
+async function session(db, u, mob, lg) { const t = (mob ? "m" : "p") + rnd(32), now = Date.now(); await db.batch([db.prepare("DELETE FROM y1_sessions WHERE exp<?").bind(now), db.prepare("INSERT INTO y1_sessions(h,uid,exp) VALUES(?,?,?)").bind(await sha(t), u.id, now + SESSD(u, lg))]); return { token: t, me: pub(u) }; }
 async function auth(db, t) {
   if (!t || t.length > 200) return null; const h = await sha(t); let u = await db.prepare("SELECT u.*, s.exp AS s_exp FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first(), ro = false;
   // 25 Dec 2026: the YQI owner looking at YQI as this person (view only). Kept apart from y1_sessions, so a floor's 2-computer count and the person's own sign-ins are not touched
   if (!u) { u = await db.prepare("SELECT u.*, s.exp AS s_exp FROM y1_vsess s JOIN y1_users u ON u.id=s.uid WHERE s.h=? AND s.exp>? AND u.active=1 AND u.pending=0").bind(h, Date.now()).first().catch(() => null); if (!u) return null; ro = true; u.s_exp = Date.now() + 60 * DAY; }
-  if (u.s_exp - Date.now() < 30 * DAY) { try { await db.prepare("UPDATE y1_sessions SET exp=? WHERE h=?").bind(Date.now() + 60 * DAY, h).run(); } catch (e) { } } delete u.s_exp;
+  if (u.s_exp - Date.now() < 30 * DAY) { try { await db.prepare("UPDATE y1_sessions SET exp=MAX(exp,?) WHERE h=?").bind(Date.now() + 60 * DAY, h).run(); } catch (e) { } } delete u.s_exp;
   const mob = t[0] === "m", roles = await getRoles(db), role = mob ? NOROLE : roles[u.role] || { perms: {}, scope: "own" }; // a phone can only do its own inspections, whatever the role
   const names = await namesOf(db, u, roles);
   return { h, u, mob, ro, me: pub(u), names, roles, role, can: (a, l) => !mob && (u.role === "admin" || role.perms[a] === "edit" || (l !== "edit" && role.perms[a] === "view")) };
@@ -97,9 +104,12 @@ async function enter(db, u, b) {
       info.blocked = Date.now(); await db.batch([save(), db.prepare("DELETE FROM y1_sessions WHERE uid=?").bind(u.id), db.prepare("DELETE FROM y1_push WHERE uid=?").bind(u.id)]); throw new E("This ID is already used on another phone. The account is now blocked. Ask your admin to unblock it.", 403);
     }
   }
-  // a floor user (production) may be signed in on 2 computers at most; a third waits until one of them signs out (21 Dec 2026)
-  if (u.role === "production" && !mob) { const c = await db.prepare("SELECT COUNT(*) n FROM y1_sessions WHERE uid=? AND exp>?").bind(u.id, Date.now()).first(); if (c && c.n >= 2) throw new E("This floor is already signed in on 2 computers. Sign out on one of them first.", 403); }
-  return session(db, u, mob);
+  const did = await devLogin(db, u, b); // 28 Dec 2026: blocked accounts and devices; the same browser's own old sign-in is let go
+  // a floor user (production) may be signed in on 2 computers at most; a third waits until one of them signs out (21 Dec 2026). Computers the owner signed out do not count (28 Dec 2026)
+  if (u.role === "production" && !mob) { const H = await devHolders(db, u); if (H.length >= 2) { const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 2 ? "in use now" : m < 60 ? "used " + m + " min ago" : m < 1440 ? "used " + Math.round(m / 60) + " h ago" : "used " + Math.round(m / 1440) + " days ago"; };
+    const K = H.filter(x => x.seen), nm = K.slice(0, 2).map(x => (x.label || x.plabel || [x.os, x.br].filter(Boolean).join(" · ") || "a computer") + " (" + ago(x.seen) + ")"), un = H.length - K.length; if (un) nm.push(un === 1 ? "a computer signed in before 28 Dec (no details)" : un + " computers signed in before 28 Dec (no details)");
+    throw new E(did ? "This floor is already signed in on 2 computers: " + nm.join(" and ") + ". Sign out on one of them, or ask the YQI owner to sign one out (People › Signed-in devices)." : "This floor is already signed in on 2 computers. Sign out on one of them first.", 403); } }
+  return session(db, u, mob, !!did);
 }
 // ---- fingerprint / face login (WebAuthn): the phone keeps the private key, the server only checks its signature ----
 const unb = t => Uint8Array.from(atob(String(t || "").replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)), same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), dig = async b => new Uint8Array(await crypto.subtle.digest("SHA-256", b));
@@ -523,11 +533,97 @@ async function pubGet(db, tok, ph, ip) {
   await scrubIns(d, null, true); delete d.log; delete d.offer; if (d.rel) { d.rel = { ...d.rel }; if (isQr) delete d.rel.tok; } if (d.qr) d.qr = isQr ? { ...d.qr } : null; if (!d.qr) delete d.qr;
   return J({ ins: d, po: p ? JSON.parse(p.data) : null, cfg, kind: isQr ? "report" : "note", valid: isQr ? true : d.status === "Completed" && d.result === "Pass" && !d.deleted && !!d.rel && !d.rel.cancel, now: Date.now() });
 }
+// ---- 28 Dec 2026: where every YQI account is signed in (the owner's "Signed-in devices"). Each browser or phone app keeps its own
+// device id (yqi_did) and tells this server, on opening and every few minutes, which account is in use there. The server adds what it
+// sees itself (internet address, city, internet company, browser). Only the owner reads the list and signs a device out or blocks it.
+// A browser cannot read a computer's Windows name: a computer gets the name typed at Floor sign-in or the name the owner gives it.
+const DEVOUT = 30 * 60e3, DEVQ = s => /^d[0-9a-f]{32}$/.test(String(s || "")) ? String(s) : "";
+const devUA = h => { h = String(h || ""); const os = /Windows NT 10\.0/.test(h) ? "Windows 10/11" : /Windows NT 6\.[123]/.test(h) ? "Windows 7/8" : /Windows/.test(h) ? "Windows" : /Android ([\d.]+)/.test(h) ? "Android " + RegExp.$1 : /iPhone|iPad/.test(h) ? (/iPad/.test(h) ? "iPad" : "iPhone") : /Mac OS X/.test(h) ? "Mac" : /CrOS/.test(h) ? "Chromebook" : /Linux/.test(h) ? "Linux" : "";
+  const br = /Edg\/(\d+)/.test(h) ? "Edge " + RegExp.$1 : /OPR\/(\d+)/.test(h) ? "Opera " + RegExp.$1 : /SamsungBrowser\/(\d+)/.test(h) ? "Samsung Internet " + RegExp.$1 : /Firefox\/(\d+)/.test(h) ? "Firefox " + RegExp.$1 : /; wv\)/.test(h) ? "YQI phone app" : /Chrome\/(\d+)/.test(h) ? "Chrome " + RegExp.$1 : /Safari\//.test(h) ? "Safari" : "";
+  const md = /Android [\d.]+; ([^;)]+?)(?: Build|\))/.exec(h), model = md && !/^(K|wv)$/.test(md[1].trim()) ? md[1].trim() : "";
+  const phone = /Mobile|iPhone|Android/.test(h) && !/iPad|Tablet/.test(h);
+  return { os, br, model: T(model, 40), phone }; };
+const devCan = async (db, req) => { const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), fb = tok.length < 4000 && tok.split(".").length === 3 ? await yqFb(tok).catch(() => null) : null; if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401); if (fb.email !== YQ_OWNER) throw new E("Only the YQI owner can see and change devices", 403); return fb; };
+const devKind = u => !u ? "email" : u.role === "production" ? "floor" : u.role === "accinsp" && /@floors\.yqi$/.test(u.username || "") ? "acc" : "qa";
+// the QA sign-ins (y1_sessions) that a device row stands for
+const devSess = r => [r && r.sh, r && r.qh].filter(h => /^[0-9a-f]{64}$/.test(String(h || "")));
+async function devKill(db, rows) { const H = [...new Set(rows.flatMap(devSess))]; for (let i = 0; i < H.length; i += 50) { const P = H.slice(i, i + 50); await db.prepare("DELETE FROM y1_sessions WHERE h IN (" + P.map(() => "?").join() + ")").bind(...P).run(); } return H.length; }
+// sign-outs and blocks wait up to 30 minutes on a device that is still uploading, then its sign-ins are removed anyway
+async function devTidy(db) { const now = Date.now(), L = (await db.prepare("SELECT * FROM y1_dev WHERE st IN ('out','blk') AND (sh IS NOT NULL OR qh IS NOT NULL) AND (stat<?1 OR seen<?2)").bind(now - DEVOUT, now - 10 * 60e3).all()).results || [];
+  if (!L.length) return; await devKill(db, L); await db.batch(L.map(r => db.prepare("UPDATE y1_dev SET sh=NULL, qh=NULL, st=CASE WHEN st='out' THEN 'done' ELSE st END WHERE did=? AND acct=?").bind(r.did, r.acct))); }
+const devBlocks = async db => { const [a, d] = await Promise.all([kvGet(db, "blkacct", {}), kvGet(db, "blkdev", {})]); return { a: a || {}, d: d || {} }; };
+async function devPing(db, req, ip) {
+  const b = await req.json().catch(() => ({})), did = DEVQ(b.did); if (!did) throw new E("Not valid");
+  await slow(db, "dp:" + did, 120, 6e5);
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""); let acct = "", name = "", uid = null, sh = null, qh = null, kind = "email";
+  if (tok.split(".").length === 3 && tok.length < 4000) { const fb = await yqFb(tok).catch(() => null); if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401); acct = fb.email; name = T(b.nm || fb.name || "", 80);
+    const qt = typeof b.qt === "string" && b.qt.length < 200 ? b.qt : ""; if (qt) { const q = await db.prepare("SELECT s.h, u.id, u.username, u.info FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.h=?").bind(await sha(qt)).first(); if (q) { let i = {}; try { i = JSON.parse(q.info || "{}"); } catch (e) {} if ([q.username, i.yqi, i.email].map(x => String(x || "").toLowerCase()).includes(acct)) { qh = q.h; uid = q.id; } } } }
+  else { const S = await auth(db, tok);
+    // the sign-in is gone: tell the screen why when the owner ended it (signed out, device or account blocked), so it does not just say "sign in again"
+    if (!S) { const B0 = await devBlocks(db), r0 = await db.prepare("SELECT acct, st, stat FROM y1_dev WHERE did=? ORDER BY stat DESC LIMIT 1").bind(did).first(); if (B0.d[did] || (r0 && r0.st === "blk")) return { act: "blkdev", wait: 0 }; if (r0 && B0.a[r0.acct]) return { act: "blkacct", wait: 0 }; if (r0 && r0.st === "done" && r0.stat && Date.now() - r0.stat < DAY) return { act: "out", wait: 0 }; throw new E("Please log in again", 401); } if (S.ro) return { act: "" }; acct = String(S.u.username || "").toLowerCase(); name = T(S.u.name, 80); uid = S.u.id; kind = devKind(S.u); if (kind === "qa") { kind = "email"; let i = {}; try { i = JSON.parse(S.u.info || "{}"); } catch (e) {} acct = String(i.yqi || i.email || acct).toLowerCase(); qh = S.h; } else sh = S.h; }
+  if (!acct) throw new E("Not valid");
+  const now = Date.now(), cf = req.cf || {}, ua = T(req.headers.get("user-agent"), 400), U = devUA(ua), place = [cf.city, cf.region, cf.country].filter(Boolean).map(x => T(x, 40)).join(", "), isp = T(cf.asOrganization, 60);
+  const B = await devBlocks(db), r = await db.prepare("SELECT * FROM y1_dev WHERE did=? AND acct=?").bind(did, acct).first(), uns = Math.max(0, Math.min(99999, +b.uns || 0));
+  const blk = acct !== YQ_OWNER && (B.a[acct] ? "blkacct" : B.d[did] ? "blkdev" : r && r.st === "blk" ? "blkdev" : ""), out = r && r.st === "out" ? "out" : "";
+  if (blk || out) { const wait = uns > 0 && r && r.stat && now - r.stat < DEVOUT; const cur = { ...(r || {}), sh: sh || (r && r.sh), qh: qh || (r && r.qh) };
+    if (!wait) { await devKill(db, [cur]); if (r) await db.prepare("UPDATE y1_dev SET sh=NULL, qh=NULL, seen=?3, st=CASE WHEN st='out' THEN 'done' ELSE st END WHERE did=?1 AND acct=?2").bind(did, acct, now).run(); }
+    else if (r) await db.prepare("UPDATE y1_dev SET seen=?3, sh=COALESCE(sh,?4), qh=COALESCE(qh,?5) WHERE did=?1 AND acct=?2").bind(did, acct, now, sh, qh).run();
+    return { act: blk || out, wait: wait ? uns : 0, who: blk === "blkacct" ? "account" : "device" }; }
+  // the same browser signed in again (new sign-in): the earlier one of this device is not counted any more
+  if (r && sh && r.sh && r.sh !== sh) await db.prepare("DELETE FROM y1_sessions WHERE h=? AND uid=?").bind(r.sh, uid).run();
+  let ips = []; try { ips = JSON.parse((r && r.ips) || "[]"); } catch (e) {} if (!ips.length || ips[0].ip !== ip) { ips.unshift({ ip: T(ip, 64), pl: place, isp, at: now }); ips = ips.slice(0, 12); } else ips[0].to = now;
+  const app = ["web", "apk", "stg"].includes(b.app) ? b.app : "web", site = T(b.site, 60), scr = T(b.scr, 20), tz = T(b.tz, 50), lang = T(b.lang, 20), pn = T(b.pn, 40), on = now - ((r && r.seen) || 0);
+  if (r && r.st !== "done" && on < 60e3 && r.ip === ip && (!sh || r.sh === sh) && (!qh || r.qh === qh) && (!pn || r.plabel === pn)) return { act: "", label: r.label || r.plabel || "" };
+  await db.prepare("INSERT INTO y1_dev(did,acct,kind,name,uid,sh,qh,ip,place,isp,ua,os,br,model,phone,app,site,scr,tz,lang,plabel,at,seen,ips,st) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?22,?23,'')" +
+    " ON CONFLICT(did,acct) DO UPDATE SET kind=excluded.kind, name=CASE WHEN excluded.name<>'' THEN excluded.name ELSE name END, uid=COALESCE(excluded.uid,uid), sh=COALESCE(excluded.sh,sh), qh=COALESCE(excluded.qh,qh), ip=excluded.ip, place=excluded.place, isp=excluded.isp, ua=excluded.ua, os=excluded.os, br=excluded.br, model=excluded.model, phone=excluded.phone, app=excluded.app, site=excluded.site, scr=excluded.scr, tz=excluded.tz, lang=excluded.lang, plabel=CASE WHEN excluded.plabel<>'' THEN excluded.plabel ELSE plabel END, seen=excluded.seen, ips=excluded.ips, st=CASE WHEN st='done' THEN '' ELSE st END, at=CASE WHEN st='done' THEN excluded.at ELSE at END")
+    .bind(did, acct, kind, name, uid, sh, qh, T(ip, 64), place, isp, ua, U.os, U.br, U.model, U.phone ? 1 : 0, app, site, scr, tz, lang, pn, now, JSON.stringify(ips)).run();
+  if (Math.random() < 0.02) await devTidy(db).catch(() => {});
+  return { act: "", label: (r && r.label) || pn || "" };
+}
+// a floor computer signing in: the same browser's old sign-in is let go first; blocked devices and accounts are refused
+async function devLogin(db, u, b) { const did = DEVQ(b && b.did), acct = String(u.username || "").toLowerCase(), B = await devBlocks(db); let ac = acct; try { const i = JSON.parse(u.info || "{}"); ac = String(i.yqi || i.email || acct).toLowerCase(); } catch (e) {}
+  if (u.role !== "admin" && (B.a[acct] || B.a[ac])) throw new E("This account is blocked by the YQI owner.", 403);
+  if (did && u.role !== "admin" && B.d[did]) throw new E("This device is blocked by the YQI owner. YQI cannot be used on it.", 403);
+  if (did && u.role === "production") { const r = await db.prepare("SELECT sh FROM y1_dev WHERE did=? AND acct=?").bind(did, acct).first(); if (r && r.sh) await db.prepare("DELETE FROM y1_sessions WHERE h=? AND uid=?").bind(r.sh, u.id).run(); }
+  return did; }
+// which computers hold a floor's 2 places (for the sign-in page and the owner)
+async function devHolders(db, u) { const now = Date.now(), L = (await db.prepare("SELECT s.h, s.exp, d.label, d.plabel, d.os, d.br, d.seen, d.st FROM y1_sessions s LEFT JOIN y1_dev d ON d.sh=s.h WHERE s.uid=? AND s.exp>?").bind(u.id, now).all()).results || [];
+  return L.filter(x => !["out", "blk"].includes(x.st)); }
+async function devList(db, req) { await devCan(db, req); await devTidy(db).catch(() => {}); const now = Date.now();
+  const rows = ((await db.prepare("SELECT did,acct,kind,name,uid,sh IS NOT NULL AS hs,qh IS NOT NULL AS hq,ip,place,isp,ua,os,br,model,phone,app,site,scr,tz,lang,label,plabel,at,seen,ips,st,stby,stat FROM y1_dev WHERE seen>? OR st IN ('out','blk') ORDER BY seen DESC LIMIT 3000").bind(now - 180 * DAY).all()).results || []).map(r => { try { r.ips = JSON.parse(r.ips || "[]"); } catch (e) { r.ips = []; } return r; });
+  // floors and accessories users: their sign-ins from before this list existed (no device details), so the owner can let them go
+  const old = ((await db.prepare("SELECT s.h, s.exp, u.id uid, u.username, u.name, u.role FROM y1_sessions s JOIN y1_users u ON u.id=s.uid WHERE s.exp>?1 AND u.username LIKE '%@floors.yqi' AND NOT EXISTS (SELECT 1 FROM y1_dev d WHERE d.sh=s.h)").bind(now).all()).results || []).map(x => ({ h: x.h, made: x.exp - (x.exp - now > 400 * DAY ? 3650 : 60) * DAY, uid: x.uid, acct: String(x.username).toLowerCase(), name: x.name, kind: x.role === "production" ? "floor" : "acc" }));
+  const B = await devBlocks(db), ipn = await kvGet(db, "ipnames", {}); return { rows, old, blkacct: B.a, blkdev: B.d, ipnames: ipn || {}, now, ip: T(req.headers.get("cf-connecting-ip") || "", 64) }; }
+async function devAct(db, req) { const fb = await devCan(db, req), b = await req.json().catch(() => ({})), a = String(b.act || ""), did = DEVQ(b.did), acct = T(b.acct, 120).toLowerCase(), now = Date.now(), by = T(fb.name || fb.email, 80);
+  const me = DEVQ(b.me), row = did && acct ? await db.prepare("SELECT * FROM y1_dev WHERE did=? AND acct=?").bind(did, acct).first() : null;
+  if (["out", "blk", "unblk", "name", "forget"].includes(a) && !row) throw new E("This device is not in the list any more", 404);
+  if (["out", "blk", "blkdev"].includes(a) && did && did === me) throw new E("This is the device you are using now. Sign out here with Sign out.");
+  if ((a === "blkacct" || a === "blk") && acct === YQ_OWNER) throw new E("Your own account cannot be blocked");
+  const fresh = r => r && now - (r.seen || 0) < 10 * 60e3;
+  if (a === "out" || a === "blk") { const st = a === "out" ? "out" : "blk"; if (!fresh(row)) { await devKill(db, [row]); await db.prepare("UPDATE y1_dev SET st=?3, stby=?4, stat=?5, sh=NULL, qh=NULL WHERE did=?1 AND acct=?2").bind(did, acct, st === "out" ? "done" : "blk", by, now).run(); return { ok: true, now: true }; }
+    await db.prepare("UPDATE y1_dev SET st=?3, stby=?4, stat=?5 WHERE did=?1 AND acct=?2").bind(did, acct, st, by, now).run(); return { ok: true, now: false }; }
+  if (a === "unblk") { await db.prepare("UPDATE y1_dev SET st='done', stby=?3, stat=?4 WHERE did=?1 AND acct=?2 AND st='blk'").bind(did, acct, by, now).run(); return { ok: true }; }
+  if (a === "blkdev" || a === "unblkdev") { if (!did) throw new E("Not valid"); const D = await kvGet(db, "blkdev", {}); if (a === "blkdev") { const L = (await db.prepare("SELECT * FROM y1_dev WHERE did=?").bind(did).all()).results || []; if (L.some(r => r.acct === YQ_OWNER)) throw new E("Your own account was used on this device. Sign it out instead, or block only the other account on it.");
+      D[did] = { at: now, by, label: T(b.label, 60) }; await kvPut(db, "blkdev", D).run(); const old = L.filter(r => !fresh(r)); if (old.length) await devKill(db, old); await db.batch(L.map(r => db.prepare("UPDATE y1_dev SET st='blk', stby=?2, stat=?3" + (fresh(r) ? "" : ", sh=NULL, qh=NULL") + " WHERE did=?1 AND acct=?4").bind(did, by, now, r.acct))); return { ok: true }; }
+    delete D[did]; await kvPut(db, "blkdev", D).run(); await db.prepare("UPDATE y1_dev SET st='done', stby=?2, stat=?3 WHERE did=?1 AND st='blk'").bind(did, by, now).run(); return { ok: true }; }
+  if (a === "blkacct" || a === "unblkacct") { if (!acct) throw new E("Not valid"); const A = await kvGet(db, "blkacct", {});
+    if (a === "blkacct") { A[acct] = { at: now, by, name: T(b.name, 80) }; await kvPut(db, "blkacct", A).run(); const U = (await db.prepare("SELECT id FROM y1_users WHERE lower(username)=?1 OR lower(json_extract(info,'$.yqi'))=?1 OR lower(json_extract(info,'$.email'))=?1").bind(acct).all()).results || [];
+      // the account's QA and floor sign-ins end at once on every device; open screens are told on their next check (within 5 minutes)
+      for (const u of U) await db.prepare("DELETE FROM y1_sessions WHERE uid=?").bind(u.id).run(); await db.prepare("UPDATE y1_dev SET st='blk', stby=?2, stat=?3, sh=NULL, qh=NULL WHERE acct=?1").bind(acct, by, now).run(); return { ok: true }; }
+    delete A[acct]; await kvPut(db, "blkacct", A).run(); await db.prepare("UPDATE y1_dev SET st='done', stby=?2, stat=?3 WHERE acct=?1 AND st='blk'").bind(acct, by, now).run(); return { ok: true }; }
+  if (a === "name") { await db.prepare("UPDATE y1_dev SET label=? WHERE did=?").bind(T(b.label, 40), did).run(); return { ok: true }; }
+  if (a === "forget") { if (row.st === "blk") throw new E("Unblock it first"); await devKill(db, [row]); await db.prepare("DELETE FROM y1_dev WHERE did=? AND acct=?").bind(did, acct).run(); return { ok: true }; }
+  if (a === "ipname") { const ipx = T(b.ip, 64); if (!ipx) throw new E("Not valid"); const N = await kvGet(db, "ipnames", {}); const nm = T(b.label, 40); if (nm) N[ipx] = nm; else delete N[ipx]; await kvPut(db, "ipnames", N).run(); return { ok: true, ipnames: N }; }
+  if (a === "oldout") { const h = String(b.h || ""); if (!/^[0-9a-f]{64}$/.test(h)) throw new E("Not valid"); const r = await db.prepare("DELETE FROM y1_sessions WHERE h=?1 AND uid IN (SELECT id FROM y1_users WHERE username LIKE '%@floors.yqi') AND NOT EXISTS (SELECT 1 FROM y1_dev d WHERE d.sh=?1) RETURNING h").bind(h).first(); return { ok: true, gone: !!r }; }
+  throw new E("Not valid"); }
 async function handle(req, env, u, ctx) {
   const p = u.pathname.slice(4), m = req.method, db = env.DB, ip = req.headers.get("cf-connecting-ip") || "", at = (a, b) => p === b && m === a; if (!db) throw new E("Database not connected", 503); await ready(db);
   if (at("GET", "/status")) return J({ setup: false, photos: "d1", now: Date.now() });
   if (at("POST", "/sso")) return J(await yqSso(db, req, ip));
   if (at("POST", "/viewas")) return J(await yqViewAs(db, req, ip));
+  if (at("POST", "/dev/ping")) return J(await devPing(db, req, ip)); // 28 Dec 2026: signed-in devices
+  if (at("GET", "/dev/list")) return J(await devList(db, req));
+  if (at("POST", "/dev/act")) { const r = await devAct(db, req.clone()); try { const b = await req.json(); if (b.act !== "ipname" && b.act !== "name") await addAct(db, [{ at: Date.now(), em: YQ_OWNER, nm: "", op: "access", sec: "People", ref: T(b.acct || b.did || "", 120), txt: ({ out: "Signed out a device", blk: "Blocked an account on a device", unblk: "Unblocked an account on a device", blkdev: "Blocked a device", unblkdev: "Unblocked a device", blkacct: "Blocked an account everywhere", unblkacct: "Unblocked an account", forget: "Removed a device from the list", oldout: "Signed out an old floor sign-in" })[b.act] || "Devices", more: T([b.acct, b.label].filter(Boolean).join(" · "), 200), n: 1, dev: "" }]); } catch (e) {} return J(r); }
   if (p.startsWith("/v1/") || p.startsWith("/v2/")) return apiIn(req, db, ip, u);
   if (at("POST", "/login")) return J(await login(db, await req.json(), ip));
   if (at("POST", "/bio/new")) return J(await bioNew(db, ip));
@@ -687,6 +783,7 @@ async function yqSso(db, req, ip) {
   const tok = (req.headers.get("authorization") || "").replace(/^Bearer /, ""), fb = tok.length < 4000 && tok.split(".").length === 3 ? await yqFb(tok).catch(() => null) : null;
   if (!fb || !fb.email) throw new E("Please sign in to YQI again", 401);
   const b = await req.json().catch(() => ({})), em = fb.email, own = em === YQ_OWNER;
+  if (!own) { const B = await devBlocks(db); if (B.a[em]) throw new E("This account is blocked by the YQI owner.", 403); if (DEVQ(b.did) && B.d[DEVQ(b.did)]) throw new E("This device is blocked by the YQI owner. YQI cannot be used on it.", 403); } // 28 Dec 2026
   // 24 Dec 2026: when YQI's access list cannot be read (e.g. Firebase's daily read limit is used up), a person who already has a QA account keeps the work it has
   const L0 = own ? null : await yqLevels(tok).catch(() => ({ __fail: 1 })), lvFail = !!(L0 && L0.__fail), L = lvFail ? null : L0;
   const lv = own ? "owner" : String(((L && L.m) || {})[em] || ""), du = (((L && L.du) || {})[em]) || [], cu = ((L && L.cu) || {})[em];

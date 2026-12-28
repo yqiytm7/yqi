@@ -65,3 +65,33 @@ for d in dcol.where("st", "==", "new").stream():
     except Exception as e:
         d.reference.update({"st": "err", "err": type(e).__name__ + ": " + str(e)[:160], "doneAt": now})
 print(f"delete requests: {dn}, accounts deleted: {dok}")
+
+# Owner blocks or unblocks someone's YQI account (Settings › People › Signed-in devices › Block account, 28 Dec 2026).
+# Block: the sign-in is switched off and every device's sign-in is ended (Google ends them within an hour; YQI signs the screens out within 5 minutes).
+# Unblock: the sign-in is switched on again. The owner's own account is never blocked.
+bcol = db.collection("people").document(auth.get_user_by_email(OWNER).uid).collection("blkReq")
+bn = bok = 0
+for d in bcol.where("st", "==", "new").stream():
+    bn += 1
+    x = d.to_dict() or {}
+    em, act = str(x.get("email", "")).strip().lower(), str(x.get("act", ""))
+    now = int(time.time() * 1000)
+    try:
+        if not em or "@" not in em:
+            raise ValueError("no email")
+        if em == OWNER:
+            raise ValueError("the owner's account cannot be blocked")
+        if act not in ("block", "unblock"):
+            raise ValueError("unknown request")
+        try:
+            u = auth.get_user_by_email(em)
+        except auth.UserNotFoundError:
+            d.reference.update({"st": "done", "doneAt": now, "n": 0}); bok += 1; continue
+        auth.update_user(u.uid, disabled=(act == "block"))
+        if act == "block":
+            auth.revoke_refresh_tokens(u.uid)
+        d.reference.update({"st": "done", "doneAt": now, "n": 1})
+        bok += 1
+    except Exception as e:
+        d.reference.update({"st": "err", "err": type(e).__name__ + ": " + str(e)[:160], "doneAt": now})
+print(f"block requests: {bn}, done: {bok}")

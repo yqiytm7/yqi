@@ -578,6 +578,7 @@ function afterLogin(u){
   // 25 Dec 2026: the owner looking at YQI as one team (Settings > View as a team): the screens follow that person's access, nothing is saved
   var va = yqVa(); if(va){ if(EMAIL !== OWNER_EMAIL){ yqVaClear(); va = null; } else { window.YQVAON = 1; yqVaUi(); if(va.fl) return yqVaFloor(); EMAIL = va.e; } }
   OWNER = EMAIL === OWNER_EMAIL; if(OWNER) yqVaAfter();
+  try{ yqDevStart("email"); }catch(e){} // 28 Dec 2026: this device checks in for Signed-in devices
   if(!allowedEmail(EMAIL) && !u.__cuOk){ lsSet("yqi_lc", ""); var go = function(){ loginScreen({t: "Only @" + CO_DOMAIN + " or Gmail emails can use YQI. " + EMAIL + " is not allowed.", bad: 1}); };
     FS.collection("meta").doc("levels").get().then(function(d){ if(d.exists && (d.data().cu || {})[EMAIL]){ u.__cuOk = 1; afterLogin(u); } else throw 0; }).catch(function(){ AUTH.signOut().then(go, go); }); return; }
   showGate('<h1>Loading…</h1><div class="sub">' + esc(EMAIL) + '</div><div id="yqMsg" class="msg"></div>'); try{ suApply(u); }catch(e){}
