@@ -749,7 +749,7 @@ async function yqIns(db, S) {
     const it = Array.isArray(d.items) ? d.items : [], bc = d.bc || {};
     out.push({ id: d.id, no: d.no || d.id, type: d.type, form: d.form || "", status: d.status, result: d.result || "", client: d.client || "", po: d.po || "", style: d.style || "",
       ytm: String(bc.ytm || d.ytm || "").trim(), ytms: [...new Set([bc.ytm, d.ytm, ...(Array.isArray(d.ytms) ? d.ytms : []), ...(Array.isArray(d.cons) ? d.cons : []), ...it.map(x => x && x.con)].map(v => String(v || "").trim()).filter(Boolean))], fac: d.fac || "", insp: d.inspector || "", date: d.date || "", done: +d.done || 0, upd: +d.upd || 0, line: d.line || "",
-      qty: it.reduce((s, x) => s + (+x.qty || 0), 0) });
+      qty: it.reduce((s, x) => s + (+x.qty || 0), 0), avail: it.reduce((s, x) => s + (+(x.avail ?? x.qty) || 0), 0), ya: it.reduce((m, x) => { const c = String((x && x.con) || "").trim(); if (c) m[c] = (m[c] || 0) + (+(x.avail ?? x.qty) || 0); return m; }, {}) });
   }
   return { list: out, now: Date.now() };
 }

@@ -29,3 +29,9 @@ jobs:
         continue-on-error: true
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      # 28 Dec 2026: removed QC types (cutting, inline, end-line, packing, stitching inline forms) deleted once; does nothing after
+      - run: python tools/purge_qc.py
+        if: always()
+        continue-on-error: true
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
