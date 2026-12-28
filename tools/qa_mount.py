@@ -29,6 +29,11 @@ js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.to
 # 22 Dec 2026: the QR page (qr.html) starts this with {pub: token}; the full report goes into this box, not over the whole page
 js = must(js, "const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};", "const put=h=>{_yqR.innerHTML=h+'<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>'};")
 js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
+# 28 Dec 2026 (Hamza): one inspection can hold several YTMs. A line is the same only within its own YTM; the reports show the YTMs.
+js = must(js, "const ciSame=(x,o)=>x.src==='ol'&&x.id===o.id&&x.size===o.size&&x.des===o.des&&(!x.unit||x.unit===o.unit);",
+          "const ciSame=(x,o)=>x.src==='ol'&&x.id===o.id&&x.size===o.size&&x.des===o.des&&(!x.unit||x.unit===o.unit)&&(!x.con||!o.con||String(x.con)===String(o.con));")
+js = must(js, "['Supplier',po.supplier],['Factory',i.fac]]", "['Supplier',po.supplier],['Factory',i.fac],...((i.ytms||[]).length?[[i.ytms.length>1?'YTMs':'YTM',i.ytms.join(', ')]]:[])]")
+js = must(js, ".map((it,k)=>{const r=ms?rd(it):0,s=(D.scans||[])[k];return`<tr><td><b>${esc(it.id)}</b></td>", ".map((it,k)=>{const r=ms?rd(it):0,s=(D.scans||[])[k];return`<tr><td><b>${esc(it.id)}</b>${it.con&&(i.ytms||[]).length>1?`<br><small>YTM ${esc(it.con)}</small>`:''}</td>")
 js = must(js, "TOKEN='';localStorage.removeItem('yqiTok');", "TOKEN='';")
 js = must(js, "indexedDB.open('yqi',1)", "indexedDB.open(_yqO.idb||'yqiqa',1)")   # 25 Dec 2026: the owner's "view as" keeps its own copy, apart from his own unsent work
 js = must(js, "const isMobDev=()=>VAM||", "const isMobDev=()=>VAM||!!_yqO.mob||!!_yqO.apk;const _isMobDev0=()=>")

@@ -979,6 +979,7 @@
         var x = d.data(); x._id = d.id; if (x.demo && !dm) return;
         if (x.type === "qsig") { if (x.ref && x.act !== "reject") (sig[x.ref] = sig[x.ref] || {})[x.step] = (x.name || "") + (x.at ? " " + new Date(x.at.toMillis ? x.at.toMillis() : x.at).toISOString().slice(0, 10) : ""); return; }
         if (x.no && seenNo[x.no]) return; if (x.no) seenNo[x.no] = 1;
+        if ((window.YQQCGONE || {})[x.type]) return; // 28 Dec 2026: QC keeps only changeover; cutting, inline, end-line and packing reports are not read
         qi.push(x);
       });
       BR.qi = qi; BR.sig = sig;
@@ -1014,9 +1015,8 @@
   function olLine(y, o) { if (!o) return "YTM " + y + ": not in the one-liner."; return "One-liner YTM " + y + ": " + [o.cust, o.prog, "floor " + (o.unit || o.unitE || "?"), "qty " + (o.qty || 0), "cut " + (o.cut || 0), "packed " + (o.pk || o.pkg || 0), "inspection " + (o.insp || "-"), "ship " + (o.ship || "-"), (o.lines && o.lines.length ? o.lines.length + " lines" : "")].filter(Boolean).join(" | "); }
   function nextStage(L) {
     var done = {}; L.forEach(function (x) { done[qk(x)] = x; });
-    if (!done.cutp) return "Next: cutting report not made yet.";
-    var seq = [["co:stitch", "Stitching changeover"], ["stc", "Stitching inline"], ["chk", "End-line checking"], ["co:pack", "Packing changeover"], ["pki", "Packing inline inspection"], ["final", "QA Final"], ["ldv", "Load verification"]];
-    for (var i = 0; i < seq.length; i++) if (!done[seq[i][0]] && !(seq[i][0] === "stc" && done.inline) && !(seq[i][0] === "chk" && done.endline) && !(seq[i][0] === "pki" && done.packing)) return "Next stage due: " + seq[i][1] + ".";
+    var seq = [["co:stitch", "Stitching changeover"], ["co:pack", "Packing changeover"], ["final", "QA Final"], ["ldv", "Load verification"]];
+    for (var i = 0; i < seq.length; i++) if (!done[seq[i][0]]) return "Next stage due: " + seq[i][1] + ".";
     return "Chain complete up to load verification.";
   }
   function ytmBrief(y) {

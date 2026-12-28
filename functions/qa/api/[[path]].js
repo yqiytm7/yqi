@@ -748,7 +748,7 @@ async function yqIns(db, S) {
     if (!d || d.deleted || d.status === "Draft" || d.dummy || /DUMMY/i.test(String(d.id || "") + String(d.po || ""))) continue;
     const it = Array.isArray(d.items) ? d.items : [], bc = d.bc || {};
     out.push({ id: d.id, no: d.no || d.id, type: d.type, form: d.form || "", status: d.status, result: d.result || "", client: d.client || "", po: d.po || "", style: d.style || "",
-      ytm: String(bc.ytm || d.ytm || "").trim(), fac: d.fac || "", insp: d.inspector || "", date: d.date || "", done: +d.done || 0, upd: +d.upd || 0, line: d.line || "",
+      ytm: String(bc.ytm || d.ytm || "").trim(), ytms: [...new Set([bc.ytm, d.ytm, ...(Array.isArray(d.ytms) ? d.ytms : []), ...(Array.isArray(d.cons) ? d.cons : []), ...it.map(x => x && x.con)].map(v => String(v || "").trim()).filter(Boolean))], fac: d.fac || "", insp: d.inspector || "", date: d.date || "", done: +d.done || 0, upd: +d.upd || 0, line: d.line || "",
       qty: it.reduce((s, x) => s + (+x.qty || 0), 0) });
   }
   return { list: out, now: Date.now() };
