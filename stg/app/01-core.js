@@ -528,6 +528,8 @@ function hxOf(e){ e = String(e || EMAIL).toLowerCase(); var hx = LEVELS.hx || {}
 function modOff(k, e){ e = String(e || EMAIL).toLowerCase(); if(e === OWNER_EMAIL) return false; return hxOf(e).indexOf(k) >= 0; }
 function modMsg(n){ yqAsk("The owner has not given you access to " + n + ". Ask in People & access.", {title: "No access", alert: 1}); }
 function hasDuty(d, e){ e = e || EMAIL; return ((LEVELS.du || {})[e] || []).indexOf(d) >= 0; }
+// pre-production alerts and giving customers to QA managers: the owner, and the people he gave "Pre-production" in People
+function ppBoss(){ return !!OWNER || (!!EMAIL && hasDuty("ppa")); }
 function canBook(){ return OWNER || ISED || hasDuty("somos") || hasDuty("lead"); }
 function isLead(){ return OWNER || ISED || hasDuty("lead"); }
 function lockOk(){ return OWNER || ISED || LV === "qa" || LV === "auth"; }
@@ -1070,7 +1072,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261228-195725", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261228-201047", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

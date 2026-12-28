@@ -347,6 +347,8 @@ var YCCSS = ".olSwF{position:fixed;top:calc(env(safe-area-inset-top, 0px) + 16px
 function ycOpen(title, sub, body){ if(!$("yqYCcss")){ var st = document.createElement("style"); st.id = "yqYCcss"; st.textContent = YCCSS; document.head.appendChild(st); }
   var O = document.createElement("div"); O.id = "yqYC"; if(window.yqDarkNow && yqDarkNow()) O.className = "dk"; O.innerHTML = '<div class="p"><div class="h"><div style="flex:1;min-width:0"><b>' + title + '</b><small>' + sub + '</small></div><button data-yx>✕</button></div><div data-yb>' + body + '</div></div>';
   var prev = $("yqYC"); if(prev){ prev.__stack = (prev.__stack || 0); } document.body.appendChild(O);
+  // opened over a screen that sits higher (Weekly plan and its side panel): this one comes on top of it
+  try{ var zt = 0; document.querySelectorAll("#yqYC,.wpDP,.ppaM").forEach(function(x){ if(x !== O){ var z = +(x.style.zIndex || getComputedStyle(x).zIndex) || 0; if(z > zt) zt = z; } }); if(zt >= 2147482600) O.style.zIndex = String(Math.min(zt + 5, 2147483600)); }catch(e){}
   var done = false, cl = function(){ if(done) return; done = true; O.remove(); };
   try{ YQBACK.push(function(){ cl(); }, "yc"); }catch(e){}
   O.querySelector("[data-yx]").onclick = function(){ try{ if(window.YQBACK && YQBACK.back()) return; }catch(e){} cl(); };
