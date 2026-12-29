@@ -25,6 +25,8 @@ export const ready = (db) => READY || (READY = db.batch([
   "CREATE INDEX IF NOT EXISTS qc_old_day ON qc_old (day)",
   // the same, in a table that costs one write a record; j = the full record (changeovers)
   "CREATE TABLE IF NOT EXISTS qc_od (day TEXT NOT NULL, id TEXT NOT NULL, t TEXT NOT NULL, b INTEGER NOT NULL, s TEXT NOT NULL, j TEXT, PRIMARY KEY (day, id)) WITHOUT ROWID",
+  // all old records of a day as one small packet for the dashboard: one read instead of a thousand
+  "CREATE TABLE IF NOT EXISTS qc_dz (day TEXT PRIMARY KEY, u INTEGER NOT NULL, j TEXT NOT NULL) WITHOUT ROWID",
 ].map((q) => db.prepare(q))).catch((e) => { READY = null; throw e; }));
 
 // the person's access, kept for a minute
@@ -79,25 +81,43 @@ async function pull(db, q) {
   const o = line ? await db.prepare("SELECT id, line, kind, del, j FROM qc_op WHERE line = ?1 AND upd > ?2 AND (del = 0 OR ?2 > 0) LIMIT 600").bind(line, since).all() : { results: [] };
   const P = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
   // the first load of a day also brings the records from before YQI
-  const od = since || line ? null : await db.prepare("SELECT s, NULL AS j FROM qc_old WHERE day = ?1 UNION ALL SELECT s, j FROM qc_od WHERE day = ?1 LIMIT 6000").bind(day).all();
+  const zu = since || line ? null : await db.prepare("SELECT u FROM qc_dz WHERE day = ?1").bind(day).first();
+  const od = since || line ? null : await db.prepare(zu ? "SELECT s, j FROM qc_od WHERE day = ?1 AND j IS NOT NULL LIMIT 3000" : "SELECT s, NULL AS j FROM qc_old WHERE day = ?1 UNION ALL SELECT s, j FROM qc_od WHERE day = ?1 LIMIT 6000").bind(day).all();
   const old = od ? od.results.map((x) => ({ s: P(x.s), ...(x.j ? { j: P(x.j) } : {}) })).filter((x) => x.s) : [];
-  return J(200, { now, ...(old.length ? { old } : {}), recs: r.results.map((x) => (x.del ? { id: x.id, del: 1 } : { ...P(x.j), id: x.id, ln: x.line })), lines: l.results.map((x) => ({ line: x.line, ctx: P(x.ctx), wt: P(x.wt) || [], run: now - x.upd < 6e5 ? P(x.run) : null, upd: x.upd })),
+  return J(200, { now, ...(old.length ? { old } : {}), ...(zu ? { z: zu.u } : {}), recs: r.results.map((x) => (x.del ? { id: x.id, del: 1 } : { ...P(x.j), id: x.id, ln: x.line })), lines: l.results.map((x) => ({ line: x.line, ctx: P(x.ctx), wt: P(x.wt) || [], run: now - x.upd < 6e5 ? P(x.run) : null, upd: x.upd })),
     sg: g.results.map((x) => ({ line: x.line, f: x.f, role: x.role, del: x.del, ...(x.del ? {} : P(x.j)) })), ops: o.results.map((x) => ({ ...(P(x.j) || {}), id: x.id, line: x.line, kind: x.kind, del: x.del })) });
 }
 async function range(db, q) {
   const a = q.get("from") || "", z = q.get("to") || ""; if (!DAY.test(a) || !DAY.test(z) || a > z) return J(400, { error: "Choose the dates again" });
   if ((Date.parse(z) - Date.parse(a)) / 864e5 > 31) return J(400, { error: "Choose 31 days or less" });
   const r = await db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0 ORDER BY day, at LIMIT 45000").bind(a, z).all();
-  const old = await db.prepare("SELECT s FROM qc_old WHERE day >= ?1 AND day <= ?2 UNION ALL SELECT s FROM qc_od WHERE day >= ?1 AND day <= ?2 LIMIT 45000").bind(a, z).all();
-  return new Response('{"rows":[' + r.results.concat(old.results).map((x) => x.s).filter(Boolean).join(",") + "]}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const zp = q.has("z"), no = zp ? " AND day NOT IN (SELECT day FROM qc_dz)" : "", Z = zp ? (await db.prepare("SELECT day, u FROM qc_dz WHERE day >= ?1 AND day <= ?2").bind(a, z).all()).results.map((x) => [x.day, x.u]) : [];
+  const old = await db.prepare("SELECT s FROM qc_old WHERE day >= ?1 AND day <= ?2" + no + " UNION ALL SELECT s FROM qc_od WHERE day >= ?1 AND day <= ?2" + no + " LIMIT 45000").bind(a, z).all();
+  return new Response('{"rows":[' + r.results.concat(old.results).map((x) => x.s).filter(Boolean).join(",") + "]" + (zp ? ',"z":' + JSON.stringify(Z) : "") + "}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 // records from before YQI (the Data Studio report's own data), added by the owner from an Excel or CSV file. The same row always has the same id,
 // so a newer file can be added again and only what is missing goes in. b = one upload, so a wrong one can be taken out again
 const N = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0)));
+async function packets(db, q) {
+  const D = (q.get("zd") || "").split(",").filter((d) => DAY.test(d)).slice(0, 31); if (!D.length) return J(400, { error: "Not valid" });
+  const r = await db.prepare("SELECT day, u, j FROM qc_dz WHERE day IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(D)).all();
+  return new Response('{"d":{' + r.results.map((x) => `"${x.day}":[${x.u},${x.j}]`).join(",") + "}}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+// the packet: words once in a list (S), every column on its own (it squeezes well), numbers point to the words
+async function oldZip(db, day) {
+  const r = (await db.prepare("SELECT id, s FROM qc_old WHERE day = ?1 UNION ALL SELECT id, s FROM qc_od WHERE day = ?1 ORDER BY id").bind(day).all()).results.map((x) => JSON.parse(x.s));
+  if (!r.length) { await db.prepare("DELETE FROM qc_dz WHERE day = ?1").bind(day).run(); return 0; }
+  const K = ["t", "ln", "cu", "y", "de", "ar", "nm", "oo", "op", "oc"], o = (x) => K.map((k) => x[k] || "").join("\u0001"); r.sort((a, b) => (o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : a.at - b.at || (a.id < b.id ? -1 : 1)));
+  const W = [], M = new Map(), w = (v) => { v = v == null ? "" : v; const k = typeof v + v; let i = M.get(k); if (i == null) { i = W.length; W.push(v); M.set(k, i); } return i; }, c0 = Date.parse(day + "T00:00:00Z") - 864e5, C = {};
+  K.forEach((k) => (C[k] = r.map((x) => w(x[k])))); C.w = r.map((x) => (x.w || []).map(w)); C.f = r.map((x) => (x.f || []).map(w)); C.c = r.map((x) => (x.c || []).map(w));
+  ["n", "b", "r", "l"].forEach((k) => (C[k] = r.map((x) => x[k] || 0))); C.at = r.map((x) => (x.at ? Math.round((x.at - c0) / 6e4) : 0)); C.id = r.map((x) => (x.t === "cs" || x.t === "cp" ? x.id : 0));
+  await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES (?1, ?2, ?3) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(day, Date.now(), JSON.stringify({ c0, S: W, C })).run(); return r.length;
+}
 async function oldInfo(db) { const r = await db.batch([db.prepare("SELECT t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT t, day FROM qc_old UNION ALL SELECT t, day FROM qc_od) GROUP BY t"), db.prepare("SELECT b, t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT b, t, day FROM qc_old UNION ALL SELECT b, t, day FROM qc_od) GROUP BY b, t ORDER BY b DESC LIMIT 5")]); return J(200, { sum: r[0].results, last: r[1].results }); }
 async function oldSave(db, it) {
+  if (it.zip) { if (!DAY.test(it.zip)) return J(400, { error: "Not valid" }); return J(200, { n: await oldZip(db, it.zip) }); }
   const b = Math.floor(+it.b || 0); if (!(b > 1e12)) return J(400, { error: "Not valid" });
-  if (it.del) { const r = await db.batch([db.prepare("DELETE FROM qc_old WHERE b = ?1").bind(b), db.prepare("DELETE FROM qc_od WHERE b = ?1").bind(b)]); return J(200, { gone: r.reduce((a, x) => a + ((x.meta || {}).changes || 0), 0) }); }
+  if (it.del) { const days = (await db.prepare("SELECT DISTINCT day FROM (SELECT day FROM qc_old WHERE b = ?1 UNION ALL SELECT day FROM qc_od WHERE b = ?1)").bind(b).all()).results.map((x) => x.day), r = await db.batch([db.prepare("DELETE FROM qc_old WHERE b = ?1").bind(b), db.prepare("DELETE FROM qc_od WHERE b = ?1").bind(b), db.prepare("DELETE FROM qc_dz WHERE day IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(days))]); return J(200, { days, gone: r.slice(0, 2).reduce((a, x) => a + ((x.meta || {}).changes || 0), 0) }); }
   const R = []; let bad = 0;
   for (const x of (Array.isArray(it.rows) ? it.rows : []).slice(0, 500)) {
     if (!x || !/^[a-z0-9-]{8,60}$/.test(x.id || "") || !DAY.test(x.day || "") || !["in", "rn", "pk", "cs", "cp"].includes(x.t) || !LINE.test(x.ln || "") || !(+x.n > 0)) { bad++; continue; }
@@ -112,6 +132,7 @@ async function oldSave(db, it) {
   const had = ((await db.prepare(`SELECT COUNT(*) n FROM (${X}) v WHERE EXISTS (SELECT 1 FROM qc_od o WHERE o.day = v.day AND o.id = v.id)`).bind(js).first()) || {}).n || 0;
   const r = await db.batch([db.prepare(`UPDATE qc_old SET s = v.s FROM (${X}) v WHERE qc_old.id = v.id AND qc_old.s <> v.s`).bind(js),
     db.prepare(`INSERT INTO qc_od (day, id, t, b, s, j) SELECT v.day, v.id, v.t, ?2, v.s, v.j FROM (${X}) v WHERE NOT EXISTS (SELECT 1 FROM qc_old o WHERE o.id = v.id) ON CONFLICT(day, id) DO UPDATE SET s = excluded.s, j = excluded.j WHERE qc_od.s <> excluded.s OR qc_od.j IS NOT excluded.j`).bind(js, b)]);
+  if (r.some((x) => (x.meta || {}).changes)) await db.prepare("DELETE FROM qc_dz WHERE day IN (SELECT value FROM json_each(?1))").bind(JSON.stringify([...new Set(R.map((x) => x.day))])).run();
   const ch = r.map((x) => (x.meta || {}).changes || 0), n0 = ((await db.prepare(`SELECT COUNT(*) n FROM (${X}) v WHERE EXISTS (SELECT 1 FROM qc_od o WHERE o.day = v.day AND o.id = v.id)`).bind(js).first()) || {}).n || 0, add = n0 - had;
   return J(200, { add, up: ch[0] + Math.max(0, ch[1] - add), bad });
 }
@@ -160,6 +181,7 @@ export async function onRequest({ request, env }) {
     const me = await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
     await ready(env.DB); const u = new URL(request.url);
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
+    if (request.method === "GET" && u.searchParams.has("zd")) return await packets(env.DB, u.searchParams);
     if (request.method === "GET") return u.searchParams.has("from") ? await range(env.DB, u.searchParams) : await pull(env.DB, u.searchParams);
     if (request.method !== "POST") return J(405, { error: "Not allowed" });
     const raw = await request.text(); if (raw.length > 4e6) return J(413, { error: "Too much at once" });
