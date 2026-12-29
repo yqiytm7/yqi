@@ -1550,7 +1550,8 @@ function qciLoad(){ if(window.YQQC_SRC) return Promise.resolve(); if(QCI_JS) ret
     s.onload = ok; s.onerror = function(){ QCI_JS = null; no(new Error("QC inspection could not load. Check the internet and try again.")); }; document.head.appendChild(s); });
   return QCI_JS; }
 // who checks: the owner and people with the access "QC" in People. Who signs on the web: management and people who can change data
-function qciCan(){ return !!EMAIL && (EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc"); }
+// without internet the access list cannot be read: the last known answer for this person counts (the server checks every upload again)
+function qciCan(){ if(!EMAIL) return false; if(EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc") return true; return !Object.keys(LEVELS.m || {}).length && lsGet("yqi_qcok") === EMAIL; }
 function qciBoss(){ return OWNER || LV === "auth" || (LEVELS.mg || []).indexOf(EMAIL) >= 0; }
 function qciUq(L, k){ var o = {}; return (L || []).map(function(l){ return String(l[k] || "").trim(); }).filter(function(v){ return v && !o[v] && (o[v] = 1); }).slice(0, 40); }
 function qciBridge(mode){ var va = !!window.YQVAON, go = mode === "web" ? window.__yqQcGo : null; window.__yqQcGo = null; return {mode: mode, go: go, email: (va ? "view:" : "") + EMAIL, name: frName(), boss: qciBoss() && !va, owner: EMAIL === OWNER_EMAIL && !va, xlsx: function(){ return needXlsx(); }, dark: function(){ return document.documentElement.classList.contains("yqdk"); }, back: function(){ qciClose(); },
@@ -1563,14 +1564,14 @@ function qciOn(){ return !!$("yqQcA"); }
 // the phone's back button while QC is open: one step back inside QC, then out to the phone home
 function qciBack(){ if(!qciOn()) return false; var h = false; try{ h = QCI_F.contentWindow.qcBack(); }catch(e){} if(!h) qciClose(); return true; }
 function qciClose(){ var A = $("yqQcA"); if(A) A.remove(); QCI_F = null; lsSet("yqi_qcl", ""); try{ apkDraw(); }catch(e){} }
-function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#edf3e8"); document.body.appendChild(A);
+function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#ffffff"); document.body.appendChild(A);
   lsSet("yqi_qcl", EMAIL); if(!YQBACK.has("apk")) apkBack();
   qciLoad().then(function(){ if(document.body.contains(A)) A.appendChild(qciFrame("app")); }, function(e){ A.remove(); lsSet("yqi_qcl", ""); toastQ(e.message); }); }
 // after sign-in on the phone: a QC goes straight to the checks. The owner too when he signed in from the QC tab, or left it open
 var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc0(u); if(!r || yqJoinTok()) return r;
   var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
-  loadEditors().then(function(){ var c = qciCan(); if(!c){ if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
-    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){}); return r; };
+  loadEditors().then(function(){ var c = qciCan(), kn = Object.keys(LEVELS.m || {}).length; if(c) lsSet("yqi_qcok", EMAIL); else if(kn && lsGet("yqi_qcok") === EMAIL) lsSet("yqi_qcok", ""); if(!c){ if(left && !kn && navigator.onLine === false) return; if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
+    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){ if(qciCan() && EMAIL !== OWNER_EMAIL) qciShow(); }); return r; };
 var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
