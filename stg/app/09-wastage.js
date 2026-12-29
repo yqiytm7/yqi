@@ -698,7 +698,7 @@ function qcScreen(o){ var B = o.querySelector("#yqRpB"); if(!B) return; try{ loc
   qcStep(o); }
 // the round back button of the green bar: first one step back inside QA / QC, then the four choices
 function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
-function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) try{ if(QA_OPT) QA_OPT.retHost = !!o.__qaRet; }catch(e){} sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} if(o.__qaRet){ var rf = o.__qaRet; o.__qaRet = null; try{ QA_OPT.retHost = false; }catch(e){} rf(); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) try{ if(QA_OPT) QA_OPT.retHost = !!o.__qaRet; }catch(e){} sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} if(o.__qaRet){ var rf = o.__qaRet; o.__qaRet = null; try{ QA_OPT.retHost = false; }catch(e){} rf(); return; } if(qiQaOnly()){ if(!(window.YQBACK && YQBACK.back())) o.remove(); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
   if(!o.__sec){ qiWarm(o); return qiHub(o); } var r;
@@ -708,6 +708,12 @@ var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB");
   var sec = o.__sec; if(sec === "qc") return r; if(sec === "qa" || sec === "axs"){ setTimeout(function(){ qaStep(o); }, 390); return r; } setTimeout(function(){ if(o.__sec === sec && document.getElementById("yqSh") === o) sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); }, 450); return r; };
 // while the four choices are on the screen, get QA and Quality Metro ready
 var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(function(){ if(isQcOnly()) return; qaLoad().catch(function(){}); try{ qaSso(false).catch(function(){}); }catch(e){} Promise.all([o.__ld, olLoad(), trWashLoad(), trRpLoad(), hlDecLoad()]).then(function(){ return mtData(); }).catch(function(){ QIWARM = 0; }); }, 250); }
+// 29 Dec 2026 (Hamza: a QA still got the "What do you want to open?" page): a QA (QA kind, no designation, no booking, line-manager or pre-production duty)
+// works only in QA inspection. Inspections opens straight on it (no choices page, no Quality Metro or QC), Back from QA's first page closes Inspections,
+// and on the web QA inspection opens by itself after sign-in (also when YQI opens again with the saved sign-in). The phone app (APK) has its own home
+function qiQaOnly(){ try{ if(OWNER || ISED || typeof yqStdQa !== "function" || !yqStdQa() || isQcOnly()) return false; var du = (LEVELS.du || {})[EMAIL] || []; return !["somos", "lead", "ppa"].some(function(d){ return du.indexOf(d) >= 0; }); }catch(e){ return false; } }
+var qiListQo0 = qiList; qiList = function(o){ if(qiQaOnly() && o.__sec !== "qa" && o.__sec !== "axs"){ o.__sec = "qa"; o.__qv = ""; o.__ks = 0; } return qiListQo0.apply(this, arguments); };
+var openWsQo0 = openWs, QO_AUTO = 0; openWs = function(){ var r = openWsQo0.apply(this, arguments); if(!QO_AUTO && !YQAPK && qiQaOnly()){ QO_AUTO = 1; setTimeout(function(){ if(!$("yqSh") && !$("yqFl") && !$("yqApk") && qiQaOnly()) qaOpen(""); }, 700); } return r; };
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null, QA_BOOT = null, QA_SEC = "";
