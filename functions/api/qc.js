@@ -2,6 +2,7 @@
 // Kept in YQI's own database (D1, binding DB), never in Firestore: about 1,300 checks a day would use up Firebase's free reads.
 //   GET  /api/qc?day=2026-12-29[&line=YTM2|2A|MRT 1][&since=<ms>]   checks, operators, line set-up, signatures (only what changed after since)
 //   GET  /api/qc?from=2026-12-23&to=2026-12-29                      short rows for the dashboard (at most 31 days)
+//   GET  /api/qc?mt=1                                               for Quality Metro: every YTM's checks added up
 //   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
 // Who may do what (level from meta/levels, read with the person's own sign-in):
 //   see     QC, QA, Authorised, management and the owner; company accounts that are not Guest
@@ -113,6 +114,30 @@ async function oldZip(db, day) {
   ["n", "b", "r", "l"].forEach((k) => (C[k] = r.map((x) => x[k] || 0))); C.at = r.map((x) => (x.at ? Math.round((x.at - c0) / 6e4) : 0)); C.id = r.map((x) => (x.t === "cs" || x.t === "cp" ? x.id : 0));
   await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES (?1, ?2, ?3) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(day, Date.now(), JSON.stringify({ c0, S: W, C })).run(); return r.length;
 }
+// Quality Metro: what QC checked for every YTM, one row for each YTM and kind of check, with its most found defects, and the last day with checks.
+// Days before yesterday are added up once a day and kept as one row (qc_dz, day "_mt"); only yesterday and today are read each time
+const MT_T = "WITH v AS (SELECT day, t, line, s FROM qc_rec WHERE day >= ?1 AND day < ?2 AND del = 0 UNION ALL SELECT day, t, NULL, s FROM qc_old WHERE day >= ?1 AND day < ?2 UNION ALL SELECT day, t, NULL, s FROM qc_od WHERE day >= ?1 AND day < ?2) ";
+async function mtSum(db, a, z) {
+  const r = await db.batch([
+    db.prepare(MT_T + "SELECT json_extract(s, '$.y') y, t, COUNT(*) n, SUM(json_extract(s, '$.n')) p, SUM(json_extract(s, '$.b')) b, SUM(json_array_length(s, '$.f')) d, MIN(day) a, MAX(day) z FROM v WHERE s IS NOT NULL GROUP BY 1, 2").bind(a, z),
+    db.prepare(MT_T + ", g AS (SELECT json_extract(v.s, '$.y') y, v.t t, e.value f, COUNT(*) q FROM v, json_each(v.s, '$.f') e WHERE v.s IS NOT NULL GROUP BY 1, 2, 3), h AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY y, t ORDER BY q DESC) k FROM g) SELECT y, t, f, q FROM h WHERE k <= 4").bind(a, z)]);
+  const F = {}; r[1].results.forEach((x) => (F[x.y + "|" + x.t] = F[x.y + "|" + x.t] || []).push([x.f, x.q]));
+  return r[0].results.map((x) => [S(x.y, 20), x.t, x.n, x.p || 0, x.b || 0, x.d || 0, x.a, x.z, F[x.y + "|" + x.t] || []]);
+}
+let MTH = null;
+async function metro(db) {
+  if (MTH && Date.now() - MTH.at < 60e3) return MTH.r();
+  const pk = Date.now() + 5 * 36e5, D = (n) => new Date(pk - n * 864e5).toISOString().slice(0, 10), cut = D(1), from = D(150); let k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_mt'").first();
+  k = k ? JSON.parse(k.j) : null; if (!k || k.cut !== cut) { k = { cut, y: await mtSum(db, from, cut) }; await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_mt', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), JSON.stringify(k)).run(); }
+  const M = new Map(k.y.map((x) => [x[0] + "|" + x[1], x])), add = (x) => { const o = M.get(x[0] + "|" + x[1]); if (!o) return M.set(x[0] + "|" + x[1], x); for (const i of [2, 3, 4, 5]) o[i] += x[i]; if (x[6] < o[6]) o[6] = x[6]; if (x[7] > o[7]) o[7] = x[7]; const f = new Map(o[8]); x[8].forEach((v) => f.set(v[0], (f.get(v[0]) || 0) + v[1])); o[8] = [...f].sort((p, q) => q[1] - p[1]).slice(0, 4); };
+  (await mtSum(db, cut, "9999")).forEach(add);
+  // the last day with checks
+  const day = [...M.values()].reduce((m, x) => (x[7] > m ? x[7] : m), ""), T = {}; let F = [];
+  if (day) { (await mtSum(db, day, day + "~")).forEach((x) => { const o = (T[x[1]] = T[x[1]] || [0, 0, 0, 0]); for (let i = 0; i < 4; i++) o[i] += x[i + 2]; });
+    F = (await db.prepare(MT_T + "SELECT e.value f, COUNT(*) q FROM v, json_each(v.s, '$.f') e WHERE v.s IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60").bind(day, day + "~").all()).results.map((x) => [x.f, x.q]); }
+  const js = JSON.stringify({ y: [...M.values()], day, T, F });
+  MTH = { at: Date.now(), r: () => new Response(js, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) }; return MTH.r();
+}
 async function oldInfo(db) { const r = await db.batch([db.prepare("SELECT t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT t, day FROM qc_old UNION ALL SELECT t, day FROM qc_od) GROUP BY t"), db.prepare("SELECT b, t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT b, t, day FROM qc_old UNION ALL SELECT b, t, day FROM qc_od) GROUP BY b, t ORDER BY b DESC LIMIT 5")]); return J(200, { sum: r[0].results, last: r[1].results }); }
 async function oldSave(db, it) {
   if (it.zip) { if (!DAY.test(it.zip)) return J(400, { error: "Not valid" }); return J(200, { n: await oldZip(db, it.zip) }); }
@@ -181,11 +206,12 @@ export async function onRequest({ request, env }) {
     const me = await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
     await ready(env.DB); const u = new URL(request.url);
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
+    if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB);
     if (request.method === "GET" && u.searchParams.has("zd")) return await packets(env.DB, u.searchParams);
     if (request.method === "GET") return u.searchParams.has("from") ? await range(env.DB, u.searchParams) : await pull(env.DB, u.searchParams);
     if (request.method !== "POST") return J(405, { error: "Not allowed" });
     const raw = await request.text(); if (raw.length > 4e6) return J(413, { error: "Too much at once" });
-    const b = JSON.parse(raw) || {}; if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
+    const b = JSON.parse(raw) || {}; if (b.old && em === YQ_OWNER && !b.old.zip) { MTH = null; await env.DB.prepare("DELETE FROM qc_dz WHERE day = '_mt'").run(); } if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
     return await save(env.DB, (Array.isArray(b.items) ? b.items : []).slice(0, 40).filter(Boolean), em, me);
   } catch (e) { if (e instanceof SyntaxError) return J(400, { error: "Not valid" }); console.log("qc", e && e.message); return J((e && e.code) || 503, { error: e && e.code ? e.message : "Server is busy, try again" }); }
 }
