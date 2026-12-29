@@ -1,0 +1,145 @@
+// QC floor checks (29 Dec 2026): inline stitching and random. QC does the checks in the YQI phone app; the web only shows them.
+// Kept in YQI's own database (D1, binding DB), never in Firestore: about 1,300 checks a day would use up Firebase's free reads.
+//   GET  /api/qc?day=2026-12-29[&line=YTM2|2A|MRT 1][&since=<ms>]   checks, operators, line set-up, signatures (only what changed after since)
+//   GET  /api/qc?from=2026-12-23&to=2026-12-29                      short rows for the dashboard (at most 31 days)
+//   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
+// Who may do what (level from meta/levels, read with the person's own sign-in):
+//   see     QC, QA, Authorised, management and the owner; company accounts that are not Guest
+//   check   level QC and the owner
+//   sign, tell QC what to watch   the same, and Authorised / management
+import { signedIn } from "./f.js";
+import { YQ_OWNER } from "../qa/api/[[path]].js";
+const PROJECT = "yqi-yunus", CO = "@yunustextile.com", PHOTO_DAYS = 45;
+const J = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const S = (v, n) => String(v == null ? "" : v).replace(/\u0000/g, "").slice(0, n);
+const DAY = /^20\d\d-\d\d-\d\d$/, LINE = /^[^|]{1,20}\|[^|]{1,30}\|[^|]{1,30}$/;
+let READY = null;
+export const ready = (db) => READY || (READY = db.batch([
+  "CREATE TABLE IF NOT EXISTS qc_rec (id INTEGER PRIMARY KEY, day TEXT NOT NULL, line TEXT NOT NULL, t TEXT NOT NULL, em TEXT NOT NULL, at INTEGER NOT NULL, upd INTEGER NOT NULL, del INTEGER NOT NULL DEFAULT 0, j TEXT, s TEXT)",
+  "CREATE INDEX IF NOT EXISTS qc_rec_day ON qc_rec (day, upd)",
+  "CREATE TABLE IF NOT EXISTS qc_op (id INTEGER PRIMARY KEY, line TEXT NOT NULL, kind TEXT NOT NULL, upd INTEGER NOT NULL, del INTEGER NOT NULL DEFAULT 0, em TEXT, j TEXT)",
+  "CREATE INDEX IF NOT EXISTS qc_op_line ON qc_op (line)",
+  "CREATE TABLE IF NOT EXISTS qc_ln (day TEXT NOT NULL, line TEXT NOT NULL, upd INTEGER NOT NULL, em TEXT, ctx TEXT, wt TEXT, run TEXT, PRIMARY KEY (day, line))",
+  "CREATE TABLE IF NOT EXISTS qc_sg (day TEXT NOT NULL, line TEXT NOT NULL, f TEXT NOT NULL, role TEXT NOT NULL, upd INTEGER NOT NULL, del INTEGER NOT NULL DEFAULT 0, em TEXT, j TEXT, PRIMARY KEY (day, line, f, role))",
+  "CREATE TABLE IF NOT EXISTS qc_old (id TEXT PRIMARY KEY, day TEXT NOT NULL, t TEXT NOT NULL, b INTEGER NOT NULL, s TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS qc_old_day ON qc_old (day)",
+].map((q) => db.prepare(q))).catch((e) => { READY = null; throw e; }));
+
+// the person's access, kept for a minute
+const ACC = new Map();
+export async function access(em, tok) {
+  if (em === YQ_OWNER) return { see: true, check: true, boss: true };
+  const h = ACC.get(em); if (h && Date.now() - h.at < 60e3) return h.v;
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/meta/levels?mask.fieldPaths=m&mask.fieldPaths=mg&mask.fieldPaths=cu`, { headers: { authorization: "Bearer " + tok } });
+  if (!r.ok) { if (h) return h.v; throw Object.assign(new Error("Your access could not be checked. Try again in a minute."), { code: 503 }); }
+  const f = (await r.json()).fields || {}, map = (k) => ((f[k] || {}).mapValue || {}).fields || {};
+  const lv = (map("m")[em] || {}).stringValue || "", cu = !!map("cu")[em], mg = (((f.mg || {}).arrayValue || {}).values || []).some((x) => String(x.stringValue || "").toLowerCase() === em);
+  const boss = !cu && (mg || lv === "auth"), v = { see: !cu && (boss || lv === "qc" || lv === "qa" || (lv === "" && em.endsWith(CO))), check: !cu && lv === "qc", boss };
+  ACC.set(em, { at: Date.now(), v }); return v;
+}
+
+// short row for lists and the dashboard: no photos, no drawings
+export function slim(x, line, day) {
+  const P = Array.isArray(x.pcs) ? x.pcs : [], y = Array.isArray(x.yt) ? x.yt : [], o = x.o || {}, isBad = (p) => p.s === "al" || p.s === "rj", cf = x.cf || {};
+  const crit = P.some((p) => (p.f || []).some((f) => f.v === "CR" || (!f.v && [14, 15, 34].includes(f.d)))), b = P.filter(isBad).length;
+  return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: S(x.ytm, 20), cu: S(y[0], 60), de: S(y[1], 80), ar: S(y[2], 60), op: S(o.n, 60), oc: S(o.c, 20), oo: S(o.o, 40), w: (x.who || []).slice(0, 2).map((v) => S(v, 80)),
+    n: P.length, b, r: P.filter((p) => p.s === "rj").length, l: x.t === "in" ? (crit || b > 1 ? 3 : b + 1) : 0, f: P.flatMap((p) => (p.f || []).map((f) => +f.d)).slice(0, 80), c: Object.keys(cf).filter((k) => cf[k] === "no"), re: x.re ? 1 : 0 };
+}
+function cleanRec(it, em) {
+  const x = it.j; if (!x || typeof x !== "object" || !["in", "rn"].includes(x.t)) return null;
+  const P = Array.isArray(x.pcs) ? x.pcs.slice(0, 28) : []; if (!P.length) return null;
+  x.pcs = P.map((p) => ({ s: ["ok", "al", "rj"].includes(p.s) ? p.s : "ok", f: (Array.isArray(p.f) ? p.f : []).slice(0, 12).map((f) => ({ d: Math.max(0, Math.min(200, +f.d || 0)), x: Math.round((+f.x || 0) * 1000) / 1000, y: Math.round((+f.y || 0) * 1000) / 1000, ...(["CR", "MJ", "MN"].includes(f.v) ? { v: f.v } : {}), ...(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.ph || "") && f.ph.length < 60000 ? { ph: f.ph } : {}) })) }));
+  x.em = em; return x;
+}
+const own = (ph) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(ph || "") && ph.length < 200000;
+
+async function pull(db, q) {
+  const day = q.get("day") || "", line = q.get("line") || "", since = Math.max(0, (+q.get("since") || 0) - 4000), now = Date.now();
+  if (!DAY.test(day) || (line && !LINE.test(line))) return J(400, { error: "Not valid" });
+  const L = line ? " AND line = ?3" : "", b = (s, ...a) => (line ? db.prepare(s).bind(...a, line) : db.prepare(s).bind(...a));
+  const [r, l, g] = await db.batch([
+    b("SELECT id, line, del, j FROM qc_rec WHERE day = ?1 AND upd > ?2" + L + " ORDER BY at LIMIT 3000", day, since),
+    b("SELECT line, ctx, wt, run, upd, em FROM qc_ln WHERE day = ?1 AND upd > ?2" + L, day, since),
+    b("SELECT line, f, role, del, j FROM qc_sg WHERE day = ?1 AND upd > ?2" + L, day, since)]);
+  const o = line ? await db.prepare("SELECT id, line, kind, del, j FROM qc_op WHERE line = ?1 AND upd > ?2 AND (del = 0 OR ?2 > 0) LIMIT 600").bind(line, since).all() : { results: [] };
+  const P = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
+  return J(200, { now, recs: r.results.map((x) => (x.del ? { id: x.id, del: 1 } : { ...P(x.j), id: x.id, ln: x.line })), lines: l.results.map((x) => ({ line: x.line, ctx: P(x.ctx), wt: P(x.wt) || [], run: now - x.upd < 6e5 ? P(x.run) : null, upd: x.upd })),
+    sg: g.results.map((x) => ({ line: x.line, f: x.f, role: x.role, del: x.del, ...(x.del ? {} : P(x.j)) })), ops: o.results.map((x) => ({ ...(P(x.j) || {}), id: x.id, line: x.line, kind: x.kind, del: x.del })) });
+}
+async function range(db, q) {
+  const a = q.get("from") || "", z = q.get("to") || ""; if (!DAY.test(a) || !DAY.test(z) || a > z) return J(400, { error: "Choose the dates again" });
+  if ((Date.parse(z) - Date.parse(a)) / 864e5 > 31) return J(400, { error: "Choose 31 days or less" });
+  const r = await db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0 ORDER BY day, at LIMIT 45000").bind(a, z).all();
+  const old = await db.prepare("SELECT s FROM qc_old WHERE day >= ?1 AND day <= ?2 LIMIT 45000").bind(a, z).all();
+  return new Response('{"rows":[' + r.results.concat(old.results).map((x) => x.s).filter(Boolean).join(",") + "]}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+}
+// records from before YQI (the Data Studio report's own data), added by the owner from an Excel or CSV file. The same row always has the same id,
+// so a newer file can be added again and only what is missing goes in. b = one upload, so a wrong one can be taken out again
+const N = (v, m) => Math.max(0, Math.min(m, Math.round(+v || 0)));
+async function oldInfo(db) { const r = await db.batch([db.prepare("SELECT t, COUNT(*) n, MIN(day) a, MAX(day) z FROM qc_old GROUP BY t"), db.prepare("SELECT b, t, COUNT(*) n, MIN(day) a, MAX(day) z FROM qc_old GROUP BY b, t ORDER BY b DESC LIMIT 5")]); return J(200, { sum: r[0].results, last: r[1].results }); }
+async function oldSave(db, it) {
+  const b = Math.floor(+it.b || 0); if (!(b > 1e12)) return J(400, { error: "Not valid" });
+  if (it.del) { const r = await db.prepare("DELETE FROM qc_old WHERE b = ?1").bind(b).run(); return J(200, { gone: (r.meta || {}).changes || 0 }); }
+  const R = []; let bad = 0;
+  for (const x of (Array.isArray(it.rows) ? it.rows : []).slice(0, 500)) {
+    if (!x || !/^[a-z0-9-]{8,60}$/.test(x.id || "") || !DAY.test(x.day || "") || !["in", "rn"].includes(x.t) || !LINE.test(x.ln || "") || !(+x.n > 0)) { bad++; continue; }
+    const n = N(x.n, 100000), s = { id: x.id, day: x.day, ln: x.ln, t: x.t, at: 0, nm: S(x.nm, 60), y: S(x.y, 20), cu: S(x.cu, 60), de: S(x.de, 80), ar: S(x.ar, 60), op: S(x.op, 60), oc: S(x.oc, 20), oo: S(x.oo, 40), w: (Array.isArray(x.w) ? x.w : []).slice(0, 2).map((v) => S(v, 80)),
+      n, b: Math.min(n, N(x.b, 100000)), r: Math.min(n, N(x.r, 100000)), l: x.t === "in" ? Math.max(1, Math.min(3, N(x.l, 3))) : 0, f: (Array.isArray(x.f) ? x.f : []).slice(0, 80).map((v) => (typeof v === "number" ? N(v, 200) : S(v, 40))), c: [], re: 0, old: 1 };
+    R.push({ id: x.id, day: x.day, t: x.t, s: JSON.stringify(s) });
+  }
+  if (!R.length) return J(200, { add: 0, bad });
+  const r = await db.prepare("INSERT INTO qc_old (id, day, t, b, s) SELECT json_extract(value, '$.id'), json_extract(value, '$.day'), json_extract(value, '$.t'), ?2, json_extract(value, '$.s') FROM json_each(?1) WHERE true ON CONFLICT(id) DO NOTHING").bind(JSON.stringify(R), b).run();
+  return J(200, { add: (r.meta || {}).changes || 0, bad });
+}
+async function save(db, items, em, me) {
+  const now = Date.now(), Q = [], ok = [], no = [];
+  const deny = (it, why) => no.push({ k: it.k, id: it.id, why });
+  for (const it of items) {
+    const line = S(it.line, 90), day = S(it.day, 10), id = Math.floor(+it.id || 0);
+    if (it.k !== "del" && !LINE.test(line)) { deny(it, "line"); continue; }
+    if (["rec", "sg", "wt", "ctx", "run"].includes(it.k) && !DAY.test(day)) { deny(it, "day"); continue; }
+    if (it.k === "rec") {
+      if (!me.check) { deny(it, "Only QC does checks"); continue; }
+      const x = cleanRec(it, em); if (!x || !(id > 1e12)) { deny(it, "check"); continue; }
+      x.id = id; x.at = Math.min(now, +x.at || now); const js = JSON.stringify(x); if (js.length > 900000) { deny(it, "too big"); continue; }
+      const old = await db.prepare("SELECT em, del FROM qc_rec WHERE id = ?1").bind(id).first(); if (old && old.del) { ok.push(id); continue; }
+      Q.push(db.prepare("INSERT INTO qc_rec (id, day, line, t, em, at, upd, j, s) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET j = excluded.j, s = excluded.s, upd = excluded.upd").bind(id, day, line, x.t, em, x.at, now, js, JSON.stringify(slim(x, line, day))));
+      // a new check on a signed report: the signatures are asked for again
+      if (!old) Q.push(db.prepare("UPDATE qc_sg SET del = 1, upd = ?1 WHERE day = ?2 AND line = ?3 AND f = ?4 AND del = 0").bind(now, day, line, x.t));
+      ok.push(id);
+    } else if (it.k === "del") { // Undo: own check, within 15 minutes
+      if (!me.check) { deny(it, "Only QC does checks"); continue; }
+      Q.push(db.prepare("UPDATE qc_rec SET del = 1, upd = ?1, j = NULL, s = NULL WHERE id = ?2 AND em = ?3 AND at > ?4").bind(now, id, em, now - 9e5)); ok.push(id);
+    } else if (it.k === "op") {
+      if (!me.check || !["op", "ck"].includes(it.kind) || !(id > 1e12)) { deny(it, "operator"); continue; }
+      const o = it.j || {}, j = { n: S(o.n, 60).trim(), c: S(o.c, 20).trim(), o: S(o.o, 40).trim(), m: S(o.m, 20).trim(), spi: Math.max(1, Math.min(40, +o.spi || 9)) }; if (!j.n) { deny(it, "name"); continue; }
+      Q.push(db.prepare("INSERT INTO qc_op (id, line, kind, upd, del, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET j = excluded.j, del = excluded.del, upd = excluded.upd, em = excluded.em").bind(id, line, it.kind, now, it.del ? 1 : 0, em, JSON.stringify(j))); ok.push(id);
+    } else if (it.k === "sg") {
+      if (!(me.check || me.boss) || !["in", "rn"].includes(it.f) || !["qc", "inch", "pm", "head", "lead", "qm"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
+      Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), at: now, em }))); ok.push(it.role);
+    } else if (it.k === "wt" || it.k === "ctx" || it.k === "run") {
+      if (it.k === "wt" ? !(me.check || me.boss) : !me.check) { deny(it, "access"); continue; }
+      const v = it.j == null ? null : JSON.stringify(it.j); if (v && v.length > 20000) { deny(it, "too big"); continue; }
+      Q.push(db.prepare(`INSERT INTO qc_ln (day, line, upd, em, ${it.k}) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(day, line) DO UPDATE SET ${it.k} = excluded.${it.k}, upd = excluded.upd`).bind(day, line, now, em, v)); ok.push(it.k);
+    } else deny(it, "unknown");
+  }
+  if (Q.length) await db.batch(Q);
+  // photos of old checks are taken out, the check itself stays (the free database holds 500 MB)
+  if (Math.random() < 0.004) { const cut = new Date(now - PHOTO_DAYS * 864e5).toISOString().slice(0, 10), R = (await db.prepare("SELECT id, j FROM qc_rec WHERE day < ?1 AND instr(j, 'data:image') > 0 LIMIT 40").bind(cut).all()).results; if (R.length) await db.batch(R.map((x) => db.prepare("UPDATE qc_rec SET j = ?1 WHERE id = ?2").bind(x.j.replace(/,"ph":"data:image[^"]*"/g, ""), x.id))); }
+  return J(200, { ok, no, now });
+}
+export async function onRequest({ request, env }) {
+  try {
+    if (!env.DB) return J(503, { error: "Database not connected" });
+    const tok = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), em = tok ? await signedIn(tok).catch(() => null) : null;
+    if (!em) return J(401, { error: "Please sign in again" });
+    const me = await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
+    await ready(env.DB); const u = new URL(request.url);
+    if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
+    if (request.method === "GET") return u.searchParams.has("from") ? await range(env.DB, u.searchParams) : await pull(env.DB, u.searchParams);
+    if (request.method !== "POST") return J(405, { error: "Not allowed" });
+    const raw = await request.text(); if (raw.length > 4e6) return J(413, { error: "Too much at once" });
+    const b = JSON.parse(raw) || {}; if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
+    return await save(env.DB, (Array.isArray(b.items) ? b.items : []).slice(0, 40).filter(Boolean), em, me);
+  } catch (e) { if (e instanceof SyntaxError) return J(400, { error: "Not valid" }); console.log("qc", e && e.message); return J((e && e.code) || 503, { error: e && e.code ? e.message : "Server is busy, try again" }); }
+}
