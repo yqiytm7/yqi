@@ -166,6 +166,7 @@ public class YqNativePlugin extends Plugin {
         String name = call.getString("name", "file").replaceAll("[\\\\/:*?\"<>|]", "_");
         String mime = call.getString("mime", "application/octet-stream");
         String data = call.getString("data", "");
+        final boolean share = Boolean.TRUE.equals(call.getBoolean("share", false));
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
             Context c = getContext();
@@ -190,6 +191,17 @@ public class YqNativePlugin extends Plugin {
             getActivity().runOnUiThread(() -> {
                 Toast.makeText(c, "Saved: Downloads/YQI/" + name, Toast.LENGTH_LONG).show();
                 try {
+                    if (share) {
+                        Intent s = new Intent(Intent.ACTION_SEND);
+                        s.setType(mime);
+                        s.putExtra(Intent.EXTRA_STREAM, u);
+                        s.setClipData(android.content.ClipData.newRawUri(name, u));
+                        s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        Intent ch = Intent.createChooser(s, name);
+                        ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        c.startActivity(ch);
+                        return;
+                    }
                     Intent i = new Intent(Intent.ACTION_VIEW);
                     i.setDataAndType(u, mime);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
