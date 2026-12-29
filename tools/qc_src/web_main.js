@@ -1,7 +1,7 @@
 // ---------- the web: management sees, nothing is checked or created here ----------
 const dmy=d=>d?new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'',TD=ymd(new Date());
 const D0={},LN={};let SINCE=0,ERR='',FIRST=1,PN=0,QN=0;
-S={day:TD,tab:'home',ln:'',rec:[],ops:[],sg:{},wt:[],all:[],ctx:{unit:'',bld:'',cell:'',ytm:''},rd:1,D:null,run:null,sn:0,lf:'',lq:'',rf:'',fp:0,rp:'ov',mo:'',from:ymd(new Date(Date.now()-6*864e5)),to:TD,dr:null,side:'web',may:!!B.boss};
+S={day:TD,tab:'home',ln:'',rec:[],ops:[],sg:{},wt:[],all:[],ctx:{unit:'',bld:'',cell:'',ytm:''},rd:1,D:null,run:null,sn:0,lf:'',lq:'',rf:'',fp:0,rp:'ov',mo:'',from:ymd(new Date(Date.now()-6*864e5)),to:TD,dr:null,side:'web',sga:k=>(LN[k]||{}).sg,may:!!B.boss};
 const lines=()=>[...new Set([...Object.values(D0).map(r=>r.ln),...Object.keys(LN).filter(k=>LN[k].ctx)])];
 // one line at a time on Today and Report: the chosen one, or the one checked last
 const use=()=>{const R=Object.values(D0).sort((a,b)=>a.at-b.at),L=lines(),k=S.ln&&L.includes(S.ln)?S.ln:(R.at(-1)||{}).ln||L[0]||'';S.cur=k;S.day0=R;S.rec=R.filter(r=>r.ln===k);const l=LN[k]||{},[u,b,c]=k.split('|'),z=S.rec.at(-1)||{};S.ctx={unit:u||'',bld:b||'',cell:c||'',ytm:z.ytm||'',...(l.ctx||{})};if(l.ctx&&l.ctx.yt)YC[l.ctx.ytm]=l.ctx.yt;if(z.ytm)S.ctx.ytm=z.ytm;S.wt=l.wt||[];S.run=l.run;S.sg=l.sg||{};
@@ -22,10 +22,10 @@ async function dash(){const n=++QN;S.dq='';S.dp=null;if(!S.from||!S.to)return;tr
  const D=864e5,a=Date.parse(S.from),l=Math.round((Date.parse(S.to)-a)/D)+1,z=t=>new Date(t).toISOString().slice(0,10);try{const j=await B.api('GET',`from=${z(a-l*D)}&to=${z(a-D)}`);if(n!==QN)return;S.dp=j.rows;if(S.tab==='dash'&&!typing())draw()}catch(e){}}
 const top0=()=>scrollTo(0,0);
 
-const A={tab(i){S.tab=i;S.D=null;top0();if(i==='dash')dash()},see(i){S.D={t:'see',id:+i};$('dr').scrollTop=0},who1(i){S.D={t:'who',op:+i};$('dr').scrollTop=0},close(){S.D=null},lt(i){S.tab='list';S.ln=S.cur;S.lf=i;S.lq='';top0()},lf(i){S.lf=i},ln(i){S.ln=i;S.tab='home';top0()},
+const A={cft:CA.cft,tab(i){S.tab=i;S.D=null;top0();if(i==='dash')dash()},see(i){S.D={t:'see',id:+i};$('dr').scrollTop=0},who1(i){S.D={t:'who',op:+i};$('dr').scrollTop=0},close(){S.D=null},lt(i){S.tab='list';S.ln=S.cur;S.lf=i;S.lq='';top0()},lf(i){S.lf=i},ln(i){S.ln=i;S.tab='home';top0()},
  rf(i){S.rf=i;S.fp=0},fp(i){S.fp=+i},fz(){S.fz=!(S.fz==null?innerWidth>1000:S.fz)},old(){oldOpen();return 1},oldgo(){oldSave();return 1},oldx(i){oldDel(+i);return 1},rp(i){S.rp=i;S.mo='';S.fo='';top0()},mo(i){S.mo=i},pre(i){S.to=TD;S.from=ago1(+i);S.dr=null;dash()},mf(){S.mf=1},ck(i){S.ck=i},so(i){const[t,c,k]=i.split('|'),o=(S.so=S.so||{})[t];S.so[t]=[+c,o&&o[0]===+c?-o[1]:k==='t'||k==='g'?1:-1]},fx(){S.mf=0;FK.forEach(k=>S[k[0]]='');S.fo=''},cl(){$('dlg').close();return 1},undo(){$('to').hidden=true},
  wt(i){i=+i;const w=S.wt.includes(i)?S.wt.filter(x=>x!==i):[...S.wt,i],l=LN[S.cur]=LN[S.cur]||{},o=l.wt;l.wt=w;B.api('POST','',{items:[{k:'wt',day:S.day,line:S.cur,j:w}]}).then(r=>{if(!r.ok.length)throw new Error('Only management and QC can do this')}).catch(e=>{l.wt=o;toast(e.message);draw()})},
- sign(role){const ln=S.cur,day=S.day,f=S.rf||'in';return signDlg(role,(nm,im)=>{B.api('POST','',{items:[{k:'sg',day,line:ln,f,role,j:{im,nm}}]}).then(r=>{if(!r.ok.length)throw new Error('This report was not signed');toast('Signed');pull()}).catch(e=>toast(e.message))})}};
+ sign(i){const[role,g]=i.split('|'),ln=S.cur,day=S.day,f=g||S.rf||'in';return signDlg(role,(nm,im)=>{B.api('POST','',{items:[{k:'sg',day,line:ln,f,role,j:{im,nm}}]}).then(r=>{if(!r.ok.length)throw new Error('This report was not signed');toast('Signed');pull()}).catch(e=>toast(e.message))})}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!A[b.dataset.a](b.dataset.i,e))draw()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.D&&!$('dlg').open){S.D=null;draw()}});
 document.addEventListener('submit',e=>{e.preventDefault();if(!$('cv').dataset.d){$('se').textContent='Please sign first.';return}SGN.ok($('sgn').value.trim(),$('cv').toDataURL());$('dlg').close()});
