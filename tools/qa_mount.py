@@ -62,7 +62,6 @@ js = must(js, "rec.slice(0,12)", "rec.slice(0,S.axN||12)")
 js = must(js, "cases:owCtn(x,x.qty||x.av)}", "cases:owCtn(x,x.av)||owCtn(x,x.qty),octn:owCtn(x,x.qty)}")
 # join links open YQI's own sign-in (not the old QA login at /qa/); YQI then gives the QA role from the link
 js = must(js, "const ivUrl=t=>location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;")
-js = must(js, "navigator.share({title:'YQI Inspections',text:'Create your YQI Inspections account',url:d.ivsh})", "navigator.share({title:'YQI',text:'Join YQI with this link',url:d.ivsh})")
 js = must(js, "window.print()", "_yqPRINT()", 2)
 js = must(js, "window.addEventListener('hashchange',", "_yqHC.push(", 2)
 js = must(js, "window.addEventListener('keydown',", "_yqON('keydown',", 1)
@@ -121,22 +120,16 @@ js = must(js, "+' · Barcode + QR';", "+' · '+(CS.kind==='qr'?'QR code':'Barcod
 js = must(js, "return i&&isMobDev()&&!['Completed','Aborted'].includes(i.status)?i:null", "return i&&!['Completed','Aborted'].includes(i.status)?i:null")
 js = must(js, "<span>Draw on the photo to mark the defect</span>", "<span>Check the photo. Draw on it to mark the defect</span>")
 
-# ---------- no link to the old YQI Inspections app (22 Dec 2026): its bell, brand, logos and addresses are gone; messages show in YQI's own design
+# ---------- YQI only (22 Dec 2026): no bell, brand, logo or address of any other app; messages show in YQI's own design
 i0 = js.index("function ntfPaint(){"); i1 = js.index("b.classList.toggle('has',!!n)}", i0) + len("b.classList.toggle('has',!!n)}")
 js = js[:i0] + "function ntfPaint(){try{if(_yqO.onNtf)_yqO.onNtf(ME?ntfUnread():0)}catch(e){}}" + js[i1:]
-js = must(js, '<footer class="lg-ft"><a href="https://yqi-inspections.pages.dev">YQI-INSPECTIONS.PAGES.DEV</a><span>Version ${VER}</span></footer>', '<footer class="lg-ft"><span>YQI · Version ${VER}</span></footer>')
-js = must(js, "YQI Inspections · Version", "YQI · Version")
 # QR codes on reports and release notes open YQI's own page (qr.html), not the old app
 js = must(js, "const relUrl=R=>location.origin+'/qa/?r='+R.tok;", "const relUrl=R=>location.origin+'/qr?t='+R.tok;")
 js = must(js, "QR.svg(location.origin+'/qa/?r='+t,sz)", "QR.svg(location.origin+'/qr?t='+t,sz)")
-js = must(js, "send purchase orders and packing to YQI Inspections.", "send purchase orders and packing to YQI.")
-js = must(js, "rp:{name:'YQI Inspections'", "rp:{name:'YQI'")
 js = must(js, 'href="/qa/developers"', 'href="/developers"', 2)
 js = must(js, "location.origin+'/qa/developers'", "window.location.origin+'/developers'")
 js = must(js, "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):'';")
 js = must(js, "lk=`${location.origin}/qa/#report-${i.id}`", "lk=`${window.YQSRV||window.location.origin}/`")
-js = must(js, '<span class="rlg"><img src="/qa/icon-l2-96.png" width="52" height="52" alt="">YQI Inspections</span>', '<span class="rlg"><img src="icon-192.png" width="52" height="52" alt="YQI"><span class="rlgn"><b>Yunus Quality</b><span><i>I</i><i>N</i><i>T</i><i>E</i><i>L</i><i>L</i><i>I</i><i>G</i><i>E</i><i>N</i><i>C</i><i>E</i></span></span></span>')
-js = must(js, '<img src="/qa/icon-l2-96.png" width="46" height="46" alt="YQI Inspections">', '<img src="icon-192.png" width="46" height="46" alt="YQI">')
 js = js.replace('src="/qa/icon-l2-96.png"', 'src="icon-192.png"').replace('src="/qa/mark-dark.png"', 'src="icon-192.png"')
 
 # the app is English; only the Guide has a language button (English, Roman Urdu and 19 more, texts from /api/gt)
