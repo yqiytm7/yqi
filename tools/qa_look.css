@@ -1691,3 +1691,18 @@
 .yqa[data-theme=dark] .tsPick button.on:not(.rep *),.yqa[data-theme=dark] .tsP button.on:not(.rep *):not(.rep):not(.zz){color:#08160c}
 }
 /* 28 Dec 2026: several YTMs in one inspection (Create inspection) */
+
+/* 29 Dec 2026: several YTMs in one inspection (Create) */
+.yqa .ciyf{grid-column:1/-1}.yqa .ciyc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
+.yqa .ciyc:focus-within{border-color:var(--sky)}.yqa .ciych{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:999px;background:var(--skyt);color:var(--ink);font-size:13px}
+.yqa .ciych button{border:0;background:none;color:var(--ink);font:700 16px/1 inherit;cursor:pointer;padding:2px 6px;border-radius:999px}.yqa .ciych button:hover{background:var(--line)}
+.yqa .ciyc input#ciyn{flex:1 1 140px;min-width:120px;border:0;outline:0;box-shadow:none;background:transparent;padding:6px 4px;width:auto}
+.yqa .ciyf #ciyer:empty{display:none}.yqa .ciyf #ciyer{margin:6px 0 0}
+.yqa .ciyg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}.yqa .ciygh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.yqa .ciygh .ciyck{flex:1 1 260px}.yqa .ciygn{font-size:12.5px;color:var(--mute)}
+.yqa .ciyck{display:flex;align-items:center;gap:10px;cursor:pointer}.yqa .ciyck input{width:18px;height:18px;min-width:18px;flex:none;margin:0;padding:0}
+.yqa .ciyr{padding:7px 2px;border-bottom:1px dashed var(--line)}.yqa .ciyr:last-child{border-bottom:0}.yqa .ciyrt{flex:1;min-width:0}.yqa .ciyrt small{display:block}
+.yqa .ciyrq{font-size:12.5px;white-space:nowrap;color:var(--mute)}
+@media(max-width:640px){.yqa .ciyrq{white-space:normal;text-align:right;max-width:40%}}
+.yqa .nxyc{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px}.yqa .nxyc>span.muted{font-size:12.5px}
+.yqa .ci-yrow:has(.ciyf){display:block}.yqa .ci-yrow:has(.ciyf) .ci-ysum{margin-top:8px}
