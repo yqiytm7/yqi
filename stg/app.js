@@ -8499,13 +8499,11 @@ var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1;
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
 var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc: "QC", qa: "QA"}[lsGet("yqi_dpt")], v = seed || {kind: "staff", email: lsGet("yqi_em") || ""}; if(d && v.dept === undefined) v.dept = d; return signupScreenQci0.call(this, v); };
-// the web: QC inspection opens on Floor checks (only to see); Changeover stays beside it
-function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover (old form)</button></div>';
-  d.querySelectorAll("[data-qcv]").forEach(function(b){ b.onclick = function(){ if(o.__qcV === b.dataset.qcv) return; o.__qcV = b.dataset.qcv; o.__qcT = ""; qcScreen(o); }; }); return d; }
-var qcScreenQci0 = qcScreen; qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; if(!o.__qcV) o.__qcV = o.__qcT ? "co" : "fl";
-  if(o.__qcV === "co"){ var r = qcScreenQci0(o); B = o.querySelector("#yqRpB"); if(B) B.insertBefore(qciTabs(o, "co"), B.firstChild); return r; }
+// the web: QC inspection opens on the floor checks (only to see). The old changeover form is not used any more: changeovers are in the QC app
+var qiPickQci0 = qiPick; qiPick = function(o){ var r = qiPickQci0.apply(this, arguments), b = o.querySelector('[data-qt="co"]'); if(b) b.remove(); return r; };
+qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; o.__qcT = "";
   if(!$("yqQcN")){ var st = document.createElement("style"); st.id = "yqQcN"; st.textContent = QCNCSS; document.head.appendChild(st); }
-  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; B.appendChild(qciTabs(o, "fl")); var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
+  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
   var fit = function(){ if(!document.body.contains(H)){ removeEventListener("resize", fit); return; } H.style.height = Math.max(460, (innerHeight - Math.max(0, H.getBoundingClientRect().top) - 14) / (typeof yqZoomF === "function" ? yqZoomF() : 1)) + "px"; };
   qciLoad().then(function(){ if(!document.body.contains(H)) return; H.innerHTML = ""; H.style.cssText = "border:1px solid var(--bd,#dde5d6);border-radius:18px;overflow:hidden"; H.appendChild(qciFrame("web")); fit(); addEventListener("resize", fit); }, function(e){ H.innerHTML = '<div class="qaWait err"></div>'; H.firstChild.textContent = e.message; }); };
 // ---------- Offline: what you save without internet stays on this phone and uploads by itself ----------
@@ -8862,7 +8860,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261229-114034", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261229-150539", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
