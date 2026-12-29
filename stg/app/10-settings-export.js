@@ -1575,12 +1575,10 @@ var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1;
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
 var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc: "QC", qa: "QA"}[lsGet("yqi_dpt")], v = seed || {kind: "staff", email: lsGet("yqi_em") || ""}; if(d && v.dept === undefined) v.dept = d; return signupScreenQci0.call(this, v); };
-// the web: QC inspection opens on Floor checks (only to see); Changeover stays beside it
-function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover (old form)</button></div>';
-  d.querySelectorAll("[data-qcv]").forEach(function(b){ b.onclick = function(){ if(o.__qcV === b.dataset.qcv) return; o.__qcV = b.dataset.qcv; o.__qcT = ""; qcScreen(o); }; }); return d; }
-var qcScreenQci0 = qcScreen; qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; if(!o.__qcV) o.__qcV = o.__qcT ? "co" : "fl";
-  if(o.__qcV === "co"){ var r = qcScreenQci0(o); B = o.querySelector("#yqRpB"); if(B) B.insertBefore(qciTabs(o, "co"), B.firstChild); return r; }
+// the web: QC inspection opens on the floor checks (only to see). The old changeover form is not used any more: changeovers are in the QC app
+var qiPickQci0 = qiPick; qiPick = function(o){ var r = qiPickQci0.apply(this, arguments), b = o.querySelector('[data-qt="co"]'); if(b) b.remove(); return r; };
+qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; o.__qcT = "";
   if(!$("yqQcN")){ var st = document.createElement("style"); st.id = "yqQcN"; st.textContent = QCNCSS; document.head.appendChild(st); }
-  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; B.appendChild(qciTabs(o, "fl")); var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
+  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
   var fit = function(){ if(!document.body.contains(H)){ removeEventListener("resize", fit); return; } H.style.height = Math.max(460, (innerHeight - Math.max(0, H.getBoundingClientRect().top) - 14) / (typeof yqZoomF === "function" ? yqZoomF() : 1)) + "px"; };
   qciLoad().then(function(){ if(!document.body.contains(H)) return; H.innerHTML = ""; H.style.cssText = "border:1px solid var(--bd,#dde5d6);border-radius:18px;overflow:hidden"; H.appendChild(qciFrame("web")); fit(); addEventListener("resize", fit); }, function(e){ H.innerHTML = '<div class="qaWait err"></div>'; H.firstChild.textContent = e.message; }); };
