@@ -40,12 +40,23 @@ export async function access(em, tok) {
 
 // short row for lists and the dashboard: no photos, no drawings
 export function slim(x, line, day) {
+  if (x.t === "cs" || x.t === "cp") { const bad = x.t === "cp" ? [...Object.keys(CKM).filter((k) => x.mt[k] === "no").map((k) => CKM[k]), ...Object.keys(CKF).filter((k) => x.fp[k] === "no").map((k) => "First pack: " + CKF[k])] : [...x.op.flatMap((o) => Object.keys(CSV).filter((k) => o.v[k] === "no").map((k) => CSV[k])), ...Object.keys(CSP).filter((k) => x.fp[k] === "no").map((k) => "First piece: " + CSP[k])], j = (p) => [p.ar, p.sz, p.co].filter(Boolean).join(", ");
+    return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: x.nw.ytm, cu: x.nw.cu, de: x.nw.de, ar: S(j(x.nw), 90), op: S(j(x.pv), 90), oc: "", oo: "", w: [], n: 1, b: bad.length ? 1 : 0, r: 0, l: 0, f: [], c: bad.slice(0, 20), re: 0 }; }
   const P = Array.isArray(x.pcs) ? x.pcs : [], y = Array.isArray(x.yt) ? x.yt : [], o = x.o || {}, isBad = (p) => p.s === "al" || p.s === "rj", cf = x.cf || {};
   const crit = P.some((p) => (p.f || []).some((f) => f.v === "CR" || (!f.v && [14, 15, 34].includes(f.d)))), b = P.filter(isBad).length;
   return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: S(x.ytm, 20), cu: S(y[0], 60), de: S(y[1], 80), ar: S(y[2], 60), op: S(o.n, 60), oc: S(o.c, 20), oo: S(o.o, 40), w: (x.who || []).slice(0, 2).map((v) => S(v, 80)),
     n: P.length, b, r: P.filter((p) => p.s === "rj").length, l: x.t === "in" ? (crit || b > 1 ? 3 : b + 1) : 0, f: P.flatMap((p) => (p.f || []).map((f) => +f.d)).slice(0, 80), c: x.t === "pk" ? P.flatMap((p) => (p.f || []).map((f) => f.pt)).slice(0, 80) : Object.keys(cf).filter((k) => cf[k] === "no"), re: x.re ? 1 : 0 };
 }
+// changeover: stitching (cs, the mill's form YTML/QCS/FOR/05) and packing (cp, YTML/QCS/FOR/16)
+const CKM = { cm: "Components", st: "Stiffner", bb: "Belly band", po: "Pouch", sm: "Shipping marks", tc: "Tag cards", ha: "Hanger", ic: "Inlay card", ca: "Cartons", bc: "Barcode", pb: "Poly bags", sf: "Stretch film", wf: "Wrapping fibers" }, CKF = { cm: "Components", fo: "Folding style", sz: "Size" };
+const CSV = { el: "Elastic", fd: "Feed dog setting", lb: "Labels / accessories", ms: "Machine settings", tt: "Thread tension" }, CSP = { dir: "Direction", lp: "Label placement", th: "Thread", lc: "Label content", ss: "Stitching style" };
+function cleanCo(x, em) {
+  const T = (o, K, n) => Object.fromEntries(K.map((k) => [k, S((o || {})[k], n).trim()])), PK = ["ytm", "cu", "sz", "ar", "co", "de"], Q = (o, K) => Object.fromEntries(K.map((k) => [k, ["ok", "no", "na"].includes((o || {})[k]) ? o[k] : ""]));
+  const op = (Array.isArray(x.op) ? x.op : []).slice(0, 7).map((o) => ({ o: S(o.o, 30), nm: S(o.nm, 40).trim(), m: S(o.m, 60).trim(), v: { ...Q(o.v, Object.keys(CSV)), ...T(o.v, ["hs", "spi", "th", "rpm"], 20) } })), nw = T(x.nw, PK, 80), pk = x.t === "cp"; if (!pk && !op.length || !nw.ytm) return null;
+  return { t: x.t, st: Math.floor(+x.st || 0), pv: T(x.pv, PK, 80), nw, ...(pk ? { mt: Q(x.mt, Object.keys(CKM)), ot: S(x.ot, 80), fp: Q(x.fp, Object.keys(CKF)) } : { op, fp: { ...Q(x.fp, Object.keys(CSP)), ...T(x.fp, ["dim", "spi", "lh", "lpt"], 40) } }), nt: S(x.nt, 200), pcs: [], du: Math.max(0, Math.min(86400, +x.du || 0)), ytm: nw.ytm, yt: Array.isArray(x.yt) ? x.yt.slice(0, 9).map((v) => S(v, 120)) : [], nm: S(x.nm, 60), code: S(x.code, 20), at: x.at, em };
+}
 function cleanRec(it, em) {
+  if (it.j && typeof it.j === "object" && (it.j.t === "cs" || it.j.t === "cp")) return cleanCo(it.j, em);
   const x = it.j; if (!x || typeof x !== "object" || !["in", "rn", "pk"].includes(x.t)) return null;
   const PT = ["pp", "in", "bc", "fo", "pb", "st", "ot"], YN = (v) => (["ok", "no", "na"].includes(v) ? v : "");
   if (x.t === "pk") { x.vs = Math.max(1, Math.min(3, Math.round(+x.vs) || 1)); x.eq = { sc: YN((x.eq || {}).sc), ws: YN((x.eq || {}).ws) }; x.ct = (Array.isArray(x.ct) ? x.ct : []).slice(0, 3).map((v) => S(v, 8)); x.nt = S(x.nt, 200); x.sh = S(x.sh, 20); }
@@ -117,7 +128,7 @@ async function save(db, items, em, me) {
       const o = it.j || {}, j = { n: S(o.n, 60).trim(), c: S(o.c, 20).trim(), o: S(o.o, 40).trim(), m: S(o.m, 20).trim(), spi: Math.max(1, Math.min(40, +o.spi || 9)) }; if (!j.n) { deny(it, "name"); continue; }
       Q.push(db.prepare("INSERT INTO qc_op (id, line, kind, upd, del, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET j = excluded.j, del = excluded.del, upd = excluded.upd, em = excluded.em").bind(id, line, it.kind, now, it.del ? 1 : 0, em, JSON.stringify(j))); ok.push(id);
     } else if (it.k === "sg") {
-      if (!(me.check || me.boss) || !["in", "rn", "pk"].includes(it.f) || !["qc", "inch", "pm", "head", "lead", "qm", "chk"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
+      if (!(me.check || me.boss) || !(["in", "rn", "pk"].includes(it.f) || /^c\d{13,17}$/.test(it.f || "")) || !["qc", "inch", "pm", "head", "lead", "qm", "chk", "by", "qh", "bh", "mt"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
       Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), at: now, em }))); ok.push(it.role);
     } else if (it.k === "wt" || it.k === "ctx" || it.k === "run") {
       if (it.k === "wt" ? !(me.check || me.boss) : !me.check) { deny(it, "access"); continue; }
