@@ -1691,9 +1691,3 @@
 .yqa[data-theme=dark] .tsPick button.on:not(.rep *),.yqa[data-theme=dark] .tsP button.on:not(.rep *):not(.rep):not(.zz){color:#08160c}
 }
 /* 28 Dec 2026: several YTMs in one inspection (Create inspection) */
-.yqa .yqmy{border:1.5px solid var(--sky)}.yqa .yqmyh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}.yqa .yqmyh h2{margin:0 0 2px}.yqa .yqmyh p{margin:0}
-.yqa .yqmyl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.yqa .yqmyc{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden;min-width:0}
-.yqa .yqmyc.on{border-color:var(--pass,#2e7d1f);box-shadow:0 0 0 1.5px var(--pass,#2e7d1f) inset}.yqa .yqmyb{display:grid;gap:1px;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;cursor:pointer;min-width:150px}
-.yqa .yqmyb b{font-size:13.5px}.yqa .yqmyb small{font-size:11.5px;opacity:.78}.yqa .yqmyb small.ok{color:var(--pass,#2e7d1f);opacity:1;font-weight:700}
-.yqa .yqmyx{border:0;border-left:1px solid var(--line);background:none;color:var(--ink);font:700 18px/1 inherit;padding:0 11px;cursor:pointer;opacity:.7}.yqa .yqmyx:hover{opacity:1;color:var(--fail,#c4302b)}
-@media(max-width:640px){.yqa .yqmyc{flex:1 1 100%}.yqa .yqmyb{flex:1}}
