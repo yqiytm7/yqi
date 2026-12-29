@@ -43,12 +43,14 @@ export function slim(x, line, day) {
   const P = Array.isArray(x.pcs) ? x.pcs : [], y = Array.isArray(x.yt) ? x.yt : [], o = x.o || {}, isBad = (p) => p.s === "al" || p.s === "rj", cf = x.cf || {};
   const crit = P.some((p) => (p.f || []).some((f) => f.v === "CR" || (!f.v && [14, 15, 34].includes(f.d)))), b = P.filter(isBad).length;
   return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: S(x.ytm, 20), cu: S(y[0], 60), de: S(y[1], 80), ar: S(y[2], 60), op: S(o.n, 60), oc: S(o.c, 20), oo: S(o.o, 40), w: (x.who || []).slice(0, 2).map((v) => S(v, 80)),
-    n: P.length, b, r: P.filter((p) => p.s === "rj").length, l: x.t === "in" ? (crit || b > 1 ? 3 : b + 1) : 0, f: P.flatMap((p) => (p.f || []).map((f) => +f.d)).slice(0, 80), c: Object.keys(cf).filter((k) => cf[k] === "no"), re: x.re ? 1 : 0 };
+    n: P.length, b, r: P.filter((p) => p.s === "rj").length, l: x.t === "in" ? (crit || b > 1 ? 3 : b + 1) : 0, f: P.flatMap((p) => (p.f || []).map((f) => +f.d)).slice(0, 80), c: x.t === "pk" ? P.flatMap((p) => (p.f || []).map((f) => f.pt)).slice(0, 80) : Object.keys(cf).filter((k) => cf[k] === "no"), re: x.re ? 1 : 0 };
 }
 function cleanRec(it, em) {
-  const x = it.j; if (!x || typeof x !== "object" || !["in", "rn"].includes(x.t)) return null;
+  const x = it.j; if (!x || typeof x !== "object" || !["in", "rn", "pk"].includes(x.t)) return null;
+  const PT = ["pp", "in", "bc", "fo", "pb", "st", "ot"], YN = (v) => (["ok", "no", "na"].includes(v) ? v : "");
+  if (x.t === "pk") { x.vs = Math.max(1, Math.min(3, Math.round(+x.vs) || 1)); x.eq = { sc: YN((x.eq || {}).sc), ws: YN((x.eq || {}).ws) }; x.ct = (Array.isArray(x.ct) ? x.ct : []).slice(0, 3).map((v) => S(v, 8)); x.nt = S(x.nt, 200); x.sh = S(x.sh, 20); }
   const P = Array.isArray(x.pcs) ? x.pcs.slice(0, 28) : []; if (!P.length) return null;
-  x.pcs = P.map((p) => ({ s: ["ok", "al", "rj"].includes(p.s) ? p.s : "ok", f: (Array.isArray(p.f) ? p.f : []).slice(0, 12).map((f) => ({ d: Math.max(0, Math.min(200, +f.d || 0)), x: Math.round((+f.x || 0) * 1000) / 1000, y: Math.round((+f.y || 0) * 1000) / 1000, ...(["CR", "MJ", "MN"].includes(f.v) ? { v: f.v } : {}), ...(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.ph || "") && f.ph.length < 60000 ? { ph: f.ph } : {}) })) }));
+  x.pcs = P.map((p) => ({ s: ["ok", "al", "rj"].includes(p.s) ? p.s : "ok", f: (Array.isArray(p.f) ? p.f : []).slice(0, 12).map((f) => ({ d: Math.max(0, Math.min(200, +f.d || 0)), x: Math.round((+f.x || 0) * 1000) / 1000, y: Math.round((+f.y || 0) * 1000) / 1000, ...(x.t === "pk" ? { pt: PT.includes(f.pt) ? f.pt : "ot" } : {}), ...(["CR", "MJ", "MN"].includes(f.v) ? { v: f.v } : {}), ...(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.ph || "") && f.ph.length < 60000 ? { ph: f.ph } : {}) })) }));
   x.em = em; return x;
 }
 const own = (ph) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(ph || "") && ph.length < 200000;
@@ -82,9 +84,9 @@ async function oldSave(db, it) {
   if (it.del) { const r = await db.prepare("DELETE FROM qc_old WHERE b = ?1").bind(b).run(); return J(200, { gone: (r.meta || {}).changes || 0 }); }
   const R = []; let bad = 0;
   for (const x of (Array.isArray(it.rows) ? it.rows : []).slice(0, 500)) {
-    if (!x || !/^[a-z0-9-]{8,60}$/.test(x.id || "") || !DAY.test(x.day || "") || !["in", "rn"].includes(x.t) || !LINE.test(x.ln || "") || !(+x.n > 0)) { bad++; continue; }
+    if (!x || !/^[a-z0-9-]{8,60}$/.test(x.id || "") || !DAY.test(x.day || "") || !["in", "rn", "pk"].includes(x.t) || !LINE.test(x.ln || "") || !(+x.n > 0)) { bad++; continue; }
     const n = N(x.n, 100000), s = { id: x.id, day: x.day, ln: x.ln, t: x.t, at: 0, nm: S(x.nm, 60), y: S(x.y, 20), cu: S(x.cu, 60), de: S(x.de, 80), ar: S(x.ar, 60), op: S(x.op, 60), oc: S(x.oc, 20), oo: S(x.oo, 40), w: (Array.isArray(x.w) ? x.w : []).slice(0, 2).map((v) => S(v, 80)),
-      n, b: Math.min(n, N(x.b, 100000)), r: Math.min(n, N(x.r, 100000)), l: x.t === "in" ? Math.max(1, Math.min(3, N(x.l, 3))) : 0, f: (Array.isArray(x.f) ? x.f : []).slice(0, 80).map((v) => (typeof v === "number" ? N(v, 200) : S(v, 40))), c: [], re: 0, old: 1 };
+      n, b: Math.min(n, N(x.b, 100000)), r: Math.min(n, N(x.r, 100000)), l: x.t === "in" ? Math.max(1, Math.min(3, N(x.l, 3))) : 0, f: (Array.isArray(x.f) ? x.f : []).slice(0, 80).map((v) => (typeof v === "number" ? N(v, 200) : S(v, 40))), c: (x.t === "pk" && Array.isArray(x.c) ? x.c : []).slice(0, 20).map((v) => S(v, 40)), re: 0, old: 1 };
     R.push({ id: x.id, day: x.day, t: x.t, s: JSON.stringify(s) });
   }
   if (!R.length) return J(200, { add: 0, bad });
@@ -115,7 +117,7 @@ async function save(db, items, em, me) {
       const o = it.j || {}, j = { n: S(o.n, 60).trim(), c: S(o.c, 20).trim(), o: S(o.o, 40).trim(), m: S(o.m, 20).trim(), spi: Math.max(1, Math.min(40, +o.spi || 9)) }; if (!j.n) { deny(it, "name"); continue; }
       Q.push(db.prepare("INSERT INTO qc_op (id, line, kind, upd, del, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET j = excluded.j, del = excluded.del, upd = excluded.upd, em = excluded.em").bind(id, line, it.kind, now, it.del ? 1 : 0, em, JSON.stringify(j))); ok.push(id);
     } else if (it.k === "sg") {
-      if (!(me.check || me.boss) || !["in", "rn"].includes(it.f) || !["qc", "inch", "pm", "head", "lead", "qm"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
+      if (!(me.check || me.boss) || !["in", "rn", "pk"].includes(it.f) || !["qc", "inch", "pm", "head", "lead", "qm", "chk"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
       Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), at: now, em }))); ok.push(it.role);
     } else if (it.k === "wt" || it.k === "ctx" || it.k === "run") {
       if (it.k === "wt" ? !(me.check || me.boss) : !me.check) { deny(it, "access"); continue; }
