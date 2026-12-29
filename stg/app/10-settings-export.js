@@ -1552,8 +1552,9 @@ function qciLoad(){ if(window.YQQC_SRC) return Promise.resolve(); if(QCI_JS) ret
 // who checks: the owner and people with the access "QC" in People. Who signs on the web: management and people who can change data
 function qciCan(){ return !!EMAIL && (EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc"); }
 function qciBoss(){ return OWNER || LV === "auth" || (LEVELS.mg || []).indexOf(EMAIL) >= 0; }
+function qciUq(L, k){ var o = {}; return (L || []).map(function(l){ return String(l[k] || "").trim(); }).filter(function(v){ return v && !o[v] && (o[v] = 1); }).slice(0, 40); }
 function qciBridge(mode){ var va = !!window.YQVAON; return {mode: mode, email: (va ? "view:" : "") + EMAIL, name: frName(), boss: qciBoss() && !va, owner: EMAIL === OWNER_EMAIL && !va, xlsx: function(){ return needXlsx(); }, dark: function(){ return document.documentElement.classList.contains("yqdk"); }, back: function(){ qciClose(); },
-  ol: function(y){ return olLoad().then(function(){ var r = trOl(String(y)); if(!r) return null; var l = (r.lines || [])[0] || {}; return {cust: r.cust || "", design: l.d || "", article: [l.a, l.s].filter(Boolean).join(", "), po: (r.po || []).join(", "), qty: r.qty ? Number(r.qty).toLocaleString("en-US") : "", ship: r.ship ? dmy(r.ship) : ""}; }); },
+  ol: function(y){ return olLoad().then(function(){ var r = trOl(String(y)); if(!r) return null; var l = (r.lines || [])[0] || {}; return {cust: r.cust || "", design: l.d || "", article: [l.a, l.s].filter(Boolean).join(", "), po: (r.po || []).join(", "), qty: r.qty ? Number(r.qty).toLocaleString("en-US") : "", ship: r.ship ? dmy(r.ship) : "", des: qciUq(r.lines, "d"), sz: qciUq(r.lines, "s"), art: qciUq(r.lines, "a")}; }); },
   api: function(m, q, b){ if(va && m !== "GET") return Promise.resolve({ok: [], no: [], now: Date.now()});
     return yqTok().then(function(t){ return fetch("/api/qc" + (q ? "?" + q : ""), {method: m, headers: Object.assign({authorization: "Bearer " + t}, b ? {"content-type": "application/json"} : {}), body: b ? JSON.stringify(b) : undefined}); })
       .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || "Could not reach YQI (" + r.status + ")"), {status: r.status}); return j; }); }); }}; }
@@ -1575,7 +1576,7 @@ var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeA
 // a new account made from the QC or QA tab: that department is chosen already
 var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc: "QC", qa: "QA"}[lsGet("yqi_dpt")], v = seed || {kind: "staff", email: lsGet("yqi_em") || ""}; if(d && v.dept === undefined) v.dept = d; return signupScreenQci0.call(this, v); };
 // the web: QC inspection opens on Floor checks (only to see); Changeover stays beside it
-function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover</button></div>';
+function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover (old form)</button></div>';
   d.querySelectorAll("[data-qcv]").forEach(function(b){ b.onclick = function(){ if(o.__qcV === b.dataset.qcv) return; o.__qcV = b.dataset.qcv; o.__qcT = ""; qcScreen(o); }; }); return d; }
 var qcScreenQci0 = qcScreen; qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; if(!o.__qcV) o.__qcV = o.__qcT ? "co" : "fl";
   if(o.__qcV === "co"){ var r = qcScreenQci0(o); B = o.querySelector("#yqRpB"); if(B) B.insertBefore(qciTabs(o, "co"), B.firstChild); return r; }
