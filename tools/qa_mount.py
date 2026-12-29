@@ -135,7 +135,7 @@ js = must(js, 'href="/qa/developers"', 'href="/developers"', 2)
 js = must(js, "location.origin+'/qa/developers'", "window.location.origin+'/developers'")
 js = must(js, "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):location.origin+'/qa/#join-'+t;", "const ivUrl=t=>window.YQJOINURL?YQJOINURL(t):'';")
 js = must(js, "lk=`${location.origin}/qa/#report-${i.id}`", "lk=`${window.YQSRV||window.location.origin}/`")
-js = must(js, '<span class="rlg"><img src="/qa/icon-l2-96.png" width="52" height="52" alt="">YQI Inspections</span>', '<span class="rlg"><img src="icon-192.png" width="52" height="52" alt="">YQI</span>')
+js = must(js, '<span class="rlg"><img src="/qa/icon-l2-96.png" width="52" height="52" alt="">YQI Inspections</span>', '<span class="rlg"><img src="icon-192.png" width="52" height="52" alt="YQI"><span class="rlgn"><b>Yunus Quality</b><span><i>I</i><i>N</i><i>T</i><i>E</i><i>L</i><i>L</i><i>I</i><i>G</i><i>E</i><i>N</i><i>C</i><i>E</i></span></span></span>')
 js = must(js, '<img src="/qa/icon-l2-96.png" width="46" height="46" alt="YQI Inspections">', '<img src="icon-192.png" width="46" height="46" alt="YQI">')
 js = js.replace('src="/qa/icon-l2-96.png"', 'src="icon-192.png"').replace('src="/qa/mark-dark.png"', 'src="icon-192.png"')
 

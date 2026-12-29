@@ -1041,3 +1041,12 @@ _yqON('click',e=>{if(!(location.hash||'').startsWith('#new'))return;const t=e.ta
  n.bq=[['YTM',ys.join(', ')],...(n.bq||[]).filter(r=>r[0]!=='YTM')];persistSoon()}}
 /* the same on New inspection (#new, Final types): "+ Add YTM / order" already adds other YTMs of the same customer and floor; each YTM goes with it */
 {const _nm=nxMake;nxMake=function(w,s,st){const n=_nm.apply(this,arguments);try{const ys=[...new Set(s.S0.map(x=>x.z&&x.z.x&&x.z.x.con).filter(Boolean).map(String))];if(ys.length){n.ytms=ys;n.ytm=n.ytm||ys[0];(n.items||[]).forEach((y,k)=>{const c=s.S0[k]&&s.S0[k].z.x.con;if(c)y.con=String(c)});n.bq=[['YTM',ys.join(', ')],...(n.bq||[]).filter(r=>r[0]!=='YTM')]}}catch(e){console.warn(e)}return n}}
+
+/* 29 Dec 2026 (Hamza): a signature is always black. New ones are drawn in black; one saved before (drawn in the text colour,
+   green or white) is turned black where a report, short report, PDF or print shows it, so old reports come out right too.
+   Nothing saved is changed. A picture with a solid background keeps its light parts and only its ink turns black. */
+const SIGBK=new Map();
+function sigBlack(src){if(SIGBK.has(src))return SIGBK.get(src);const p=new Promise(res=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;if(!c.width||!c.height)return res(src);const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,c.width,c.height),q=d.data;let tr=0;for(let k=3;k<q.length;k+=4)if(q[k]<200)tr++;const clear=tr>q.length/4*0.2;
+ for(let k=0;k<q.length;k+=4){if(!q[k+3])continue;if(clear){q[k]=q[k+1]=q[k+2]=0}else{const mx=Math.max(q[k],q[k+1],q[k+2]),mn=Math.min(q[k],q[k+1],q[k+2]);if(mx<200||mx-mn>60){q[k]=q[k+1]=q[k+2]=0;q[k+3]=255}else{q[k]=q[k+1]=q[k+2]=255}}}x.putImageData(d,0,0);res(c.toDataURL('image/png'))}catch(e){res(src)}};im.onerror=()=>res(src);im.src=src});SIGBK.set(src,p);return p}
+function sigBlackAll(){try{_yqR.querySelectorAll('.rsg img,.ssg img,.shb-sg img').forEach(im=>{const s=im.getAttribute('src')||'';if(!s||im.dataset.sigk===s)return;sigBlack(s).then(b=>{if(im.getAttribute('src')===s){im.dataset.sigk=b;im.setAttribute('src',b)}})})}catch(e){}}
+{const _rS=render;render=function(){const r=_rS.apply(this,arguments);try{if(/^#(report|short|rep|share|sh)/.test(location.hash||'')||_yqR.querySelector('.rsg,.ssg,.shb-sg')){sigBlackAll();setTimeout(sigBlackAll,400);setTimeout(sigBlackAll,1500)}}catch(e){}return r}}

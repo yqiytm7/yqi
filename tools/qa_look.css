@@ -1700,3 +1700,14 @@
 .yqa .yqyb2 .yqybx{top:20px}.yqa .yqybx:hover{background:var(--failt);color:var(--fail);border-color:var(--fail)}
 .yqa .yqyb2 .yqtyp,.yqa .yqyb2 .yqlast{display:none}
 .yqa .nxyb{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;position:relative}.yqa .nxybh{display:flex;align-items:center;gap:8px;padding-right:36px;margin-bottom:4px}
+/* 29 Dec 2026: report logo like the login page (no "YQI" text); signature pads white with black ink in every theme */
+.yqa .rlg .rlgn{display:flex;flex-direction:column;justify-content:center;gap:5px;padding-left:13px;border-left:2px solid #A5CC39;white-space:nowrap;font-family:Manrope,system-ui,sans-serif}
+.yqa .rlg .rlgn b{font:800 21px/1 Manrope,system-ui,sans-serif;letter-spacing:-.3px;color:#1E4514}
+.yqa .rlg .rlgn span{display:flex;justify-content:space-between;font:800 10px/1 Manrope,system-ui,sans-serif;color:#6FA51F;text-transform:uppercase}
+.yqa .rlg .rlgn i{font-style:normal}
+.yqa canvas.sig{background:#fff!important}
+.yqa .rsg img,.yqa .ssg img,.yqa .shb-sg img{filter:none;background:#fff;border-radius:4px}
+/* 29 Dec 2026: the report's E-signature block shares the class rsw with the Simplified-version switch; keep the switch look off it */
+.yqa .rep div.rsw{display:block;min-height:0;font-size:inherit;font-weight:inherit;cursor:auto;user-select:auto;gap:0}
+.yqa .rep div.rsw span{width:auto;height:auto;border-radius:0;background:none;position:static;transition:none}
+.yqa .rep div.rsw span::after{content:none}
