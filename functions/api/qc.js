@@ -2,6 +2,7 @@
 // Kept in YQI's own database (D1, binding DB), never in Firestore: about 1,300 checks a day would use up Firebase's free reads.
 //   GET  /api/qc?day=2026-12-29[&line=YTM2|2A|MRT 1][&since=<ms>]   checks, operators, line set-up, signatures (only what changed after since)
 //   GET  /api/qc?from=2026-12-23&to=2026-12-29                      short rows for the dashboard (at most 31 days)
+//   GET  /api/qc?ml=1                                               operators and checkers of the last 60 days, for the phone app's lists
 //   GET  /api/qc?mt=1                                               for Quality Metro: every YTM's checks added up
 //   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
 // Who may do what (level from meta/levels, read with the person's own sign-in):
@@ -47,10 +48,22 @@ export async function access(em, tok) {
 export function slim(x, line, day) {
   if (x.t === "cs" || x.t === "cp") { const bad = x.t === "cp" ? [...Object.keys(CKM).filter((k) => x.mt[k] === "no").map((k) => CKM[k]), ...Object.keys(CKF).filter((k) => x.fp[k] === "no").map((k) => "First pack: " + CKF[k])] : [...x.op.flatMap((o) => Object.keys(CSV).filter((k) => o.v[k] === "no").map((k) => CSV[k])), ...Object.keys(CSP).filter((k) => x.fp[k] === "no").map((k) => "First piece: " + CSP[k])], j = (p) => [p.ar, p.sz, p.co].filter(Boolean).join(", ");
     return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: x.nw.ytm, cu: x.nw.cu, de: x.nw.de, ar: S(j(x.nw), 90), op: S(j(x.pv), 90), oc: "", oo: "", w: [], n: 1, b: bad.length ? 1 : 0, r: 0, l: 0, f: [], c: bad.slice(0, 20), re: 0 }; }
+  if (x.t === "ct" || x.t === "nc") { const y = x.yt || [], w = Math.round(Object.values(x.d || {}).reduce((a, v) => a + (+v || 0), 0) * 100) / 100;
+    return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: S(x.ytm, 20), cu: S(y[0], 60), de: S(x.dc || y[1], 80), ar: S(x.art || y[2], 60), op: x.t === "ct" ? S(x.rn, 30) : "", oc: "", oo: "", w: x.who || [], n: x.t === "ct" ? x.cm : x.q, b: x.t === "ct" ? w : x.q, r: x.t === "ct" ? 0 : x.q, l: 0, f: x.t === "nc" ? [x.d] : [], c: [], re: 0, ...(x.t === "ct" ? { rm: x.rm, d: x.d } : {}) }; }
   const P = Array.isArray(x.pcs) ? x.pcs : [], y = Array.isArray(x.yt) ? x.yt : [], o = x.o || {}, isBad = (p) => p.s === "al" || p.s === "rj", cf = x.cf || {};
   const crit = P.some((p) => (p.f || []).some((f) => f.v === "CR" || (!f.v && [14, 15, 34].includes(f.d)))), b = P.filter(isBad).length;
   return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: S(x.ytm, 20), cu: S(y[0], 60), de: S(y[1], 80), ar: S(y[2], 60), op: S(o.n, 60), oc: S(o.c, 20), oo: S(o.o, 40), w: (x.who || []).slice(0, 2).map((v) => S(v, 80)),
     n: P.length, b, r: P.filter((p) => p.s === "rj").length, l: x.t === "in" ? (crit || b > 1 ? 3 : b + 1) : 0, f: P.flatMap((p) => (p.f || []).map((f) => +f.d)).slice(0, 80), c: x.t === "pk" ? P.flatMap((p) => (p.f || []).map((f) => f.pt)).slice(0, 80) : Object.keys(cf).filter((k) => cf[k] === "no"), re: x.re ? 1 : 0 };
+}
+// cutting: one roll (ct, the mill's form YTML/QCS/FOR/01), all in metres; NCP rejection (nc): reject pieces a checker found outside the random sample
+const CTD = ["joint", "hole", "sp", "mp", "patta", "stain", "weave", "bleed", "spot", "bow", "lcr", "sw", "oth", "hid", "op"];
+const M2 = (v) => Math.round(Math.max(0, Math.min(99999, +v || 0)) * 100) / 100;
+function cleanCut(x, em) {
+  const b = { t: x.t, ytm: S(x.ytm, 20).trim(), yt: Array.isArray(x.yt) ? x.yt.slice(0, 9).map((v) => S(v, 120)) : [], nm: S(x.nm, 60), code: S(x.code, 20), nt: S(x.nt, 200).trim(), pcs: [], at: x.at, em };
+  if (x.t === "nc") { const q = Math.floor(+x.q || 0), who = (Array.isArray(x.who) ? x.who : []).slice(0, 2).map((v) => S(v, 80).trim()).filter(Boolean); return q > 0 && q <= 100000 && who.length ? { ...b, who, q, d: Math.max(0, Math.min(200, Math.floor(+x.d || 0))) } : null; }
+  const d = {}; CTD.forEach((k) => { const v = M2((x.d || {})[k]); if (v) d[k] = v; }); const rm = M2(x.rm), cm = M2(x.cm), ws = CTD.reduce((a, k) => a + (d[k] || 0), 0);
+  if (!S(x.rn, 30).trim() || !b.ytm || !(rm > 0) || !(cm > 0) || cm > rm || ws > cm + 0.001) return null;
+  return { ...b, rn: S(x.rn, 30).trim(), rm, cm, d, q: Math.floor(M2(x.q)), ...Object.fromEntries(["job", "w", "gr", "dc", "art"].map((k) => [k, S(x[k], 60).trim()])) };
 }
 // changeover: stitching (cs, the mill's form YTML/QCS/FOR/05) and packing (cp, YTML/QCS/FOR/16)
 const CKM = { cm: "Components", st: "Stiffner", bb: "Belly band", po: "Pouch", sm: "Shipping marks", tc: "Tag cards", ha: "Hanger", ic: "Inlay card", ca: "Cartons", bc: "Barcode", pb: "Poly bags", sf: "Stretch film", wf: "Wrapping fibers" }, CKF = { cm: "Components", fo: "Folding style", sz: "Size" };
@@ -62,10 +75,12 @@ function cleanCo(x, em) {
 }
 function cleanRec(it, em) {
   if (it.j && typeof it.j === "object" && (it.j.t === "cs" || it.j.t === "cp")) return cleanCo(it.j, em);
+  if (it.j && typeof it.j === "object" && (it.j.t === "ct" || it.j.t === "nc")) return cleanCut(it.j, em);
   const x = it.j; if (!x || typeof x !== "object" || !["in", "rn", "pk"].includes(x.t)) return null;
   const PT = ["pp", "in", "bc", "fo", "pb", "st", "ot"], YN = (v) => (["ok", "no", "na"].includes(v) ? v : "");
-  if (x.t === "pk") { x.vs = Math.max(1, Math.min(3, Math.round(+x.vs) || 1)); x.eq = { sc: YN((x.eq || {}).sc), ws: YN((x.eq || {}).ws) }; x.ct = (Array.isArray(x.ct) ? x.ct : []).slice(0, 3).map((v) => S(v, 8)); x.nt = S(x.nt, 200); x.sh = S(x.sh, 20); }
-  const P = Array.isArray(x.pcs) ? x.pcs.slice(0, 28) : []; if (!P.length) return null;
+  if (x.t === "pk") { x.vs = Math.max(1, Math.min(3, Math.round(+x.vs) || 1)); x.eq = { sc: YN((x.eq || {}).sc), ws: YN((x.eq || {}).ws) }; x.ct = (Array.isArray(x.ct) ? x.ct : []).slice(0, 3).map((v) => S(v, 8)); x.nt = S(x.nt, 200); x.sh = S(x.sh, 20); x.bcv = S(x.bcv, 60); x.cl = Object.fromEntries(Object.entries(x.cl || {}).filter((z) => /^\d{1,2}$/.test(z[0]) && (z[1] === "no" || z[1] === "na"))); }
+  if (x.oo != null) x.oo = S(x.oo, 40);
+  const P = Array.isArray(x.pcs) ? x.pcs.slice(0, x.t === "in" ? 28 : 200) : []; if (!P.length) return null;
   x.pcs = P.map((p) => ({ s: ["ok", "al", "rj"].includes(p.s) ? p.s : "ok", f: (Array.isArray(p.f) ? p.f : []).slice(0, 12).map((f) => ({ d: Math.max(0, Math.min(200, +f.d || 0)), x: Math.round((+f.x || 0) * 1000) / 1000, y: Math.round((+f.y || 0) * 1000) / 1000, ...(x.t === "pk" ? { pt: PT.includes(f.pt) ? f.pt : "ot" } : {}), ...(["CR", "MJ", "MN"].includes(f.v) ? { v: f.v } : {}), ...(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f.ph || "") && f.ph.length < 60000 ? { ph: f.ph } : {}) })) }));
   x.em = em; return x;
 }
@@ -74,9 +89,10 @@ const own = (ph) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(ph || "") &&
 async function pull(db, q) {
   const day = q.get("day") || "", line = q.get("line") || "", since = Math.max(0, (+q.get("since") || 0) - 4000), now = Date.now();
   if (!DAY.test(day) || (line && !LINE.test(line))) return J(400, { error: "Not valid" });
-  const L = line ? " AND line = ?3" : "", b = (s, ...a) => (line ? db.prepare(s).bind(...a, line) : db.prepare(s).bind(...a));
+  // cutting (ct) and NCP (nc) only go to pages that know them (x=1); older open pages would not be able to draw them
+  const X0 = q.has("x") ? "" : " AND t NOT IN ('ct', 'nc')", L = line ? " AND line = ?3" : "", b = (s, ...a) => (line ? db.prepare(s).bind(...a, line) : db.prepare(s).bind(...a));
   const [r, l, g] = await db.batch([
-    b("SELECT id, line, del, j FROM qc_rec WHERE day = ?1 AND upd > ?2" + L + " ORDER BY at LIMIT 3000", day, since),
+    b("SELECT id, line, del, j FROM qc_rec WHERE day = ?1 AND upd > ?2" + X0 + L + " ORDER BY at LIMIT 3000", day, since),
     b("SELECT line, ctx, wt, run, upd, em FROM qc_ln WHERE day = ?1 AND upd > ?2" + L, day, since),
     b("SELECT line, f, role, del, j FROM qc_sg WHERE day = ?1 AND upd > ?2" + L, day, since)]);
   const o = line ? await db.prepare("SELECT id, line, kind, del, j FROM qc_op WHERE line = ?1 AND upd > ?2 AND (del = 0 OR ?2 > 0) LIMIT 600").bind(line, since).all() : { results: [] };
@@ -91,7 +107,7 @@ async function pull(db, q) {
 async function range(db, q) {
   const a = q.get("from") || "", z = q.get("to") || ""; if (!DAY.test(a) || !DAY.test(z) || a > z) return J(400, { error: "Choose the dates again" });
   if ((Date.parse(z) - Date.parse(a)) / 864e5 > 31) return J(400, { error: "Choose 31 days or less" });
-  const r = await db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0 ORDER BY day, at LIMIT 45000").bind(a, z).all();
+  const r = await db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0" + (q.has("x") ? "" : " AND t NOT IN ('ct', 'nc')") + " ORDER BY day, at LIMIT 45000").bind(a, z).all();
   const zp = q.has("z"), no = zp ? " AND day NOT IN (SELECT day FROM qc_dz)" : "", Z = zp ? (await db.prepare("SELECT day, u FROM qc_dz WHERE day >= ?1 AND day <= ?2").bind(a, z).all()).results.map((x) => [x.day, x.u]) : [];
   const old = await db.prepare("SELECT s FROM qc_old WHERE day >= ?1 AND day <= ?2" + no + " UNION ALL SELECT s FROM qc_od WHERE day >= ?1 AND day <= ?2" + no + " LIMIT 45000").bind(a, z).all();
   return new Response('{"rows":[' + r.results.concat(old.results).map((x) => x.s).filter(Boolean).join(",") + "]" + (zp ? ',"z":' + JSON.stringify(Z) : "") + "}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -124,9 +140,19 @@ async function mtSum(db, a, z) {
   const F = {}; r[1].results.forEach((x) => (F[x.y + "|" + x.t] = F[x.y + "|" + x.t] || []).push([x.f, x.q]));
   return r[0].results.map((x) => [S(x.y, 20), x.t, x.n, x.p || 0, x.b || 0, x.d || 0, x.a, x.z, F[x.y + "|" + x.t] || []]);
 }
+async function names(db) {
+  const today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), H = { headers: { "content-type": "application/json", "cache-control": "no-store" } };
+  const k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_ml'").first(); if (k && k.j.slice(0, 30).includes(`"day":"${today}"`)) return new Response(k.j, H);
+  const v = "WITH v AS (SELECT t, line, s FROM qc_rec WHERE day >= ?1 AND del = 0 UNION ALL SELECT t, NULL, s FROM qc_old WHERE day >= ?1 UNION ALL SELECT t, NULL, s FROM qc_od WHERE day >= ?1) ";
+  const r = await db.batch([db.prepare(v + "SELECT json_extract(s, '$.op') n, json_extract(s, '$.oc') c, json_extract(s, '$.oo') o, COUNT(*) q FROM v WHERE t = 'in' AND s IS NOT NULL GROUP BY 1, 2, 3 ORDER BY q DESC LIMIT 4000").bind(from),
+    db.prepare(v + "SELECT e.value n, COUNT(*) q FROM v, json_each(v.s, '$.w') e WHERE t = 'rn' AND v.s IS NOT NULL GROUP BY 1 ORDER BY q DESC LIMIT 1500").bind(from)]);
+  const O = new Map(); r[0].results.forEach((x) => { const n = S(x.n, 60).trim(), key = n.toLowerCase() + "|" + S(x.c, 20); if (n && !O.has(key)) O.set(key, [n, S(x.c, 20), S(x.o, 40).replace(/^\d+\s*/, "")]); });
+  const js = JSON.stringify({ day: today, op: [...O.values()].slice(0, 2500), ck: r[1].results.map((x) => S(x.n, 80)).filter(Boolean) });
+  await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_ml', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), js).run(); return new Response(js, H);
+}
 let MTH = null;
-async function metro(db) {
-  if (MTH && Date.now() - MTH.at < 60e3) return MTH.r();
+async function metro(db, x1) {
+  if (MTH && Date.now() - MTH.at < 60e3) return MTH.r(x1);
   const pk = Date.now() + 5 * 36e5, D = (n) => new Date(pk - n * 864e5).toISOString().slice(0, 10), cut = D(1), from = D(150); let k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_mt'").first();
   k = k ? JSON.parse(k.j) : null; if (!k || k.cut !== cut) { k = { cut, y: await mtSum(db, from, cut) }; await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_mt', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), JSON.stringify(k)).run(); }
   const M = new Map(k.y.map((x) => [x[0] + "|" + x[1], x])), add = (x) => { const o = M.get(x[0] + "|" + x[1]); if (!o) return M.set(x[0] + "|" + x[1], x); for (const i of [2, 3, 4, 5]) o[i] += x[i]; if (x[6] < o[6]) o[6] = x[6]; if (x[7] > o[7]) o[7] = x[7]; const f = new Map(o[8]); x[8].forEach((v) => f.set(v[0], (f.get(v[0]) || 0) + v[1])); o[8] = [...f].sort((p, q) => q[1] - p[1]).slice(0, 4); };
@@ -135,8 +161,8 @@ async function metro(db) {
   const day = [...M.values()].reduce((m, x) => (x[7] > m ? x[7] : m), ""), T = {}; let F = [];
   if (day) { (await mtSum(db, day, day + "~")).forEach((x) => { const o = (T[x[1]] = T[x[1]] || [0, 0, 0, 0]); for (let i = 0; i < 4; i++) o[i] += x[i + 2]; });
     F = (await db.prepare(MT_T + "SELECT e.value f, COUNT(*) q FROM v, json_each(v.s, '$.f') e WHERE v.s IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 60").bind(day, day + "~").all()).results.map((x) => [x.f, x.q]); }
-  const js = JSON.stringify({ y: [...M.values()], day, T, F });
-  MTH = { at: Date.now(), r: () => new Response(js, { headers: { "content-type": "application/json", "cache-control": "no-store" } }) }; return MTH.r();
+  const out = (x) => { const ok = (t) => x || (t !== "ct" && t !== "nc"); return JSON.stringify({ y: [...M.values()].filter((v) => ok(v[1])), day, T: Object.fromEntries(Object.entries(T).filter((v) => ok(v[0]))), F }); }, js = [out(0), out(1)];
+  MTH = { at: Date.now(), r: (x) => new Response(js[x ? 1 : 0], { headers: { "content-type": "application/json", "cache-control": "no-store" } }) }; return MTH.r(x1);
 }
 async function oldInfo(db) { const r = await db.batch([db.prepare("SELECT t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT t, day FROM qc_old UNION ALL SELECT t, day FROM qc_od) GROUP BY t"), db.prepare("SELECT b, t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT b, t, day FROM qc_old UNION ALL SELECT b, t, day FROM qc_od) GROUP BY b, t ORDER BY b DESC LIMIT 5")]); return J(200, { sum: r[0].results, last: r[1].results }); }
 async function oldSave(db, it) {
@@ -175,7 +201,7 @@ async function save(db, items, em, me) {
       const old = await db.prepare("SELECT em, del FROM qc_rec WHERE id = ?1").bind(id).first(); if (old && old.del) { ok.push(id); continue; }
       Q.push(db.prepare("INSERT INTO qc_rec (id, day, line, t, em, at, upd, j, s) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET j = excluded.j, s = excluded.s, upd = excluded.upd").bind(id, day, line, x.t, em, x.at, now, js, JSON.stringify(slim(x, line, day))));
       // a new check on a signed report: the signatures are asked for again
-      if (!old) Q.push(db.prepare("UPDATE qc_sg SET del = 1, upd = ?1 WHERE day = ?2 AND line = ?3 AND f = ?4 AND del = 0").bind(now, day, line, x.t));
+      if (!old) Q.push(db.prepare("UPDATE qc_sg SET del = 1, upd = ?1 WHERE day = ?2 AND line = ?3 AND f IN (?4, ?5) AND del = 0").bind(now, day, line, x.t === "nc" ? "rn" : x.t, x.t === "ct" ? "cd" : "-"));
       ok.push(id);
     } else if (it.k === "del") { // Undo: own check, within 15 minutes
       if (!me.check) { deny(it, "Only QC does checks"); continue; }
@@ -185,7 +211,7 @@ async function save(db, items, em, me) {
       const o = it.j || {}, j = { n: S(o.n, 60).trim(), c: S(o.c, 20).trim(), o: S(o.o, 40).trim(), m: S(o.m, 20).trim(), spi: Math.max(1, Math.min(40, +o.spi || 9)) }; if (!j.n) { deny(it, "name"); continue; }
       Q.push(db.prepare("INSERT INTO qc_op (id, line, kind, upd, del, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET j = excluded.j, del = excluded.del, upd = excluded.upd, em = excluded.em").bind(id, line, it.kind, now, it.del ? 1 : 0, em, JSON.stringify(j))); ok.push(id);
     } else if (it.k === "sg") {
-      if (!(me.check || me.boss) || !(["in", "rn", "pk"].includes(it.f) || /^c\d{13,17}$/.test(it.f || "")) || !["qc", "inch", "pm", "head", "lead", "qm", "chk", "by", "qh", "bh", "mt"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
+      if (!(me.check || me.boss) || !(["in", "rn", "pk", "ct", "cd"].includes(it.f) || /^c\d{13,17}$/.test(it.f || "")) || !["qc", "inch", "pm", "head", "lead", "qm", "chk", "by", "qh", "bh", "mt"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
       Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), at: now, em }))); ok.push(it.role);
     } else if (it.k === "wt" || it.k === "ctx" || it.k === "run") {
       if (it.k === "wt" ? !(me.check || me.boss) : !me.check) { deny(it, "access"); continue; }
@@ -206,7 +232,8 @@ export async function onRequest({ request, env }) {
     const me = await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
     await ready(env.DB); const u = new URL(request.url);
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
-    if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB);
+    if (request.method === "GET" && u.searchParams.has("ml")) return me.check ? await names(env.DB) : J(403, { error: "Only QC does checks" });
+    if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB, u.searchParams.has("x"));
     if (request.method === "GET" && u.searchParams.has("zd")) return await packets(env.DB, u.searchParams);
     if (request.method === "GET") return u.searchParams.has("from") ? await range(env.DB, u.searchParams) : await pull(env.DB, u.searchParams);
     if (request.method !== "POST") return J(405, { error: "Not allowed" });
