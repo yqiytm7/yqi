@@ -71,6 +71,8 @@ function olParse(rows){ var hi = -1; for(var i = 0; i < Math.min(rows.length, 40
     var qty = +g(r, "qty") || 0; if(!qty) return; var key = [g(r, "design"), g(r, "size"), g(r, "set")].join("|"), l = o.L[key] = o.L[key] || {d: String(g(r, "design") || "").trim(), s: String(g(r, "size") || "").trim(), set: String(g(r, "set") || "").trim(), q: 0, cut: 0, pk: 0, ex: 0, n: 0};
     var dt = String(g(r, "dty") || "").trim().toUpperCase(); if(dt && !l.ot) l.ot = dt.replace(/\s+/g, " ").slice(0, 60); if(!l.t && dt) l.t = /^(N|NEW)\b/.test(dt) ? "N" : /^(O|ONE)/.test(dt) ? "O" : /^(R|REP)/.test(dt) ? "R" : dt.split(/[\s\/,-]+/)[0].slice(0, 6) || "R";
     var an = String(g(r, "art") || "").trim(); if(an && !l.a) l.a = an; l.n++;
+    // every article of the line, and its version / color when the file has that column (QC chooses article, design, color, size)
+    if(an && l.a !== an){ l.as = l.as || [l.a]; if(l.as.indexOf(an) < 0 && l.as.length < 12) l.as.push(an); } var vn = String(g(r, "ver") || "").trim(); if(vn){ l.vs = l.vs || []; if(l.vs.indexOf(vn) < 0 && l.vs.length < 20) l.vs.push(vn); }
     l.q += qty; l.cut += +g(r, "cut") || 0; l.pk += +g(r, "pack") || 0; l.ex += +g(r, "exp") || 0; });
   return Object.keys(M).map(function(y){ var o = M[y]; o.lines = Object.keys(o.L).map(function(k){ return o.L[k]; }); delete o.L; o.qty = o.lines.reduce(function(s, l){ return s + l.q; }, 0); o.cut = o.lines.reduce(function(s, l){ return s + l.cut; }, 0); o.pk = o.lines.reduce(function(s, l){ return s + l.pk; }, 0); o.ex = o.lines.reduce(function(s, l){ return s + l.ex; }, 0); return o; }); }
 function olCol(){ return FS.collection("ol"); }
@@ -106,7 +108,7 @@ function olApiMerge(M, items, now){ var ch = {}, msg = {}, packed = [], fresh = 
         if(po.length) o.po = po; if(upc.length) o.upc = upc; if(ql.length) o.qual = ql;
         // the IOC is the full order of this YTM: its lines replace the old ones; a quantity not sent keeps the old line's figure
         var old = {}, L = {}, ord = []; (o.lines || []).forEach(function(l){ old[lk(l.d, l.s, l.set)] = l; });
-        R.forEach(function(r){ var k = lk(r.design, r.size, r.set), l = L[k]; if(!l){ l = L[k] = {d: S(r.design), s: S(r.size), set: S(r.set), q: 0, __n: {}}; ord.push(k); var t = S(r.design_type).toUpperCase(); if(t === "N" || t === "O" || t === "R") l.t = t; else if(old[k] && old[k].t) l.t = old[k].t; }
+        R.forEach(function(r){ var k = lk(r.design, r.size, r.set), l = L[k]; if(!l){ l = L[k] = {d: S(r.design), s: S(r.size), set: S(r.set), q: 0, __n: {}}; ord.push(k); var t = S(r.design_type).toUpperCase(); if(t === "N" || t === "O" || t === "R") l.t = t; else if(old[k] && old[k].t) l.t = old[k].t; var an = S(r.article) || (old[k] || {}).a; if(an) l.a = an; ["as", "vs", "ot"].forEach(function(f){ if((old[k] || {})[f]) l[f] = old[k][f]; }); }
           l.q += +r.quantity || 0; [["cut", "cut"], ["stitched", "sti"], ["packed", "pk"], ["exported", "ex"]].forEach(function(p){ if(r[p[0]] != null){ l[p[1]] = (l.__n[p[1]] ? +l[p[1]] || 0 : 0) + (+r[p[0]] || 0); l.__n[p[1]] = 1; } }); });
         o.lines = ord.map(function(k){ var l = L[k], ol = old[k] || {}; ["cut", "sti", "pk", "ex"].forEach(function(f){ if(!l.__n[f]) l[f] = +ol[f] || 0; }); if(!l.__n.sti && !ol.sti) delete l.sti; delete l.__n; return l; });
         o.qty = sum(o, "q"); o.cut = sum(o, "cut"); o.pk = sum(o, "pk"); o.ex = sum(o, "ex"); var st = sum(o, "sti"); if(st || o.sti) o.sti = st; o.iocAt = now; });
