@@ -7031,8 +7031,9 @@ var qiListQM0 = qiList; qiList = function(o){ var mt = qiIsMetro(o), add = mt &&
 // functions/api/qc.js adds the checks up for every YTM: inline = Inline, random (pieces the checkers passed) = End-line checking, packing = Packing inspection,
 // the two changeovers = their own stops. One line for each YTM and kind; a tap opens those checks in QC inspection.
 // They show the defects and DHU, but give no Pass or Fail to a lot: that stays with QA. A stop without QC checks stays "not needed", not "skipped"
-var QCM = null, QCM_L = [], QCMP = null, QCM_AT = 0, QCM_K = {"in": ["qcf_in", "Inline checks", "inl", "clock"], rn: ["qcf_rn", "Random checks", "chk", "chk"], pk: ["qcf_pk", "Packing checks", "pka", "box"], cs: ["qcf_cs", "Stitching changeover", "sco", "swap"], cp: ["qcf_cp", "Packing changeover", "pco", "swap"]};
-Object.keys(QCM_K).forEach(function(k){ var t = QCM_K[k]; QP_T[t[0]] = ["qc", t[1], "", t[3]]; QI_TYPES.push([t[0], t[1], k === "cs" || k === "cp" ? "co" : "dhu"]); window.YQNOPICK[t[0]] = 1; });
+var QCM = null, QCM_L = [], QCMP = null, QCM_AT = 0, QCM_K = {"in": ["qcf_in", "Inline checks", "inl", "clock"], rn: ["qcf_rn", "Random checks", "chk", "chk"], pk: ["qcf_pk", "Packing checks", "pka", "box"], cs: ["qcf_cs", "Stitching changeover", "sco", "swap"], cp: ["qcf_cp", "Packing changeover", "pco", "swap"], ct: ["qcf_ct", "Cutting rolls", "cut", "scis"]};
+function qcmNoPc(k){ return k === "cs" || k === "cp" || k === "ct" || k === "nc"; } // counted in changeovers or metres, never as pieces
+Object.keys(QCM_K).forEach(function(k){ var t = QCM_K[k]; QP_T[t[0]] = ["qc", t[1], "", t[3]]; QI_TYPES.push([t[0], t[1], qcmNoPc(k) ? "co" : "dhu"]); window.YQNOPICK[t[0]] = 1; });
 delete TR_NEW.pco; // changeovers are done in the QC app
 // defect numbers of the QC app (the same order as DEF in tools/qc_src/common.js); old records carry the name itself
 var QCM_D = ["Uneven stitch", "Insecure / slanted label", "Skip / slip stitch", "Less SPI", "Broken stitch", "Bad / poor stitch", "Open seam / hem", "Loose stitch", "Uncut thread", "Oil stain", "Puckering", "Damaged fabric / hole", "Dirt mark", "Needle hole", "Missing label", "Wrong / damaged label", "Raw edge", "Short size", "Shaded parts", "Damaged zipper", "Bowing / skew", "Unmatched thread", "Joint out", "Pen mark", "Excess size", "Width variation", "Inverse", "Wrong pattern", "Wrong GSM polyfill", "Inside carbon", "OBA thread", "Pleats", "Tight stitch", "Wrong direction stitch", "Wrong direction / made up", "Broken slider", "Clipper cuts", "Eyelet marks", "Damaged eyelet", "Fluff / loose thread", "Insecure bar tack", "Iron shining / iron mark", "Misprint / off print", "Poor mitred corners", "Overlap fabric", "Feed dog mark", "Improper eyelet punching", "Improper polyfill", "Button / eyelet alignment out", "Missing kaj, button, eyelet, loop", "Uneven piping attach", "Uneven pocket attach", "Unmatched ties / tabs", "Wrong label placement", "Embroidery fault", "Damaged cord piping", "Touching / mending", "Short / excess mouth opening", "Weaving defects", "Wrinkles on pieces", "Damaged kaj, button"];
@@ -7042,9 +7043,9 @@ QCM_D.forEach(function(n, i){ [n].concat(n.split("/")).forEach(function(v, j){ v
 function qcmDef(f){ if(typeof f === "number") return QCM_D[f] || "Other"; var i = QCM_A[trK(f)]; return i != null ? QCM_D[i] : String(f); }
 function qcmTop(L){ var m = {}; (L || []).forEach(function(f){ var n = qcmDef(f[0]); m[n] = (m[n] || 0) + f[1]; }); return Object.keys(m).map(function(n){ return {n: n, q: m[n]}; }).sort(function(a, b){ return b.q - a.q; }); }
 function qcmLoad(){ if(QCM && Date.now() - QCM_AT < 120000) return Promise.resolve(QCM); if(QCMP) return QCMP; if(!EMAIL) return Promise.resolve(null);
-  QCMP = qciBridge("").api("GET", "mt=1").then(function(j){ var was = QCM && JSON.stringify(QCM); QCM = j; QCM_AT = Date.now(); QCMP = null;
-    QCM_L = (j.y || []).map(function(v){ var k = QCM_K[v[1]], y = trY(v[0]); if(!k || !y) return null; var o = trOl(y) || {}, co = v[1] === "cs" || v[1] === "cp", w = v[8].reduce(function(a, f){ return a + f[1]; }, 0), n = v[2].toLocaleString("en-US");
-      return {_id: "qc:" + v[0] + ":" + v[1], qcm: 1, qk: v[1], qy: v[0], q0: v[6], type: k[0], no: n + (co ? " changeover" : " check") + (v[2] === 1 ? "" : "s"), ytm: y, st: "done", res: "", cust: o.cust || "", design: o.prog || "", date: v[7], at: Date.parse(v[7] + "T12:00:00") || 0, upd: Date.parse(v[7] + "T12:00:00") || 0, pcs: co ? 0 : v[3], lot: co ? "" : v[3], bad: v[4], nck: v[2],
+  QCMP = qciBridge("").api("GET", "x=1&mt=1").then(function(j){ var was = QCM && JSON.stringify(QCM); QCM = j; QCM_AT = Date.now(); QCMP = null;
+    QCM_L = (j.y || []).map(function(v){ var k = QCM_K[v[1]], y = trY(v[0]); if(!k || !y) return null; var o = trOl(y) || {}, co = qcmNoPc(v[1]), w = v[8].reduce(function(a, f){ return a + f[1]; }, 0), n = v[2].toLocaleString("en-US");
+      return {_id: "qc:" + v[0] + ":" + v[1], qcm: 1, qk: v[1], qy: v[0], q0: v[6], type: k[0], no: n + (v[1] === "ct" ? " roll" : co ? " changeover" : " check") + (v[2] === 1 ? "" : "s"), ytm: y, st: "done", res: "", cust: o.cust || "", design: o.prog || "", date: v[7], at: Date.parse(v[7] + "T12:00:00") || 0, upd: Date.parse(v[7] + "T12:00:00") || 0, pcs: co ? 0 : v[3], lot: co ? "" : v[3], bad: v[4], nck: v[2],
         defects: co ? [] : qcmTop(v[8]).concat(v[5] > w ? [{n: "", q: v[5] - w}] : [])}; }).filter(Boolean);
     if(JSON.stringify(j) !== was) mtFresh(); return QCM; }, function(){ QCMP = null; QCM_AT = Date.now() - 90000; return QCM; }); return QCMP; }
 var trStageQcm0 = trStage; trStage = function(x){ if(x && x.qcm) return QCM_K[x.qk][2]; return trStageQcm0(x); };
@@ -7063,11 +7064,11 @@ var qiListQcm0 = qiList; qiList = function(o){ if(qiIsMetro(o)) qcmLoad(); retur
 function qcMetroTidy(o){ var X = o.querySelector("#yqRpB"); if(!X) return; var qb = X.querySelector('.mtC [data-mt="qc"]'), C = qb && qb.closest(".mtC");
   X.querySelectorAll('[data-qid^="qa:"]').forEach(function(b){ b.onclick = function(){ var x = qaMtRecs().filter(function(y){ return y._id === b.dataset.qid; })[0]; if(x) qiShow(o, x); }; });
   if(!C) return; var T = (QCM || {}).T || {}, day = (QCM || {}).day || "", td = ymd(new Date()), n = 0, p = 0, b = 0, d = 0, nf = function(v){ return Number(v || 0).toLocaleString("en-US"); }, pc = function(a, z){ return z ? (a * 100 / z).toFixed(1) + "%" : "–"; };
-  Object.keys(T).forEach(function(k){ if(k === "cs" || k === "cp"){ n += T[k][0]; return; } n += T[k][0]; p += T[k][1]; b += T[k][2]; d += T[k][3]; });
+  Object.keys(T).forEach(function(k){ if(k === "nc") return; if(qcmNoPc(k)){ n += T[k][0]; return; } n += T[k][0]; p += T[k][1]; b += T[k][2]; d += T[k][3]; });
   var back = function(){ qiList(o); };
   C.innerHTML = '<div class="mtCH"><b style="color:var(--g)">QC · floor</b><span>' + (day ? (day === td ? "Today" : "Last checks, " + esc(dmy(day))) : QCM ? "No checks yet" : "Loading…") + '</span></div>' + (day ?
     '<div class="mtK3"><div><small>Checks</small><b>' + nf(n) + '</b></div><div><small>Pieces</small><b>' + nf(p) + '</b></div><div><small>Faulty</small><b>' + pc(b, p) + '</b></div></div>' +
-    Object.keys(QCM_K).map(function(k){ var v = T[k], co = k === "cs" || k === "cp"; if(!v) return ""; return '<button class="mtI" data-qck="' + k + '"><span class="a"><b>' + esc(QCM_K[k][1]) + '</b><em style="color:var(--tx)">' + (co ? (v[2] ? nf(v[2]) + " not OK" : "All OK") : pc(v[2], v[1]) + " faulty") + '</em></span><span class="s" style="display:block">' + nf(v[0]) + (co ? " done" : " checks · " + nf(v[1]) + " pieces") + '</span></button>'; }).join("") +
+    Object.keys(QCM_K).map(function(k){ var v = T[k], ct = k === "ct", co = qcmNoPc(k) && !ct; if(!v) return ""; return '<button class="mtI" data-qck="' + k + '"><span class="a"><b>' + esc(QCM_K[k][1]) + '</b><em style="color:var(--tx)">' + (co ? (v[2] ? nf(v[2]) + " not OK" : "All OK") : pc(v[2], v[1]) + (ct ? " wastage" : " faulty")) + '</em></span><span class="s" style="display:block">' + nf(v[0]) + (co ? " done" : ct ? " rolls · " + nf(Math.round(v[1])) + " m" : " checks · " + nf(v[1]) + " pieces") + '</span></button>'; }).join("") +
     ((QCM.F || []).length ? '<div style="font:500 12.5px/1.5 Inter,sans-serif;color:var(--mu)">Most found: <span style="color:var(--tx)">' + esc(qcmTop(QCM.F).slice(0, 3).map(function(f){ return f.n + " (" + nf(f.q) + ")"; }).join(", ")) + '</span></div>' : '') : '<div class="mtE">' + (QCM ? "QC checks from the phone app show here." : "Loading the QC checks…") + '</div>') +
     '<div class="mtBt"><button class="p" data-qco style="background:var(--g);color:var(--gt)">Open QC inspection</button><button class="o" data-mt2="tr">Tracker</button></div>';
   C.querySelectorAll("[data-qck]").forEach(function(e){ e.onclick = function(){ qcmGo(o, {n: QCM_K[e.dataset.qck][1], g: {t: e.dataset.qck}, from: day, to: day}, back); }; });
@@ -8511,7 +8512,8 @@ function qciLoad(){ if(window.YQQC_SRC) return Promise.resolve(); if(QCI_JS) ret
     s.onload = ok; s.onerror = function(){ QCI_JS = null; no(new Error("QC inspection could not load. Check the internet and try again.")); }; document.head.appendChild(s); });
   return QCI_JS; }
 // who checks: the owner and people with the access "QC" in People. Who signs on the web: management and people who can change data
-function qciCan(){ return !!EMAIL && (EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc"); }
+// without internet the access list cannot be read: the last known answer for this person counts (the server checks every upload again)
+function qciCan(){ if(!EMAIL) return false; if(EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc") return true; return !Object.keys(LEVELS.m || {}).length && lsGet("yqi_qcok") === EMAIL; }
 function qciBoss(){ return OWNER || LV === "auth" || (LEVELS.mg || []).indexOf(EMAIL) >= 0; }
 function qciUq(L, k){ var o = {}; return (L || []).map(function(l){ return String(l[k] || "").trim(); }).filter(function(v){ return v && !o[v] && (o[v] = 1); }).slice(0, 40); }
 function qciBridge(mode){ var va = !!window.YQVAON, go = mode === "web" ? window.__yqQcGo : null; window.__yqQcGo = null; return {mode: mode, go: go, email: (va ? "view:" : "") + EMAIL, name: frName(), boss: qciBoss() && !va, owner: EMAIL === OWNER_EMAIL && !va, xlsx: function(){ return needXlsx(); }, dark: function(){ return document.documentElement.classList.contains("yqdk"); }, back: function(){ qciClose(); },
@@ -8524,14 +8526,14 @@ function qciOn(){ return !!$("yqQcA"); }
 // the phone's back button while QC is open: one step back inside QC, then out to the phone home
 function qciBack(){ if(!qciOn()) return false; var h = false; try{ h = QCI_F.contentWindow.qcBack(); }catch(e){} if(!h) qciClose(); return true; }
 function qciClose(){ var A = $("yqQcA"); if(A) A.remove(); QCI_F = null; lsSet("yqi_qcl", ""); try{ apkDraw(); }catch(e){} }
-function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#edf3e8"); document.body.appendChild(A);
+function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#ffffff"); document.body.appendChild(A);
   lsSet("yqi_qcl", EMAIL); if(!YQBACK.has("apk")) apkBack();
   qciLoad().then(function(){ if(document.body.contains(A)) A.appendChild(qciFrame("app")); }, function(e){ A.remove(); lsSet("yqi_qcl", ""); toastQ(e.message); }); }
 // after sign-in on the phone: a QC goes straight to the checks. The owner too when he signed in from the QC tab, or left it open
 var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc0(u); if(!r || yqJoinTok()) return r;
   var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
-  loadEditors().then(function(){ var c = qciCan(); if(!c){ if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
-    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){}); return r; };
+  loadEditors().then(function(){ var c = qciCan(), kn = Object.keys(LEVELS.m || {}).length; if(c) lsSet("yqi_qcok", EMAIL); else if(kn && lsGet("yqi_qcok") === EMAIL) lsSet("yqi_qcok", ""); if(!c){ if(left && !kn && navigator.onLine === false) return; if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
+    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){ if(qciCan() && EMAIL !== OWNER_EMAIL) qciShow(); }); return r; };
 var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
@@ -8897,7 +8899,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261229-192753", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261229-193738", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
