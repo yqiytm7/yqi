@@ -4976,7 +4976,7 @@ function qiSecBar(o){ var B = o.querySelector("#yqRpB"); if(!B) return;
   return; }
 // Inspection opens on three choices: QA inspection · QC inspection · Accessories inspection · Quality Metro
 var QI_SECS = [["qa", "🛡️", "QA inspection", "Book, run and report: FRI, PFRI, barcode, label check, CAPA and analytics", "#2f8a14"],
-  ["qc", "🧵", "QC inspection", "Changeover on the floor: stitching or packing, QC Head review", "#1f6fb2"],
+  ["qc", "🧵", "QC inspection", "Floor checks as they happen, reports to sign, dashboard and changeover", "#1f6fb2"],
   ["axs", "🏷️", "Accessories inspection", "Labels, barcodes, trims and packing material", "#c2762b"],
   ["mt", "🚇", "Quality Metro", "Every YTM's health and record, PP meeting to container", "#7a4cc2"]];
 function qiHub(o){ var B = o.querySelector("#yqRpB"); if(!B) return; qiSecBar(o); var bar = B.querySelector(":scope > .qiSec"); if(bar) bar.remove();
@@ -6713,7 +6713,7 @@ function apkChN(){ var b = $("ycFabN"), n = b && b.style.display !== "none" ? St
 setInterval(function(){ try{ if(!document.body.classList.contains("yqApkOn")) return; var e = document.querySelector("#yqApk .apChN"); if(!e) return; var b = $("ycFabN"), n = b && b.style.display !== "none" ? String(b.textContent || "").trim() : ""; if(e.textContent !== n) e.textContent = n; e.hidden = !n; }catch(x){} }, 3000);
 function apkIc(k){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + APKIC[k] + '</svg>'; }
 // the phone's back button: inside an inspection one step back; on a tab, back to Home; never out of the app in the middle of an inspection
-function apkBack(){ try{ YQBACK.push(function(){ try{ if(APK.qa){ if(QA_OPT && QA_OPT.back && QA_OPT.back()){} else if(QA_OPT && QA_OPT.list) QA_OPT.list(); } else if(APK.tab !== "home"){ APK.tab = "home"; apkDraw(); } }catch(e){} apkBack(); }, "apk"); }catch(e){} }
+function apkBack(){ try{ YQBACK.push(function(){ try{ if(qciBack()){} else if(APK.qa){ if(QA_OPT && QA_OPT.back && QA_OPT.back()){} else if(QA_OPT && QA_OPT.list) QA_OPT.list(); } else if(APK.tab !== "home"){ APK.tab = "home"; apkDraw(); } }catch(e){} apkBack(); }, "apk"); }catch(e){} }
 // YQI's own inspections (made and given on the web, done on the phone): the ones given to me
 function apkQiLoad(){ if(APK.qiBusy) return APK.qiBusy; try{ APK.qiBusy = qiLoad().then(function(L){ APK.qil = (L || []).slice(); APK.qiAt = Date.now(); APK.qiBusy = null; apkDraw(); }, function(){ APK.qiBusy = null; if(!APK.qil) APK.qil = []; apkDraw(); }); }catch(e){ APK.qil = APK.qil || []; } return APK.qiBusy; }
 function apkQiMine(){ return (APK.qil || []).filter(function(x){ return x.asg === EMAIL && x.st !== "booked"; }).map(function(x){ var op = x.st === "assigned";
@@ -6770,6 +6770,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
     h = head + '<h1>' + hi + ', ' + esc(first) + '<span>' + (todo.length ? todo.length + (todo.length === 1 ? ' inspection to do' : ' inspections to do') : 'Nothing waiting') + '</span></h1>' +
       '<div class="apK"><div><b>' + (todo.length + next.length) + '</b><small>Pending</small></div><div class="g"><b>' + dnT.length + '</b><small>Done today</small></div><div class="' + (flT.length ? 'r' : '') + '"><b>' + flT.length + '</b><small>Failed today</small></div></div>' +
       (function(){ var c = {}; dnT.forEach(function(i){ c[i.type] = (c[i.type] || 0) + 1; }); var L = Object.keys(c).map(function(k){ return [k, c[k]]; }); if(d.can.sha && d.can.shT) L.push(["Shadow audit", d.can.shT]); return L.length ? '<div class="apTd"><small>Done today</small>' + L.map(function(x){ return '<span><b>' + x[1] + '</b> ' + esc(x[0]) + '</span>'; }).join("") + '</div>' : ''; })() +
+      (qciCan() ? '<div class="apQ"><button type="button" data-ap="qci">' + apkIc("list") + 'QC inspection</button></div>' : '') +
       (d.can.bc || d.can.sha ? '<div class="apQ">' + (d.can.bc ? '<button type="button" data-ap="#bc">' + apkIc("scan") + 'Barcode scan</button><button type="button" data-ap="#lc">' + apkIc("tag") + 'Label check</button><button type="button" data-ap="#axs">' + apkIc("list") + 'Barcode reports</button>' : '') + (d.can.sha ? '<button type="button" data-ap="#shadow">' + apkIc("list") + 'Shadow audit</button>' : '') + '</div>' : '') +
       '<div class="apT" role="tablist">' + [["todo", "To do", todo.length], ["next", "Upcoming", next.length], ["done", "Done", done.length]].map(function(x){ return '<button type="button" role="tab" aria-selected="' + (APK.f === x[0]) + '" class="' + (APK.f === x[0] ? 'on' : '') + '" data-f="' + x[0] + '">' + x[1] + '<em>' + x[2] + '</em></button>'; }).join("") + '</div>';
     if(APK.f === "todo") h += (nl ? '<div class="apG r">Missed</div>' + todo.filter(late).map(card).join("") + '<div class="apG">Today</div>' : '') + (todo.filter(function(i){ return !late(i); }).map(card).join("") || (nl ? '' : '<div class="apX"><b>All done for today</b>New inspections come here when they are given to you.</div>'));
@@ -6813,7 +6814,7 @@ function apkDraw(){ var S0 = $("yqApkS"); if(!S0 || APK.qa) return; var d = apkD
   S0.querySelectorAll("[data-nh]").forEach(function(b){ b.onclick = function(){ var h = b.dataset.nh; if(!h || h.charAt(0) !== "#" || h === "#ntf") return; if(/^#ins-/.test(h)) h = "#report-" + h.slice(5); apkGo(h); }; });
   S0.querySelectorAll("[data-tab]").forEach(function(b){ b.onclick = function(){ APK.tab = b.dataset.tab; if(APK.tab === "ntf" && QA_OPT){ try{ QA_OPT.ntfLoad(true); setTimeout(function(){ if(QA_OPT.ntfRead) QA_OPT.ntfRead(); }, 2500); }catch(e){} } apkDraw(); }; });
   S0.querySelectorAll("[data-th]").forEach(function(b){ b.onclick = function(){ lsSet("yqa_theme", b.dataset.th === "auto" ? "" : b.dataset.th); yqThemeApply(); apkDraw(); }; });
-  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT && QA_OPT.repack) QA_OPT.repack(); else toastQ("QA is still opening, try again in a moment"); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide(); else if(k === "devs") stOpen("people", "dev");
+  S0.querySelectorAll("[data-ap]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.ap; if(k === "me"){ APK.tab = "me"; apkDraw(); } else if(k === "out") AUTH.signOut().then(function(){ location.reload(); }, function(){ location.reload(); }); else if(k === "sync"){ apkQiLoad(); if(QA_OPT && QA_OPT.sync) QA_OPT.sync(); toastQ("Uploading and refreshing…"); } else if(k === "rp"){ if(QA_OPT && QA_OPT.repack) QA_OPT.repack(); else toastQ("QA is still opening, try again in a moment"); } else if(k === "acc"){ if(typeof accOpen === "function") accOpen(); } else if(k === "guide") apkGuide(); else if(k === "qci") qciShow(); else if(k === "devs") stOpen("people", "dev");
     else if(k === "chat"){ var f = $("ycFab"); if(f) f.click(); else toastQ("Chat is opening…"); } else apkGo(k); }; });
 }
 // tapping a QA phone notification: back to the To do list with fresh data (never pulls someone out of a running inspection)
@@ -8464,6 +8465,48 @@ function yqVaAfter(){ if(EMAIL !== OWNER_EMAIL || window.YQVAON) return; var pk 
       if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
   try{ window.yqKeepScroll(document); }catch(e){}
 })();
+
+// ---------- QC inspection, floor checks (29 Dec 2026): QC checks in the phone app, management sees it on the web ----------
+// The screens are stg/qci.js (built by tools/qc_mount.py from tools/qc_src), each in its own frame; the records are kept by functions/api/qc.js
+var QCI_JS = null, QCI_F = null;
+function qciLoad(){ if(window.YQQC_SRC) return Promise.resolve(); if(QCI_JS) return QCI_JS;
+  QCI_JS = new Promise(function(ok, no){ var a = document.querySelector('script[src*="app.js"]'), s = document.createElement("script"); s.src = a ? a.getAttribute("src").replace(/app\.js/, "qci.js") : "qci.js";
+    s.onload = ok; s.onerror = function(){ QCI_JS = null; no(new Error("QC inspection could not load. Check the internet and try again.")); }; document.head.appendChild(s); });
+  return QCI_JS; }
+// who checks: the owner and people with the access "QC" in People. Who signs on the web: management and people who can change data
+function qciCan(){ return !!EMAIL && (EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc"); }
+function qciBoss(){ return OWNER || LV === "auth" || (LEVELS.mg || []).indexOf(EMAIL) >= 0; }
+function qciBridge(mode){ var va = !!window.YQVAON; return {mode: mode, email: (va ? "view:" : "") + EMAIL, name: frName(), boss: qciBoss() && !va, owner: EMAIL === OWNER_EMAIL && !va, xlsx: function(){ return needXlsx(); }, dark: function(){ return document.documentElement.classList.contains("yqdk"); }, back: function(){ qciClose(); },
+  ol: function(y){ return olLoad().then(function(){ var r = trOl(String(y)); if(!r) return null; var l = (r.lines || [])[0] || {}; return {cust: r.cust || "", design: l.d || "", article: [l.a, l.s].filter(Boolean).join(", "), po: (r.po || []).join(", "), qty: r.qty ? Number(r.qty).toLocaleString("en-US") : "", ship: r.ship ? dmy(r.ship) : ""}; }); },
+  api: function(m, q, b){ if(va && m !== "GET") return Promise.resolve({ok: [], no: [], now: Date.now()});
+    return yqTok().then(function(t){ return fetch("/api/qc" + (q ? "?" + q : ""), {method: m, headers: Object.assign({authorization: "Bearer " + t}, b ? {"content-type": "application/json"} : {}), body: b ? JSON.stringify(b) : undefined}); })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || "Could not reach YQI (" + r.status + ")"), {status: r.status}); return j; }); }); }}; }
+function qciFrame(mode){ window.__YQQC = qciBridge(mode); var f = document.createElement("iframe"); f.title = "QC inspection"; f.setAttribute("allow", "camera"); f.srcdoc = window.YQQC_SRC[mode]; f.style.cssText = "display:block;border:0;width:100%;height:100%"; QCI_F = f; return f; }
+function qciOn(){ return !!$("yqQcA"); }
+// the phone's back button while QC is open: one step back inside QC, then out to the phone home
+function qciBack(){ if(!qciOn()) return false; var h = false; try{ h = QCI_F.contentWindow.qcBack(); }catch(e){} if(!h) qciClose(); return true; }
+function qciClose(){ var A = $("yqQcA"); if(A) A.remove(); QCI_F = null; lsSet("yqi_qcl", ""); try{ apkDraw(); }catch(e){} }
+function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#edf3e8"); document.body.appendChild(A);
+  lsSet("yqi_qcl", EMAIL); if(!YQBACK.has("apk")) apkBack();
+  qciLoad().then(function(){ if(document.body.contains(A)) A.appendChild(qciFrame("app")); }, function(e){ A.remove(); lsSet("yqi_qcl", ""); toastQ(e.message); }); }
+// after sign-in on the phone: a QC goes straight to the checks. The owner too when he signed in from the QC tab, or left it open
+var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc0(u); if(!r || yqJoinTok()) return r;
+  var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
+  loadEditors().then(function(){ var c = qciCan(); if(!c){ if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
+    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){}); return r; };
+var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
+var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
+// a new account made from the QC or QA tab: that department is chosen already
+var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc: "QC", qa: "QA"}[lsGet("yqi_dpt")], v = seed || {kind: "staff", email: lsGet("yqi_em") || ""}; if(d && v.dept === undefined) v.dept = d; return signupScreenQci0.call(this, v); };
+// the web: QC inspection opens on Floor checks (only to see); Changeover stays beside it
+function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover</button></div>';
+  d.querySelectorAll("[data-qcv]").forEach(function(b){ b.onclick = function(){ if(o.__qcV === b.dataset.qcv) return; o.__qcV = b.dataset.qcv; o.__qcT = ""; qcScreen(o); }; }); return d; }
+var qcScreenQci0 = qcScreen; qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; if(!o.__qcV) o.__qcV = o.__qcT ? "co" : "fl";
+  if(o.__qcV === "co"){ var r = qcScreenQci0(o); B = o.querySelector("#yqRpB"); if(B) B.insertBefore(qciTabs(o, "co"), B.firstChild); return r; }
+  if(!$("yqQcN")){ var st = document.createElement("style"); st.id = "yqQcN"; st.textContent = QCNCSS; document.head.appendChild(st); }
+  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; B.appendChild(qciTabs(o, "fl")); var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
+  var fit = function(){ if(!document.body.contains(H)){ removeEventListener("resize", fit); return; } H.style.height = Math.max(460, (innerHeight - Math.max(0, H.getBoundingClientRect().top) - 14) / (typeof yqZoomF === "function" ? yqZoomF() : 1)) + "px"; };
+  qciLoad().then(function(){ if(!document.body.contains(H)) return; H.innerHTML = ""; H.style.cssText = "border:1px solid var(--bd,#dde5d6);border-radius:18px;overflow:hidden"; H.appendChild(qciFrame("web")); fit(); addEventListener("resize", fit); }, function(e){ H.innerHTML = '<div class="qaWait err"></div>'; H.firstChild.textContent = e.message; }); };
 // ---------- Offline: what you save without internet stays on this phone and uploads by itself ----------
 var OBK = "yqi_outbox", OBRUN = 0;
 function obGet(){ try{ return JSON.parse(localStorage.getItem(OBK) || "[]") || []; }catch(e){ return []; } }
@@ -8818,7 +8861,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261228-201709", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261229-104913", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
