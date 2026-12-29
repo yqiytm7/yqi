@@ -1541,3 +1541,45 @@ function yqVaAfter(){ if(EMAIL !== OWNER_EMAIL || window.YQVAON) return; var pk 
       if(r.x && !n.scrollLeft) n.scrollLeft = r.x; if(r.y && !n.scrollTop) n.scrollTop = r.y; r.el = n; }); }).observe(root.nodeType === 9 ? root.documentElement : root, {childList: true, subtree: true}); };
   try{ window.yqKeepScroll(document); }catch(e){}
 })();
+
+// ---------- QC inspection, floor checks (29 Dec 2026): QC checks in the phone app, management sees it on the web ----------
+// The screens are stg/qci.js (built by tools/qc_mount.py from tools/qc_src), each in its own frame; the records are kept by functions/api/qc.js
+var QCI_JS = null, QCI_F = null;
+function qciLoad(){ if(window.YQQC_SRC) return Promise.resolve(); if(QCI_JS) return QCI_JS;
+  QCI_JS = new Promise(function(ok, no){ var a = document.querySelector('script[src*="app.js"]'), s = document.createElement("script"); s.src = a ? a.getAttribute("src").replace(/app\.js/, "qci.js") : "qci.js";
+    s.onload = ok; s.onerror = function(){ QCI_JS = null; no(new Error("QC inspection could not load. Check the internet and try again.")); }; document.head.appendChild(s); });
+  return QCI_JS; }
+// who checks: the owner and people with the access "QC" in People. Who signs on the web: management and people who can change data
+function qciCan(){ return !!EMAIL && (EMAIL === OWNER_EMAIL || (LEVELS.m || {})[EMAIL] === "qc"); }
+function qciBoss(){ return OWNER || LV === "auth" || (LEVELS.mg || []).indexOf(EMAIL) >= 0; }
+function qciBridge(mode){ var va = !!window.YQVAON; return {mode: mode, email: (va ? "view:" : "") + EMAIL, name: frName(), boss: qciBoss() && !va, owner: EMAIL === OWNER_EMAIL && !va, xlsx: function(){ return needXlsx(); }, dark: function(){ return document.documentElement.classList.contains("yqdk"); }, back: function(){ qciClose(); },
+  ol: function(y){ return olLoad().then(function(){ var r = trOl(String(y)); if(!r) return null; var l = (r.lines || [])[0] || {}; return {cust: r.cust || "", design: l.d || "", article: [l.a, l.s].filter(Boolean).join(", "), po: (r.po || []).join(", "), qty: r.qty ? Number(r.qty).toLocaleString("en-US") : "", ship: r.ship ? dmy(r.ship) : ""}; }); },
+  api: function(m, q, b){ if(va && m !== "GET") return Promise.resolve({ok: [], no: [], now: Date.now()});
+    return yqTok().then(function(t){ return fetch("/api/qc" + (q ? "?" + q : ""), {method: m, headers: Object.assign({authorization: "Bearer " + t}, b ? {"content-type": "application/json"} : {}), body: b ? JSON.stringify(b) : undefined}); })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || "Could not reach YQI (" + r.status + ")"), {status: r.status}); return j; }); }); }}; }
+function qciFrame(mode){ window.__YQQC = qciBridge(mode); var f = document.createElement("iframe"); f.title = "QC inspection"; f.setAttribute("allow", "camera"); f.srcdoc = window.YQQC_SRC[mode]; f.style.cssText = "display:block;border:0;width:100%;height:100%"; QCI_F = f; return f; }
+function qciOn(){ return !!$("yqQcA"); }
+// the phone's back button while QC is open: one step back inside QC, then out to the phone home
+function qciBack(){ if(!qciOn()) return false; var h = false; try{ h = QCI_F.contentWindow.qcBack(); }catch(e){} if(!h) qciClose(); return true; }
+function qciClose(){ var A = $("yqQcA"); if(A) A.remove(); QCI_F = null; lsSet("yqi_qcl", ""); try{ apkDraw(); }catch(e){} }
+function qciShow(){ if(qciOn() || !YQAPK) return; var A = document.createElement("div"); A.id = "yqQcA"; A.style.cssText = "position:fixed;inset:0;z-index:2147481500;background:var(--qcb,#0a120d)"; if(!document.documentElement.classList.contains("yqdk")) A.style.setProperty("--qcb", "#edf3e8"); document.body.appendChild(A);
+  lsSet("yqi_qcl", EMAIL); if(!YQBACK.has("apk")) apkBack();
+  qciLoad().then(function(){ if(document.body.contains(A)) A.appendChild(qciFrame("app")); }, function(e){ A.remove(); lsSet("yqi_qcl", ""); toastQ(e.message); }); }
+// after sign-in on the phone: a QC goes straight to the checks. The owner too when he signed in from the QC tab, or left it open
+var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc0(u); if(!r || yqJoinTok()) return r;
+  var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
+  loadEditors().then(function(){ var c = qciCan(); if(!c){ if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
+    if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){}); return r; };
+var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
+var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
+// a new account made from the QC or QA tab: that department is chosen already
+var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc: "QC", qa: "QA"}[lsGet("yqi_dpt")], v = seed || {kind: "staff", email: lsGet("yqi_em") || ""}; if(d && v.dept === undefined) v.dept = d; return signupScreenQci0.call(this, v); };
+// the web: QC inspection opens on Floor checks (only to see); Changeover stays beside it
+function qciTabs(o, on){ var d = document.createElement("div"); d.className = "qcN"; d.innerHTML = '<div class="qc_tb" style="margin-bottom:10px"><button data-qcv="fl" class="' + (on === "fl" ? "on" : "") + '">Floor checks</button><button data-qcv="co" class="' + (on === "co" ? "on" : "") + '">Changeover</button></div>';
+  d.querySelectorAll("[data-qcv]").forEach(function(b){ b.onclick = function(){ if(o.__qcV === b.dataset.qcv) return; o.__qcV = b.dataset.qcv; o.__qcT = ""; qcScreen(o); }; }); return d; }
+var qcScreenQci0 = qcScreen; qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; if(!o.__qcV) o.__qcV = o.__qcT ? "co" : "fl";
+  if(o.__qcV === "co"){ var r = qcScreenQci0(o); B = o.querySelector("#yqRpB"); if(B) B.insertBefore(qciTabs(o, "co"), B.firstChild); return r; }
+  if(!$("yqQcN")){ var st = document.createElement("style"); st.id = "yqQcN"; st.textContent = QCNCSS; document.head.appendChild(st); }
+  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; B.appendChild(qciTabs(o, "fl")); var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
+  var fit = function(){ if(!document.body.contains(H)){ removeEventListener("resize", fit); return; } H.style.height = Math.max(460, (innerHeight - Math.max(0, H.getBoundingClientRect().top) - 14) / (typeof yqZoomF === "function" ? yqZoomF() : 1)) + "px"; };
+  qciLoad().then(function(){ if(!document.body.contains(H)) return; H.innerHTML = ""; H.style.cssText = "border:1px solid var(--bd,#dde5d6);border-radius:18px;overflow:hidden"; H.appendChild(qciFrame("web")); fit(); addEventListener("resize", fit); }, function(e){ H.innerHTML = '<div class="qaWait err"></div>'; H.firstChild.textContent = e.message; }); };
