@@ -620,7 +620,7 @@ const VER='1.89';
 V.login=(msg)=>`
 <div class="lgw" id="lgw"><div class="lg-aur" aria-hidden="true"><i></i><i></i></div>
 <main class="lg-wrap">
- <div class="lg-top"><span class="lg-mono">YQI INSPECTIONS</span><span class="lg-clock" id="lgclock">${new Date().toTimeString().slice(0,5)} PKT</span></div>
+ <div class="lg-top"><span class="lg-mono">YQI</span><span class="lg-clock" id="lgclock">${new Date().toTimeString().slice(0,5)} PKT</span></div>
  <div class="lg-card" id="lgcard">
   <!-- brand panel: inspection lamp lights the logo -->
   <div class="lg-brand v6" id="lgbrand">
