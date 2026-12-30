@@ -40,6 +40,18 @@ import androidx.core.content.ContextCompat;
 import android.content.pm.PackageInfo;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
+import android.os.CancellationSignal;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -261,6 +273,34 @@ public class YqNativePlugin extends Plugin {
                 call.resolve();
             } catch (Exception e) { call.reject("download failed: " + e.getMessage()); }
         }).start();
+    }
+
+    // ---------- Sign in with Google: the phone's own account list. Gives Google's ID token; the page signs in to YQI with it ----------
+    @PluginMethod
+    public void google(final PluginCall call) {
+        final String cid = call.getString("clientId", "");
+        if (cid == null || cid.isEmpty()) { call.reject("setup"); return; }
+        getActivity().runOnUiThread(() -> {
+            try {
+                GetCredentialRequest rq = new GetCredentialRequest.Builder().addCredentialOption(new GetSignInWithGoogleOption.Builder(cid).build()).build();
+                CredentialManager.create(getContext()).getCredentialAsync(getActivity(), rq, new CancellationSignal(), ContextCompat.getMainExecutor(getContext()),
+                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                        @Override public void onResult(GetCredentialResponse r) {
+                            try {
+                                Credential c = r.getCredential();
+                                if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                    JSObject o = new JSObject();
+                                    o.put("idToken", GoogleIdTokenCredential.createFrom(c.getData()).getIdToken());
+                                    call.resolve(o);
+                                } else call.reject("other");
+                            } catch (Exception e) { call.reject("failed: " + e.getMessage()); }
+                        }
+                        @Override public void onError(GetCredentialException e) {
+                            call.reject(e instanceof GetCredentialCancellationException ? "cancel" : e instanceof NoCredentialException ? "none" : "failed: " + e.getMessage());
+                        }
+                    });
+            } catch (Exception e) { call.reject("failed: " + e.getMessage()); }
+        });
     }
 
     // ---------- fingerprint / face / phone PIN lock ----------
