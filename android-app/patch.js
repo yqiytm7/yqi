@@ -24,7 +24,7 @@ g = g.replace(/versionCode\s+\d+/, 'versionCode ' + run).replace(/versionName\s+
 g = g.replace(/android\s*\{/, `android {\n    signingConfigs { release { storeFile file('../../yqi.jks'); storePassword 'yqi-ytm7-2026'; keyAlias 'yqi'; keyPassword 'yqi-ytm7-2026' } }`);
 g = g.replace(/release\s*\{(\s*)minifyEnabled/, 'release {$1signingConfig signingConfigs.release$1minifyEnabled');
 if (!g.includes('signingConfig signingConfigs.release')) throw new Error('signing not applied');
-g = g.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.biometric:biometric:1.1.0'");
+g = g.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.biometric:biometric:1.1.0'\n    implementation 'androidx.credentials:credentials:1.3.0'\n    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'\n    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'");
 fs.writeFileSync(gf, g);
 fs.copyFileSync(path.join(__dirname, 'google-services.json'), path.join(A, 'google-services.json'));
 console.log('YQI patch applied, version 1.0.' + run);
