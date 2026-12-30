@@ -2,14 +2,14 @@
 """QC inspection (floor checks): builds stg/qci.js from tools/qc_src.
   python3 tools/qc_mount.py
 Two pages in one file, each opened in its own frame so its styles never touch YQI:
-  app.html = phone app, QC does the checks      common.js + pack.js + co.js + cut.js + rep.js + pick.js + app_view.js + app_main.js
-  web.html = web, management only sees them     common.js + pack.js + co.js + cut.js + rep.js + pick.js + web_view.js + dash.js + old_data.js + old_view.js + web_main.js
-How they are opened is in stg/app/09-wastage.js (qciOpen). The server is functions/api/qc.js."""
+  app.html = phone app, QC does the checks      common.js + pack.js + co.js + cut.js + rep.js + pick.js + sec.js + app_view.js + app_main.js
+  web.html = web, management only sees them     common.js + pack.js + co.js + cut.js + rep.js + pick.js + sec.js + web_view.js + dash.js + old_data.js + old_view.js + web_main.js
+How they are opened is in stg/app/09-wastage.js (qciOpen). The server is functions/api/qc.js; sections and saved signatures: functions/api/qs.js."""
 import base64, json, os
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "qc_src"))
 R = lambda f: open(f, encoding="utf-8").read()
 yun = "data:image/jpeg;base64," + base64.b64encode(open("yunus.jpg", "rb").read()).decode()
-common = R("common.js") + "\n" + R("pack.js") + "\n" + R("co.js") + "\n" + R("cut.js") + "\n" + R("rep.js") + "\n" + R("pick.js")
+common = R("common.js") + "\n" + R("pack.js") + "\n" + R("co.js") + "\n" + R("cut.js") + "\n" + R("rep.js") + "\n" + R("pick.js") + "\n" + R("sec.js")
 def page(html, js):
     code = "\n".join(js).replace("@@YUNUS@@", yun); assert "</script" not in code
     return R(html).replace("@@WCSS@@", R("web.css")).replace("@@CSS@@", R("qc.css")).replace("@@ACSS@@", R("app.css")).replace("@@JS@@", code)
