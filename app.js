@@ -5094,6 +5094,7 @@ function qaBoot(){ if(QA_BOOT) return;   // still starting: it opens what is cho
       reload: function(){ location.reload(); },
       repack: function(){ if(typeof repackView === "function") repackView(); },
       onDone: function(x){ try{ qaDoneNote(x); }catch(e){} },
+      onFix: function(){ QAD_AT = 0; try{ qaFetch(true); }catch(e){} }, // the owner corrected a finished report: the other screens read the results again
       // app-wide settings live in YQI: from QA they open there, and back returns to the same QA page
       appSettings: function(page, from){ var hit = null; ST_SEC.forEach(function(s){ s[5].forEach(function(p){ if(p[3] === page) hit = [s[0], p[0]]; }); }); if(page === "#users") hit = ["people", "all"]; stOpen(hit ? hit[0] : "", hit ? hit[1] : "", from || "#dashboard"); },
       leave: function(h){ qaOpen(h); }};
@@ -9011,7 +9012,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261230-184130", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261230-203215", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
