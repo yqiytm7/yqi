@@ -902,7 +902,7 @@ async function pdfMake(src,name){if(!src)throw new Error('nothing');const [h2c,J
 const repV=()=>{if(!S.repv){try{S.repv=localStorage.yqiRepV}catch(e){}if(S.repv!=='full')S.repv='short'}return S.repv};
 V.report=id=>(repV()==='full'?repFull:repShort)(id);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-repv]');if(b){S.repv=b.dataset.repv;try{localStorage.yqiRepV=S.repv}catch(x){}render();return}
- const m=e.target.closest&&e.target.closest('.rep img[data-pid]');if(m&&m.src)dlg(`<img src="${m.src}" alt="Photo" style="display:block;max-width:100%;max-height:72vh;margin:0 auto 12px"><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close="1">Close</button></div>`)});
+ const m=e.target.closest&&e.target.closest('.rep img[data-pid]');if(m&&m.src)yqPhS(m)});
 /* the short report: everything from the full one, nothing said twice */
 function repShort(id){
  const i=byId(id);if(!i)return'<div class="card empty">Report not found. It may still be syncing.</div>';
@@ -2794,7 +2794,7 @@ addEventListener('hashchange',()=>{const h=location.hash||'';if(h===BKPREV)retur
  if(BKGO||BKS[BKS.length-1]===h){BKS.pop();BKGO=false}else if(BKPREV)BKS.push(BKPREV);BKPREV=h;bkSave()});
 const bkHome=()=>inspUI()||isProd()||isCust()?'#mobile':'#dashboard';
 function bkParent(){const h=(location.hash||'').slice(1),[r,...x]=h.split('-'),a=x.join('-');
- if(r==='rel'&&a)return'#report-'+a;if((r==='report'||r==='ins'||r==='review')&&a)return inspUI()||isProd()||isCust()?'#mobile':'#inspections';
+ if((r==='rel'||r==='correct')&&a)return'#report-'+a;if((r==='report'||r==='ins'||r==='review')&&a)return inspUI()||isProd()||isCust()?'#mobile':'#inspections';
  if(r==='config'&&a)return'#config';if(r==='an'&&a)return'#dashboard';if(a&&V[r])return'#'+r;return bkHome()}
 function bkGo(){if(BKS.length){BKGO=true;history.back();setTimeout(()=>{if(BKGO){BKGO=false;location.hash=BKS.pop()||bkHome();bkSave()}},400)}else location.hash=bkParent()}
 function addBack(){if(!ME||PUBTOK)return;const v=$('#view');if(!v||v.querySelector('[data-back]'))return;
