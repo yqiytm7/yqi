@@ -190,7 +190,7 @@ async function saveRec(db, S, kind, id, d) {
       const selfDo = office && !["BC", "AC"].includes(d.type) && isMe(d.inspector) && (!old || isMe(old.inspector)); // 22 Dec 2026: the owner or a manager may do an inspection given to themselves (on the phone app their sign-in is not a phone one)
       if (["In progress", "Completed"].includes(d.status) && st !== d.status && !["BC", "AC"].includes(d.type) && !selfDo) throw new E("Inspections are done on the phone only", 403);
       if (st === "Completed" && d.status !== st) throw new E("This report is already submitted. Refresh the page.", 409);
-      if ((st === "In progress" && !["BC", "AC"].includes(d.type) && (!selfDo || ["New", "Assigned", "Released"].includes(d.status))) || st === "Completed") { d.data = old.data; if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
+      if ((st === "In progress" && !["BC", "AC"].includes(d.type) && (!selfDo || ["New", "Assigned", "Released"].includes(d.status))) || st === "Completed") { d.data = old.data; if (old.type && d.type !== old.type) for (const f of ["type", "wf", "form", "det", "bq"]) { if (old[f] === undefined) delete d[f]; else d[f] = old[f]; } if (st === "In progress" && d.inspector === old.inspector && ["New", "Assigned", "Released"].includes(d.status)) d.status = st; } // the phone's answers always stay
       if (d.inspector && ["Assigned", "Released"].includes(d.status) && (!old || old.inspector !== d.inspector || !["Assigned", "Released"].includes(st))) call = d.inspector;
     }
   }
@@ -228,8 +228,9 @@ async function cnNext(db, k, seed, binds) { // one atomic step per number, so tw
   const r = await db.prepare("UPDATE y1_kv SET v=CAST(CAST(v AS INTEGER)+1 AS TEXT) WHERE k=? RETURNING v").bind(k).first(); return +r.v; }
 async function caseNoV2(db, d) {
   if (!d || !d.id) return;
-  const o = await db.prepare("SELECT json_extract(data,'$.no') no, json_extract(data,'$.noV') v FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first();
-  if (o) { if (o.no) d.no = o.no; if (o.v) d.noV = o.v; else delete d.noV; return; }
+  const o = await db.prepare("SELECT json_extract(data,'$.no') no, json_extract(data,'$.noV') v, json_extract(data,'$.type') t, json_extract(data,'$.status') s FROM y1_recs WHERE kind='ins' AND id=?").bind(d.id).first();
+  if (o) { if (o.no) d.no = o.no; if (o.v && o.t && d.type && o.t !== d.type && ["New", "Assigned", "Released"].includes(o.s) && String(o.no || "").startsWith(o.t + "-")) d.no = String(d.type).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) + String(o.no).slice(String(o.t).length); // 30 Dec 2026: type put right before the start: same number, new type in front
+    if (o.v) d.noV = o.v; else delete d.noV; return; }
   const dt = /^\d{4}-\d\d/.test(String(d.date || "")) ? String(d.date) : new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), ym = dt.slice(0, 7), fl = cnFl(d.fac);
   const cc = cnCode(await cfgMain(db), d.client), ty = String(d.type || "INS").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "INS", p2 = n => String(n).padStart(2, "0");
   const seed = "SELECT COUNT(*) n FROM y1_recs WHERE kind='ins' AND substr(json_extract(data,'$.date'),1,7)=?1 AND COALESCE(json_extract(data,'$.fac'),'')=?2 AND COALESCE(json_extract(data,'$.deleted'),0)=0";

@@ -4,7 +4,7 @@ import { add, T, device } from "../../lib/act.js";
 const KIND = { ins: "QA inspection", capa: "CAPA", po: "Orders", org: "Factories and labs", item: "Items", sty: "Styles", mat: "Materials", lab: "Lab tests", acc: "Accreditation", rpt: "QA reports", cfg: "QA setup" };
 const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
-const REC = "SELECT " + ["no", "name", "client", "po", "status", "result", "inspector", "date", "deleted"].map((k) => `json_extract(data,'$.${k}') ${k}`).join(", ") + " FROM y1_recs WHERE kind=?1 AND id=?2";
+const REC = "SELECT " + ["no", "name", "type", "client", "po", "status", "result", "inspector", "date", "deleted"].map((k) => `json_extract(data,'$.${k}') ${k}`).join(", ") + " FROM y1_recs WHERE kind=?1 AND id=?2";
 const USR = "SELECT username, name, role, active FROM y1_users WHERE id=?";
 const s = (v) => v == null || typeof v === "object" ? "" : String(v);
 const diff = (a, b, K) => K.filter(([k]) => s(a[k]) !== s(b[k])).map(([k, n]) => n + ": " + (T(a[k], 60) || "empty") + " → " + (T(b[k], 60) || "empty"));
@@ -34,7 +34,7 @@ export async function onRequest({ request, env, next, waitUntil }) {
     const row = { at: Date.now(), em: T(inf.yqi || inf.email || u.username, 120).toLowerCase(), nm: T(u.name, 60), n: 1, more: "", ref: "", txt: "", dev: device(request.headers.get("user-agent")) };
     if (rec) {
       const id = dec(rec[2]), x = await db.prepare(REC).bind(rec[1], id).first(); if (!x) return; const o = old || {}, gone = x.deleted && !o.deleted;
-      const ch = old ? diff(o, x, [["status", "Status"], ["result", "Result"], ["inspector", "Inspector"], ["date", "Date"], ["client", "Customer"], ["name", "Name"]]) : [x.status && "Status: " + T(x.status, 40), x.inspector && "Inspector: " + T(x.inspector, 60)].filter(Boolean);
+      const ch = old ? diff(o, x, [["status", "Status"], ["type", "Type"], ["result", "Result"], ["inspector", "Inspector"], ["date", "Date"], ["client", "Customer"], ["name", "Name"]]) : [x.status && "Status: " + T(x.status, 40), x.inspector && "Inspector: " + T(x.inspector, 60)].filter(Boolean);
       Object.assign(row, { sec: KIND[rec[1]] || "QA inspection", op: gone ? "delete" : old ? "change" : "add", ref: T(id, 120), txt: [T(x.no || x.name || id, 80), x.po && x.po !== x.no && "PO " + T(x.po, 40), T(x.client, 40)].filter(Boolean).join(" · "), more: ch.join("\n") });
     } else if (usr) {
       const x = (await db.prepare(USR).bind(usr[1]).first()) || {}, o = old || {}; Object.assign(row, { sec: "People", op: "access", ref: usr[1], txt: T(x.name || x.username, 80) + " in QA inspection", more: diff({ ...o, active: o.active ? "on" : "off" }, { ...x, active: x.active ? "on" : "off" }, [["role", "Work"], ["active", "QA inspection"], ["name", "Name"]]).join("\n") || "Details, phone or password changed" });
