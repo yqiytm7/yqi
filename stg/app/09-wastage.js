@@ -713,7 +713,10 @@ var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(fu
 // and on the web QA inspection opens by itself after sign-in (also when YQI opens again with the saved sign-in). The phone app (APK) has its own home
 function qiQaOnly(){ try{ if(OWNER || ISED || typeof yqStdQa !== "function" || !yqStdQa() || isQcOnly()) return false; var du = (LEVELS.du || {})[EMAIL] || []; return !["somos", "lead", "ppa"].some(function(d){ return du.indexOf(d) >= 0; }); }catch(e){ return false; } }
 var qiListQo0 = qiList; qiList = function(o){ if(qiQaOnly() && o.__sec !== "qa" && o.__sec !== "axs"){ o.__sec = "qa"; o.__qv = ""; o.__ks = 0; } return qiListQo0.apply(this, arguments); };
-var openWsQo0 = openWs, QO_AUTO = 0; openWs = function(){ var r = openWsQo0.apply(this, arguments); if(!QO_AUTO && !YQAPK && qiQaOnly()){ QO_AUTO = 1; setTimeout(function(){ if(!$("yqSh") && !$("yqFl") && !$("yqApk") && qiQaOnly()) qaOpen(""); }, 700); } return r; };
+// 30 Dec 2026 (Hamza): a QA on a phone's browser gets the YQI phone app (the same screens as the APK, YQI's own design), not the QA part's phone screens.
+// This phone remembers it (localStorage yqi_apkqa); the boot script in staging.html / index.html then opens the phone app straight away next time
+function qoPhoneApp(){ try{ if(YQAPK || window.YQVAON || !qaPhone()) return false; localStorage.setItem("yqi_apkqa", EMAIL); sessionStorage.setItem("yqApk", "1"); location.reload(); return true; }catch(e){ return false; } }
+var openWsQo0 = openWs, QO_AUTO = 0; openWs = function(){ if(!QO_AUTO && !YQAPK && qiQaOnly() && qoPhoneApp()) return; var r = openWsQo0.apply(this, arguments); if(!QO_AUTO && !YQAPK && qiQaOnly()){ QO_AUTO = 1; setTimeout(function(){ if(!$("yqSh") && !$("yqFl") && !$("yqApk") && qiQaOnly()) qaOpen(""); }, 700); } return r; };
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null, QA_BOOT = null, QA_SEC = "";

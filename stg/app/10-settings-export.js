@@ -1587,6 +1587,9 @@ var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc
   var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
   loadEditors().then(function(){ var c = qciCan(), kn = Object.keys(LEVELS.m || {}).length; if(c) lsSet("yqi_qcok", EMAIL); else if(kn && lsGet("yqi_qcok") === EMAIL) lsSet("yqi_qcok", ""); if(!c){ if(left && !kn && navigator.onLine === false) return; if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
     if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){ if(qciCan() && EMAIL !== OWNER_EMAIL) qciShow(); }); return r; };
+// 30 Dec 2026: the phone app that a QA's phone browser remembered is only for that QA: anyone else signing in on that browser gets YQI's normal screens back
+var yqApkGoQo0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQo0(u), f = ""; try{ f = localStorage.getItem("yqi_apkqa") || ""; }catch(e){} var C = window.Capacitor;
+  if(r && f && !(C && C.isNativePlatform && C.isNativePlatform())) loadEditors().then(function(){ if(f === EMAIL && qiQaOnly()) return; try{ localStorage.removeItem("yqi_apkqa"); sessionStorage.removeItem("yqApk"); }catch(e){} location.reload(); }).catch(function(){}); return r; };
 var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
