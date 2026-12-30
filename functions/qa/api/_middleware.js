@@ -15,7 +15,7 @@ const PLAIN = [
   [/^\/webhooks$/, "POST", "add", "Connections", "Webhook"], [/^\/webhooks\/[^/]+$/, "PUT", "change", "Connections", "Webhook switched"], [/^\/webhooks\//, "DELETE", "delete", "Connections", "Webhook"],
   [/^\/ol$/, "PUT", "upload", "One-liner", "One-liner inside QA inspection"], [/^\/bcm$/, "POST", "upload", "QA setup", "Barcode layouts"],
   [/^\/offer$/, "POST", "add", "QA inspection", "Lot offered for inspection"], [/^\/offer\//, "DELETE", "delete", "QA inspection", "Offer taken back"],
-  [/^\/rel\//, "POST", "change", "QA inspection", "Release note"], [/^\/shadow$/, "POST", "add", "QA inspection", "Shadow audit"], [/^\/cmt$/, "POST", "add", "QA inspection", "Comment on a report"],
+  [/^\/rel\//, "POST", "change", "QA inspection", "Release note"], [/^\/shadow$/, "POST", "add", "QA inspection", "Shadow audit"], [/^\/cmt$/, "POST", "add", "QA inspection", "Comment on a report"], [/^\/fix$/, "POST", "change", "QA inspection", "Finished report corrected"],
   [/^\/demo$/, "POST", "add", "QA setup", "Sample reports"], [/^\/demo$/, "DELETE", "delete", "QA setup", "Sample reports"],
   [/^\/repack\/rec\//, "PUT", "change", "Repacking", "Repacking report"], [/^\/repack\/rec\//, "DELETE", "delete", "Repacking", "Repacking report"], [/^\/password$/, "POST", "change", "People", "Own QA password"]];
 export async function onRequest({ request, env, next, waitUntil }) {
