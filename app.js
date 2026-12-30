@@ -5044,7 +5044,10 @@ var QIWARM = 0; function qiWarm(o){ if(QIWARM) return; QIWARM = 1; setTimeout(fu
 // and on the web QA inspection opens by itself after sign-in (also when YQI opens again with the saved sign-in). The phone app (APK) has its own home
 function qiQaOnly(){ try{ if(OWNER || ISED || typeof yqStdQa !== "function" || !yqStdQa() || isQcOnly()) return false; var du = (LEVELS.du || {})[EMAIL] || []; return !["somos", "lead", "ppa"].some(function(d){ return du.indexOf(d) >= 0; }); }catch(e){ return false; } }
 var qiListQo0 = qiList; qiList = function(o){ if(qiQaOnly() && o.__sec !== "qa" && o.__sec !== "axs"){ o.__sec = "qa"; o.__qv = ""; o.__ks = 0; } return qiListQo0.apply(this, arguments); };
-var openWsQo0 = openWs, QO_AUTO = 0; openWs = function(){ var r = openWsQo0.apply(this, arguments); if(!QO_AUTO && !YQAPK && qiQaOnly()){ QO_AUTO = 1; setTimeout(function(){ if(!$("yqSh") && !$("yqFl") && !$("yqApk") && qiQaOnly()) qaOpen(""); }, 700); } return r; };
+// 30 Dec 2026 (Hamza): a QA on a phone's browser gets the YQI phone app (the same screens as the APK, YQI's own design), not the QA part's phone screens.
+// This phone remembers it (localStorage yqi_apkqa); the boot script in staging.html / index.html then opens the phone app straight away next time
+function qoPhoneApp(){ try{ if(YQAPK || window.YQVAON || !qaPhone()) return false; localStorage.setItem("yqi_apkqa", EMAIL); sessionStorage.setItem("yqApk", "1"); location.reload(); return true; }catch(e){ return false; } }
+var openWsQo0 = openWs, QO_AUTO = 0; openWs = function(){ if(!QO_AUTO && !YQAPK && qiQaOnly() && qoPhoneApp()) return; var r = openWsQo0.apply(this, arguments); if(!QO_AUTO && !YQAPK && qiQaOnly()){ QO_AUTO = 1; setTimeout(function(){ if(!$("yqSh") && !$("yqFl") && !$("yqApk") && qiQaOnly()) qaOpen(""); }, 700); } return r; };
 // QA inspections are part of this page (stg/qa1.js, loaded the first time QA opens). One login: YQI's.
 // /qa/api/sso turns the YQI sign-in into a QA session; the QA screens keep living between opens.
 var QA_JS = null, QA_HOST = null, QA_OPT = null, QA_BOOT = null, QA_SEC = "";
@@ -8596,6 +8599,9 @@ var yqApkGoQc0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQc
   var tab = lsGet("yqi_dpt") || (window.__yqLgs ? "qc" : ""), left = lsGet("yqi_qcl") === EMAIL, lg = !!window.__yqLgs; window.__yqLgs = 0; if(left) qciShow();
   loadEditors().then(function(){ var c = qciCan(), kn = Object.keys(LEVELS.m || {}).length; if(c) lsSet("yqi_qcok", EMAIL); else if(kn && lsGet("yqi_qcok") === EMAIL) lsSet("yqi_qcok", ""); if(!c){ if(left && !kn && navigator.onLine === false) return; if(left) qciClose(); if(lg && lsGet("yqi_dpt") === "qc") yqAsk("This account is not set as QC yet. Ask the YQI owner to give it QC in People. The rest of YQI opens as before.", {title: "QC inspection is not open", alert: 1}); return; }
     if(EMAIL !== OWNER_EMAIL || (lg && tab === "qc")) qciShow(); try{ apkDraw(); }catch(e){} }).catch(function(){ if(qciCan() && EMAIL !== OWNER_EMAIL) qciShow(); }); return r; };
+// 30 Dec 2026: the phone app that a QA's phone browser remembered is only for that QA: anyone else signing in on that browser gets YQI's normal screens back
+var yqApkGoQo0 = window.YQAPKGO; window.YQAPKGO = function(u){ var r = yqApkGoQo0(u), f = ""; try{ f = localStorage.getItem("yqi_apkqa") || ""; }catch(e){} var C = window.Capacitor;
+  if(r && f && !(C && C.isNativePlatform && C.isNativePlatform())) loadEditors().then(function(){ if(f === EMAIL && qiQaOnly()) return; try{ localStorage.removeItem("yqi_apkqa"); sessionStorage.removeItem("yqApk"); }catch(e){} location.reload(); }).catch(function(){}); return r; };
 var loginScreenQci0 = loginScreen; loginScreen = function(){ window.__yqLgs = 1; return loginScreenQci0.apply(this, arguments); };
 var yqThemeApplyQci0 = yqThemeApply; yqThemeApply = function(){ var r = yqThemeApplyQci0.apply(this, arguments); try{ if(QCI_F) QCI_F.contentWindow.qcTheme(); }catch(e){} return r; };
 // a new account made from the QC or QA tab: that department is chosen already
@@ -9005,7 +9011,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20261230-175751", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20261230-184130", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
