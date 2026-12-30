@@ -11,6 +11,7 @@
 //   sign, tell QC what to watch   the same, and Authorised / management
 import { signedIn } from "./f.js";
 import { YQ_OWNER } from "../qa/api/[[path]].js";
+import { secUser, whoOk, SECS } from "./qs.js"; // 30 Dec 2026: a section's own sign-in (authorization: Section <token>)
 const PROJECT = "yqi-yunus", CO = "@yunustextile.com", PHOTO_DAYS = 45;
 const J = (s, b) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const S = (v, n) => String(v == null ? "" : v).replace(/\u0000/g, "").slice(0, n);
@@ -142,13 +143,14 @@ async function mtSum(db, a, z) {
 }
 async function names(db) {
   const today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), H = { headers: { "content-type": "application/json", "cache-control": "no-store" } };
-  const k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_ml'").first(); if (k && k.j.slice(0, 30).includes(`"day":"${today}"`)) return new Response(k.j, H);
+  const k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_ml'").first(); const add = async (o) => { const L = (await db.prepare("SELECT kind, j FROM qc_op WHERE del = 0 AND upd > ?1 ORDER BY upd DESC LIMIT 800").bind(Date.now() - 60 * 864e5).all()).results, so = new Set(o.op.map((x) => x[0].toLowerCase() + "|" + x[1])), sc = new Set(o.ck.map((x) => x.toLowerCase())); L.forEach((x) => { let v = null; try { v = JSON.parse(x.j); } catch (e) {} if (!v || !v.n) return; const c = v.n + (v.c ? " · " + v.c : ""); if (x.kind === "ck") { if (!sc.has(c.toLowerCase())) { sc.add(c.toLowerCase()); o.ck.unshift(c); } } else if (!so.has(v.n.toLowerCase() + "|" + (v.c || ""))) { so.add(v.n.toLowerCase() + "|" + (v.c || "")); o.op.unshift([v.n, v.c || "", v.o || ""]); } }); return new Response(JSON.stringify(o), H); };
+  if (k && k.j.slice(0, 30).includes(`"day":"${today}"`)) return add(JSON.parse(k.j));
   const v = "WITH v AS (SELECT t, line, s FROM qc_rec WHERE day >= ?1 AND del = 0 UNION ALL SELECT t, NULL, s FROM qc_old WHERE day >= ?1 UNION ALL SELECT t, NULL, s FROM qc_od WHERE day >= ?1) ";
   const r = await db.batch([db.prepare(v + "SELECT json_extract(s, '$.op') n, json_extract(s, '$.oc') c, json_extract(s, '$.oo') o, COUNT(*) q FROM v WHERE t = 'in' AND s IS NOT NULL GROUP BY 1, 2, 3 ORDER BY q DESC LIMIT 4000").bind(from),
     db.prepare(v + "SELECT e.value n, COUNT(*) q FROM v, json_each(v.s, '$.w') e WHERE t = 'rn' AND v.s IS NOT NULL GROUP BY 1 ORDER BY q DESC LIMIT 1500").bind(from)]);
   const O = new Map(); r[0].results.forEach((x) => { const n = S(x.n, 60).trim(), key = n.toLowerCase() + "|" + S(x.c, 20); if (n && !O.has(key)) O.set(key, [n, S(x.c, 20), S(x.o, 40).replace(/^\d+\s*/, "")]); });
   const js = JSON.stringify({ day: today, op: [...O.values()].slice(0, 2500), ck: r[1].results.map((x) => S(x.n, 80)).filter(Boolean) });
-  await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_ml', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), js).run(); return new Response(js, H);
+  await db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_ml', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), js).run(); return add(JSON.parse(js));
 }
 let MTH = null;
 async function metro(db, x1) {
@@ -193,11 +195,14 @@ async function save(db, items, em, me) {
   for (const it of items) {
     const line = S(it.line, 90), day = S(it.day, 10), id = Math.floor(+it.id || 0);
     if (it.k !== "del" && !LINE.test(line)) { deny(it, "line"); continue; }
+    if (me.sec && it.k !== "del" && !line.startsWith(me.sec.unit + "|" + me.sec.bld + "|")) { deny(it, "This line is not in your section"); continue; }
     if (["rec", "sg", "wt", "ctx", "run"].includes(it.k) && !DAY.test(day)) { deny(it, "day"); continue; }
     if (it.k === "rec") {
       if (!me.check) { deny(it, "Only QC does checks"); continue; }
       const x = cleanRec(it, em); if (!x || !(id > 1e12)) { deny(it, "check"); continue; }
-      x.id = id; x.at = Math.min(now, +x.at || now); const js = JSON.stringify(x); if (js.length > 900000) { deny(it, "too big"); continue; }
+      x.id = id; x.at = Math.min(now, +x.at || now);
+      if (me.sec) { if (!SECS[me.sec.sec].includes(x.t)) { deny(it, "This kind of check is not in your section"); continue; }
+        const w = await whoOk(db, me.sec.id, S(x.code, 13).trim().toUpperCase(), x.at); if (!w) { deny(it, "The employee code " + S(x.code, 13) + " is not given to this section"); continue; } x.nm = w.name; x.code = S(x.code, 13).trim().toUpperCase(); } const js = JSON.stringify(x); if (js.length > 900000) { deny(it, "too big"); continue; }
       const old = await db.prepare("SELECT em, del FROM qc_rec WHERE id = ?1").bind(id).first(); if (old && old.del) { ok.push(id); continue; }
       Q.push(db.prepare("INSERT INTO qc_rec (id, day, line, t, em, at, upd, j, s) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET j = excluded.j, s = excluded.s, upd = excluded.upd").bind(id, day, line, x.t, em, x.at, now, js, JSON.stringify(slim(x, line, day))));
       // a new check on a signed report: the signatures are asked for again
@@ -212,7 +217,7 @@ async function save(db, items, em, me) {
       Q.push(db.prepare("INSERT INTO qc_op (id, line, kind, upd, del, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET j = excluded.j, del = excluded.del, upd = excluded.upd, em = excluded.em").bind(id, line, it.kind, now, it.del ? 1 : 0, em, JSON.stringify(j))); ok.push(id);
     } else if (it.k === "sg") {
       if (!(me.check || me.boss) || !(["in", "rn", "pk", "ct", "cd"].includes(it.f) || /^c\d{13,17}$/.test(it.f || "")) || !["qc", "inch", "pm", "head", "lead", "qm", "chk", "by", "qh", "bh", "mt"].includes(it.role) || !own((it.j || {}).im) || !S(it.j.nm, 60).trim()) { deny(it, "signature"); continue; }
-      Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), at: now, em }))); ok.push(it.role);
+      Q.push(db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, it.f, it.role, now, em, JSON.stringify({ im: it.j.im, nm: S(it.j.nm, 60).trim(), ...(it.j.c ? { c: S(it.j.c, 13).trim() } : {}), at: now, em }))); ok.push(it.role);
     } else if (it.k === "wt" || it.k === "ctx" || it.k === "run") {
       if (it.k === "wt" ? !(me.check || me.boss) : !me.check) { deny(it, "access"); continue; }
       const v = it.j == null ? null : JSON.stringify(it.j); if (v && v.length > 20000) { deny(it, "too big"); continue; }
@@ -227,10 +232,13 @@ async function save(db, items, em, me) {
 export async function onRequest({ request, env }) {
   try {
     if (!env.DB) return J(503, { error: "Database not connected" });
-    const tok = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), em = tok ? await signedIn(tok).catch(() => null) : null;
+    const sx = /^Section\s+(.+)$/i.exec(request.headers.get("authorization") || ""), sec = sx ? await secUser(env.DB, sx[1]) : null;
+    const tok = sx ? "" : (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), em = sx ? sec && "sec:" + sec.id : tok ? await signedIn(tok).catch(() => null) : null;
     if (!em) return J(401, { error: "Please sign in again" });
-    const me = await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
+    const me = sec ? { see: true, check: true, boss: false, sec } : await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
     await ready(env.DB); const u = new URL(request.url);
+    // a section sees only its own lines
+    if (sec && request.method === "GET" && !u.searchParams.has("ml") && !(u.searchParams.has("day") && (u.searchParams.get("line") || "").startsWith(sec.unit + "|" + sec.bld + "|"))) return J(403, { error: "This is not open for a section" });
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
     if (request.method === "GET" && u.searchParams.has("ml")) return me.check ? await names(env.DB) : J(403, { error: "Only QC does checks" });
     if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB, u.searchParams.has("x"));
