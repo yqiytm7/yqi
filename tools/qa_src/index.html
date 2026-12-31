@@ -3325,12 +3325,12 @@ function bcTogDes(k){const c=bcState();if(!c.ytm)return;const s=new Set(c.dsel||
 function bcAddShipped(){const c=bcState();if(!c.ytm)return;const{S}=bcGroups(c.ytm),sel=new Set(c.dsel||[]);S.filter(x=>sel.has(bcDk(x))).forEach(x=>{if(!c.items.some(y=>y.sh&&y.des===x.des&&y.size===x.size&&(y.col||'')===x.col))c.items.push(bcItem(x,c.ytm))});c.nship=0;bcSave()}
 /* after a pick: customer on top, then the designs to choose from */
 function bcPickBox(c){const{G}=bcGroups(c.ytm),sel=new Set(c.dsel||[]),f=n=>(+n||0).toLocaleString();
- const rows=G.map(g=>`<button type="button" class="bc-dg${sel.has(g.k)?' on':''}" data-bcdes="${esc(g.k)}" aria-pressed="${sel.has(g.k)}"><i aria-hidden="true">${sel.has(g.k)?'✓':''}</i><span><b>${esc(g.des||'—')}</b><small>${esc([g.col,g.sizes.join(', '),f(g.q)+' sets'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
+ const rows=[...G].sort((a,b)=>sel.has(b.k)-sel.has(a.k)).map(g=>`<button type="button" class="bc-dg${sel.has(g.k)?' on':''}" data-bcdes="${esc(g.k)}" aria-pressed="${sel.has(g.k)}"><i aria-hidden="true">${sel.has(g.k)?'✓':''}</i><span><b>${esc(g.des||'—')}</b><small>${esc([g.col,g.sizes.join(', '),f(g.q)+' sets'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
  return`<div class="bc-pick bc-pk2">${bcMainBox({cust:c.cust,des:bcU(c.items.filter(x=>!x.man).map(x=>x.des)),col:bcU(c.items.filter(x=>!x.man).map(x=>x.col||'')),size:bcU(c.items.filter(x=>!x.man).map(x=>x.size))},c.ytm,`<button type="button" class="lnk" data-bcclear>change</button>`)}
  ${G.length>1?`<div class="bc-dh"><b>Which design are you scanning?</b><span>${sel.size} of ${G.length}</span><button type="button" class="lnk" data-bcdes="*">${sel.size===G.length?'None':'All'}</button></div><div class="bc-dl">${rows}</div>`:''}
  ${c.nship?`<button type="button" class="lnk bc-shb" data-bcship>+ ${c.nship} shipped article${c.nship>1?'s':''} (closed in the One Liner) · add</button>`:''}</div>`}
 /* the four main things of a YTM: customer, design, colour, size */
-function bcMainBox(m,ytm,sub){const v=a=>!a.length?'—':esc(a.slice(0,3).join(', '))+(a.length>3?` <em>+${a.length-3} more</em>`:'');return`<div class="bc-mn"><div class="bc-mnh"><b>YTM ${esc(ytm)}</b>${sub?`<small>${sub}</small>`:''}</div><dl><div><dt>Customer</dt><dd>${esc(m.cust||'—')}</dd></div><div><dt>Design</dt><dd>${v(m.des)}</dd></div><div><dt>Colour</dt><dd>${v(m.col)}</dd></div><div><dt>Size</dt><dd>${v(m.size)}</dd></div></dl></div>`}
+function bcMainBox(m,ytm,sub){const v=(a,n=3)=>!a.length?'—':esc(a.slice(0,n).join(', '))+(a.length>n?` <em>+${a.length-n} more</em>`:'');return`<div class="bc-mn"><div class="bc-mnh"><b>YTM ${esc(ytm)}</b>${sub?`<small>${sub}</small>`:''}</div><dl><div><dt>Customer</dt><dd>${esc(m.cust||'—')}</dd></div><div><dt>Design</dt><dd>${v(m.des)}</dd></div><div><dt>Colour</dt><dd>${v(m.col)}</dd></div><div><dt>Size</dt><dd>${v(m.size,6)}</dd></div></dl></div>`}
 
 /* ---------- left side: details + type of scanning ---------- */
 function bcSetup(){const c=bcState();olLoad();bcmLoad();
@@ -5214,9 +5214,10 @@ a.dbk:hover{background:var(--skyt)}
 .bc-dh{display:flex;align-items:baseline;gap:8px;color:var(--ink);font-size:13px;margin-top:2px}
 .bc-dh span{color:var(--mute);font-size:12px;flex:1}
 .bc-dl{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
-.bc-dg{display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:7px 9px;font:inherit;cursor:pointer}
+.bc-dg{width:100%;min-width:0;box-sizing:border-box;white-space:normal;display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:7px 9px;font:inherit;cursor:pointer}
 .bc-dg i{flex:0 0 18px;height:18px;border-radius:5px;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;margin-top:1px}
-.bc-dg span{display:flex;flex-direction:column;min-width:0}
+.bc-dg span{display:flex;flex-direction:column;min-width:0;flex:1}
+.bc-dl{overflow-x:hidden}
 .bc-dg b{font-size:13px;overflow-wrap:anywhere}
 .bc-dg small{font-size:12px;color:var(--mute)}
 .bc-dg.on{border-color:var(--pass)}
