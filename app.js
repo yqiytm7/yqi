@@ -8721,8 +8721,15 @@ function qciBridge(mode, vo){ var va = !!window.YQVAON || !!vo, go = mode === "w
   ol: function(y){ return olLoad().then(function(){ return qciOlOf(y); }); },
   mgr: qciBoss() && !window.YQVAON, sapi: qsCall, code: ((accMe() || {}).emp || {}).code || "", mysig: qciBoss() && !va ? mySig : null, setsig: function(){ return new Promise(function(ok){ sigPad("My signature", ok); }); },
   api: function(m, q, b){ if(va && m !== "GET") return Promise.resolve({ok: [], no: [], now: Date.now()});
-    return yqTok().then(function(t){ return fetch("/api/qc" + (q ? "?" + q : ""), {method: m, headers: Object.assign({authorization: "Bearer " + t}, b ? {"content-type": "application/json"} : {}), body: b ? JSON.stringify(b) : undefined}); })
-      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || "Could not reach YQI (" + r.status + ")"), {status: r.status}); return j; }); }); }}; }
+    if(m === "GET" && QCI_PRE.q === q && Date.now() - QCI_PRE.at < 20000){ var pre = QCI_PRE.p; QCI_PRE = {}; return pre.catch(function(){ return qciCall(m, q, b); }); }
+    return qciCall(m, q, b); }}; }
+// QC opens like QA: its file is made ready as soon as the Inspections page (or the phone home) shows its button, and today's checks are asked for in advance
+var QCI_PRE = {};
+function qciWarm(ask){ qciLoad().catch(function(){}); if(!ask || (QCI_PRE.q && Date.now() - QCI_PRE.at < 15000)) return; var q = "x=1&day=" + ymd(new Date()) + "&since=0"; QCI_PRE = {q: q, at: Date.now(), p: qciCall("GET", q)}; QCI_PRE.p.catch(function(){}); }
+function qciCall(m, q, b){ return yqTok().then(function(t){ return fetch("/api/qc" + (q ? "?" + q : ""), {method: m, headers: Object.assign({authorization: "Bearer " + t}, b ? {"content-type": "application/json"} : {}), body: b ? JSON.stringify(b) : undefined}); })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(j){ if(!r.ok) throw Object.assign(new Error(j.error || "Could not reach YQI (" + r.status + ")"), {status: r.status}); return j; }); }); }
+if(typeof apkDraw === "function"){ var apkDrawWarm0 = apkDraw, QCI_WT = 0; apkDraw = function(){ var r = apkDrawWarm0.apply(this, arguments); if(!QCI_WT && !window.YQQC_SRC && qciCan()){ QCI_WT = 1; setTimeout(function(){ qciLoad().catch(function(){}); }, 1200); } return r; }; }
+var qiHubWarm0 = qiHub; qiHub = function(o){ var r = qiHubWarm0.apply(this, arguments); try{ if(o.querySelector('[data-hub="qc"]')) setTimeout(function(){ qciWarm(1); }, 30); }catch(e){} return r; };
 function qciFrame(mode, vo){ window.__YQQC = qciBridge(mode, vo); var f = document.createElement("iframe"); f.title = "QC inspection"; f.setAttribute("allow", "camera"); f.srcdoc = window.YQQC_SRC[mode]; f.style.cssText = "display:block;border:0;width:100%;height:100%"; QCI_F = f; return f; }
 // a phone browser with "Desktop site" on gives a page three times as wide as the phone: the QC screen is then drawn as big as on a phone
 function qciDesk(f){ try{ var w = Math.min(screen.width, screen.height), k = innerWidth / w; if(w < 600 && k > 1.5 && matchMedia("(pointer:coarse)").matches){ f.style.width = w + "px"; f.style.height = Math.round(innerHeight / k) + "px"; f.style.transformOrigin = "0 0"; f.style.transform = "scale(" + k + ")"; } }catch(e){} }
@@ -9150,7 +9157,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-013125", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-022730", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

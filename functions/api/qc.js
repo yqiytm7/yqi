@@ -93,15 +93,16 @@ async function pull(db, q) {
   if (!DAY.test(day) || (line && !LINE.test(line))) return J(400, { error: "Not valid" });
   // cutting (ct) and NCP (nc) only go to pages that know them (x=1); older open pages would not be able to draw them
   const X0 = q.has("x") ? "" : " AND t NOT IN ('ct', 'nc')", L = line ? " AND line = ?3" : "", b = (s, ...a) => (line ? db.prepare(s).bind(...a, line) : db.prepare(s).bind(...a));
-  const [r, l, g] = await db.batch([
+  const first = !since && !line, R = await db.batch([
     b("SELECT id, line, del, j FROM qc_rec WHERE day = ?1 AND upd > ?2" + X0 + L + " ORDER BY at LIMIT 3000", day, since),
     b("SELECT line, ctx, wt, run, upd, em FROM qc_ln WHERE day = ?1 AND upd > ?2" + L, day, since),
-    b("SELECT line, f, role, del, j FROM qc_sg WHERE day = ?1 AND upd > ?2" + L, day, since)]);
-  const o = line ? await db.prepare("SELECT id, line, kind, del, j FROM qc_op WHERE line = ?1 AND upd > ?2 AND (del = 0 OR ?2 > 0) LIMIT 600").bind(line, since).all() : { results: [] };
+    b("SELECT line, f, role, del, j FROM qc_sg WHERE day = ?1 AND upd > ?2" + L, day, since),
+    ...(line ? [db.prepare("SELECT id, line, kind, del, j FROM qc_op WHERE line = ?1 AND upd > ?2 AND (del = 0 OR ?2 > 0) LIMIT 600").bind(line, since)] : []),
+    // the first load of a day also brings the records from before YQI: the day's packet is named, its changeovers come in full (their ids start with cp- or cs-)
+    ...(first ? [db.prepare("SELECT u FROM qc_dz WHERE day = ?1").bind(day), db.prepare("SELECT s, j FROM qc_od WHERE day = ?1 AND id >= 'cp-' AND id < 'ct' AND j IS NOT NULL LIMIT 3000").bind(day)] : [])]);
+  const [r, l, g] = R, o = line ? R[3] : { results: [] }, zu = first ? R[3].results[0] || null : null;
   const P = (t) => { try { return JSON.parse(t); } catch (e) { return null; } };
-  // the first load of a day also brings the records from before YQI
-  const zu = since || line ? null : await db.prepare("SELECT u FROM qc_dz WHERE day = ?1").bind(day).first();
-  const od = since || line ? null : await db.prepare(zu ? "SELECT s, j FROM qc_od WHERE day = ?1 AND j IS NOT NULL LIMIT 3000" : "SELECT s, NULL AS j FROM qc_old WHERE day = ?1 UNION ALL SELECT s, j FROM qc_od WHERE day = ?1 LIMIT 6000").bind(day).all();
+  const od = !first ? null : zu ? R[4] : await db.prepare("SELECT s, NULL AS j FROM qc_old WHERE day = ?1 UNION ALL SELECT s, j FROM qc_od WHERE day = ?1 LIMIT 6000").bind(day).all();
   const old = od ? od.results.map((x) => ({ s: P(x.s), ...(x.j ? { j: P(x.j) } : {}) })).filter((x) => x.s) : [];
   return J(200, { now, ...(old.length ? { old } : {}), ...(zu ? { z: zu.u } : {}), recs: r.results.map((x) => (x.del ? { id: x.id, del: 1 } : { ...P(x.j), id: x.id, ln: x.line })), lines: l.results.map((x) => ({ line: x.line, ctx: P(x.ctx), wt: P(x.wt) || [], run: now - x.upd < 6e5 ? P(x.run) : null, upd: x.upd })),
     sg: g.results.map((x) => ({ line: x.line, f: x.f, role: x.role, del: x.del, ...(x.del ? {} : P(x.j)) })), ops: o.results.map((x) => ({ ...(P(x.j) || {}), id: x.id, line: x.line, kind: x.kind, del: x.del })) });
@@ -109,9 +110,14 @@ async function pull(db, q) {
 async function range(db, q) {
   const a = q.get("from") || "", z = q.get("to") || ""; if (!DAY.test(a) || !DAY.test(z) || a > z) return J(400, { error: "Choose the dates again" });
   if ((Date.parse(z) - Date.parse(a)) / 864e5 > 31) return J(400, { error: "Choose 31 days or less" });
-  const r = await db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0" + (q.has("x") ? "" : " AND t NOT IN ('ct', 'nc')") + " ORDER BY day, at LIMIT 45000").bind(a, z).all();
-  const zp = q.has("z"), no = zp ? " AND day NOT IN (SELECT day FROM qc_dz)" : "", Z = zp ? (await db.prepare("SELECT day, u FROM qc_dz WHERE day >= ?1 AND day <= ?2").bind(a, z).all()).results.map((x) => [x.day, x.u]) : [];
-  const old = await db.prepare("SELECT s FROM qc_old WHERE day >= ?1 AND day <= ?2" + no + " UNION ALL SELECT s FROM qc_od WHERE day >= ?1 AND day <= ?2" + no + " LIMIT 45000").bind(a, z).all();
+  const zp = q.has("z"), D = []; for (let t = Date.parse(a); t <= Date.parse(z); t += 864e5) D.push(new Date(t).toISOString().slice(0, 10));
+  // days as a list: each one is a look-up in the index. A day with a packet is left out, so its thousand records are never read here
+  const of = (t) => `SELECT s FROM ${t} WHERE day IN (SELECT value FROM json_each(?1)${zp ? " WHERE value NOT IN (SELECT day FROM qc_dz)" : ""})`;
+  const [r, old, zd] = await db.batch([
+    db.prepare("SELECT s FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0" + (q.has("x") ? "" : " AND t NOT IN ('ct', 'nc')") + " ORDER BY day, at LIMIT 45000").bind(a, z),
+    db.prepare(of("qc_old") + " UNION ALL " + of("qc_od") + " LIMIT 45000").bind(JSON.stringify(D)),
+    ...(zp ? [db.prepare("SELECT day, u FROM qc_dz WHERE day >= ?1 AND day <= ?2").bind(a, z)] : [])]);
+  const Z = zp ? zd.results.map((x) => [x.day, x.u]) : [];
   return new Response('{"rows":[' + r.results.concat(old.results).map((x) => x.s).filter(Boolean).join(",") + "]" + (zp ? ',"z":' + JSON.stringify(Z) : "") + "}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 // records from before YQI (the Data Studio report's own data), added by the owner from an Excel or CSV file. The same row always has the same id,
@@ -247,11 +253,12 @@ async function save(db, items, em, me) {
 export async function onRequest({ request, env }) {
   try {
     if (!env.DB) return J(503, { error: "Database not connected" });
+    const up = ready(env.DB); up.catch(() => {});
     const sx = /^Section\s+(.+)$/i.exec(request.headers.get("authorization") || ""), sec = sx ? await secUser(env.DB, sx[1]) : null;
     const tok = sx ? "" : (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, ""), em = sx ? sec && "sec:" + sec.id : tok ? await signedIn(tok).catch(() => null) : null;
     if (!em) return J(401, { error: "Please sign in again" });
     const me = sec ? { see: true, check: true, boss: false, sec } : await access(em, tok); if (!me.see) return J(403, { error: "QC inspection is not open for this account" });
-    await ready(env.DB); const u = new URL(request.url);
+    await up; const u = new URL(request.url);
     // a section sees only its own lines
     if (sec && request.method === "GET" && !u.searchParams.has("ml") && !(u.searchParams.has("day") && (u.searchParams.get("line") || "").startsWith(sec.unit + "|" + sec.bld + "|"))) return J(403, { error: "This is not open for a section" });
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });

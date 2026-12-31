@@ -27,6 +27,16 @@ const ZM={};let ZDB=null;
 const zdb=()=>ZDB||(ZDB=new Promise(k=>{try{const r=indexedDB.open('yqi_qc_days',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>k(r.result);r.onerror=r.onblocked=()=>k(null)}catch(e){k(null)}}));
 const zio=async(m,f)=>{const db=await zdb();if(!db)return null;return new Promise(k=>{try{const t=db.transaction('d',m),q=f(t.objectStore('d'));t.oncomplete=()=>k(q&&q.result);t.onerror=t.onabort=()=>k(null)}catch(e){k(null)}})};
 const zopen=(day,p)=>{const{S:W,C,c0}=p,g=k=>i=>W[C[k][i]],G=['t','ln','cu','y','de','ar','nm','oo','op','oc'].map(k=>[k,g(k)]);return C.t.map((_,i)=>{const r={id:C.id[i]||day+'#'+i,day,old:1,re:0,at:C.at[i]?c0+C.at[i]*6e4:0,n:C.n[i],b:C.b[i],r:C.r[i],l:C.l[i],w:C.w[i].map(x=>W[x]),f:C.f[i].map(x=>W[x]),c:C.c[i].map(x=>W[x])};G.forEach(([k,f])=>r[k]=f(i));return r})};
-async function zget(Z,step){let need=[];for(const[d,u]of Z)if(!ZM[d]||ZM[d].u!==u){const x=await zio('readonly',o=>o.get(d));if(x&&x[0]===u)ZM[d]={u,L:zopen(d,x[1])};else need.push(d)}
- const T=Z.length;need.sort().reverse();for(let i=0;i<need.length;i+=5){if(step)step(T-need.length+i,T);const j=await B.api('GET','zd='+need.slice(i,i+5).join(','));for(const d in j.d){ZM[d]={u:j.d[d][0],L:zopen(d,j.d[d][1])};zio('readwrite',o=>o.put(j.d[d],d))}}
+async function zget(Z,step){const T=Z.length,need=[],G=[];await Promise.all(Z.map(async([d,u])=>{if(ZM[d]&&ZM[d].u===u)return;const x=await zio('readonly',o=>o.get(d));if(x&&x[0]===u)ZM[d]={u,L:zopen(d,x[1])};else need.push(d)}));
+ need.sort().reverse();let left=need.length;for(let i=0;i<need.length;i+=4)G.push(need.slice(i,i+4));if(left&&step)step(T-left,T);
+ await Promise.all(G.map(async g=>{const j=await B.api('GET','zd='+g.join(','));for(const d in j.d){ZM[d]={u:j.d[d][0],L:zopen(d,j.d[d][1])};zio('readwrite',o=>o.put(j.d[d],d))}left-=g.length;if(step)step(T-left,T)}));
  return Z.flatMap(([d])=>ZM[d]?ZM[d].L:[])}
+// what this device kept from the last time ("_i": for every day its packet and YQI's own checks; "_d": today's page). It is shown at once, the newest numbers follow
+const kdays=(a,z)=>{const L=[];for(let t=Date.parse(a);t<=Date.parse(z);t+=864e5)L.push(new Date(t).toISOString().slice(0,10));return L};
+let KI=null;const kix=()=>KI||(KI=zio('readonly',o=>o.get('_i')).then(x=>x&&x.z&&x.r?x:{z:{},r:{}}));
+const kkey=(D,k)=>JSON.stringify([D.filter(d=>k.z[d]).map(d=>[d,k.z[d]]),D.map(d=>(k.r[d]||[]).map(r=>[r.id,r.b,r.n,r.f]))]);
+// null = something is missing on this device. Only the last day may be new: it has no numbers yet
+async function kget(a,z){const k=await kix(),D=kdays(a,z),Z=D.filter(d=>k.z[d]);if(D.length<1||D.some(d=>!k.r[d]&&d!==z)||!Z.length&&!D.some(d=>(k.r[d]||[]).length))return null;
+ const ok=await Promise.all(Z.map(async d=>{if(ZM[d])return 1;const x=await zio('readonly',o=>o.get(d));if(!x)return 0;ZM[d]={u:x[0],L:zopen(d,x[1])};return 1}));if(ok.includes(0))return null;return{L:D.flatMap(d=>k.r[d]||[]).concat(Z.flatMap(d=>ZM[d].L)),k:kkey(D,k)}}
+async function kput(a,z,j){const k=await kix(),D=kdays(a,z);D.forEach(d=>{delete k.z[d];k.r[d]=[]});(j.z||[]).forEach(([d,u])=>k.z[d]=u);j.rows.forEach(r=>{if(k.r[r.day])k.r[r.day].push(r)});const s=kkey(D,k);
+ const all=Object.keys(k.r).sort();all.slice(0,Math.max(0,all.length-70)).forEach(d=>{delete k.r[d];delete k.z[d]});if(Object.values(k.r).reduce((n,x)=>n+x.length,0)<20000)zio('readwrite',o=>o.put(k,'_i'));return s}
