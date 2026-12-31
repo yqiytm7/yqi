@@ -5,7 +5,7 @@
 //   GET  /api/qc?ml=1                                               operators and checkers of the last 60 days, for the phone app's lists
 //   GET  /api/qc?nm=1                                               the mill's own list of operators and checkers, as the owner gave it
 //   GET  /api/qc?mt=1                                               for Quality Metro: every YTM's checks added up
-//   POST /api/qc {rm:{day, why, line, t} | {day, why, id} | {day, why, u, i} | {back:g} | {gone:g}}, GET ?rm=1    delete a report or a check, bring it back, the deleted list
+//   POST /api/qc {rm:{day, why, line, t, old:[…]} | {day, why, id} | {day, why, u, i} | {back:g} | {gone:g}}, GET ?rm=1    delete a report or a check, bring it back, the deleted list
 //   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
 // Who may do what (level from meta/levels, read with the person's own sign-in):
 //   see     QC, QA, Authorised, management and the owner; company accounts that are not Guest
@@ -232,11 +232,11 @@ async function rmSave(db, x, em, nm) {
     old = (cond, ...a) => { for (const t of ["qc_old", "qc_od"]) Q.push(db.prepare(`INSERT INTO qc_dl (id, g, k, day, j) SELECT id, ?1, 'o', day, json_object('t', t, 'b', b, 's', s, 'j', ${t === "qc_od" ? "j" : "NULL"}) FROM ${t} WHERE day = ?2 AND ${cond}`).bind(g, day, ...a)); for (const t of ["qc_old", "qc_od"]) Q.push(db.prepare(`DELETE FROM ${t} WHERE day = ?1 AND id IN (SELECT id FROM qc_dl WHERE g = ?2 AND k = 'o')`).bind(day, g)); };
   let w = null, zip = false;
   if (x.line) { // the whole report of a line: every check of this kind on this day, and its signatures
-    const line = S(x.line, 90), T = RMT[x.t]; if (!LINE.test(line) || !T) bad0("Not valid"); const tj = JSON.stringify(T);
-    const [a, o] = await db.batch([db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM qc_rec WHERE day = ?1 AND line = ?2 AND del = 0 AND t IN (SELECT value FROM json_each(?3))").bind(day, line, tj), db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM (SELECT t, s FROM qc_old WHERE day = ?1 UNION ALL SELECT t, s FROM qc_od WHERE day = ?1) WHERE t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') = ?2").bind(day, line, tj)]);
+    const line = S(x.line, 90), T = RMT[x.t]; if (!LINE.test(line) || !T) bad0("Not valid"); const tj = JSON.stringify(T), ol = JSON.stringify([...new Set([line, ...(Array.isArray(x.old) ? x.old : []).slice(0, 60).map((v) => S(v, 90))])]); // old: the same line as it was spelled in the app before YQI
+    const [a, o] = await db.batch([db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM qc_rec WHERE day = ?1 AND line = ?2 AND del = 0 AND t IN (SELECT value FROM json_each(?3))").bind(day, line, tj), db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM (SELECT t, s FROM qc_old WHERE day = ?1 UNION ALL SELECT t, s FROM qc_od WHERE day = ?1) WHERE t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') IN (SELECT value FROM json_each(?2))").bind(day, ol, tj)]);
     const n1 = a.results[0], n2 = o.results[0]; if (!(n1.n + n2.n)) bad0("This report was deleted already", 404);
     Q.push(db.prepare("INSERT INTO qc_dl (id, g, k, day) SELECT CAST(id AS TEXT), ?1, 'r', day FROM qc_rec WHERE day = ?2 AND line = ?3 AND del = 0 AND t IN (SELECT value FROM json_each(?4))").bind(g, day, line, tj), db.prepare("UPDATE qc_rec SET del = 2, upd = ?1 WHERE day = ?2 AND line = ?3 AND del = 0 AND t IN (SELECT value FROM json_each(?4))").bind(now, day, line, tj)); sig(line, RMF[x.t]);
-    if (n2.n) { zip = true; old("t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') = ?4", tj, line); }
+    if (n2.n) { zip = true; old("t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') IN (SELECT value FROM json_each(?4))", tj, ol); }
     w = { day, line, t: x.t, n: n1.n + n2.n, y: n1.y || n2.y || "", cu: n1.cu || n2.cu || "" };
   } else {
     let s = null, id = x.id;
