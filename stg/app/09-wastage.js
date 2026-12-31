@@ -1744,10 +1744,11 @@ function ppWeekSync(force){ var at = +((OLINFO || {}).at || 0), M = window.YQOL 
       return olCol().doc("_wk_" + mon).set({g: cur, u: firebase.firestore.FieldValue.arrayUnion(at), mon: mon, last: at, by: EMAIL}, {merge: true}).catch(function(){}); })); })
     .then(function(){ return ppSet(1); }).then(function(S){ return S && S.auto === "on" ? ppQueue() : 0; }).catch(function(){ return 0; }); }
 // every program of this week and next week: its QA manager (Deputation) and that person's YQI chat account, or why it cannot go
-function ppAutoPlan(D, onlyNow){ var m0 = wprMon(), m1 = wprAdd(m0, 7), seen = {}, out = [];
-  (onlyNow ? [m0] : [m0, m1]).forEach(function(mon){ var W = PPWK[mon] || {g: {}}; Object.keys(W.g).forEach(function(k){ var v = W.g[k], c = ppProg({cust: v.cc, prog: v.pg, d: v.d, ty: v.t === "O" ? "One-time" : "New", ys: v.ys, unit: v.fl, q: v.q}), o = seen[c.k];
+function ppAutoPlan(D, only){ var m0 = wprMon(), m1 = wprAdd(m0, 7), seen = {}, out = [];
+  (only ? [only] : [m0, m1]).forEach(function(mon){ var W = PPWK[mon] || {g: {}}; Object.keys(W.g).forEach(function(k){ var v = W.g[k], c = ppProg({cust: v.cc, prog: v.pg, d: v.d, ty: v.t === "O" ? "One-time" : "New", ys: v.ys, unit: v.fl, q: v.q}), o = seen[c.k];
     if(o){ if(v.at && (!o.at || v.at < o.at)) o.at = v.at; return; }
-    var w = D ? ppWho(D, c) : {asg: "", asgName: "", chain: [], gap: [], p: null}, gap = !D ? "Deputation could not be read" : !w.asgName ? "No QA manager for " + c.cust + " in Settings › Deputation" : !w.p ? w.asgName + " has no YQI chat account (by e-mail or the same full name)" : "";
+    var w = D ? ppWho(D, c) : {asg: "", asgName: "", chain: [], gap: [], p: null}, loose = w.p && w.p.by !== "email" && ppNmK(w.p.n) !== ppNmK(w.asgName), gap = !D ? "Deputation could not be read" : !w.asgName ? "No QA manager for " + c.cust + " in Settings › Deputation" : !w.p ? w.asgName + " has no YQI chat account (by e-mail or the same full name)" : loose ? w.asgName + " is not linked to a YQI account (nearest name: " + w.p.n + "). Link it in Settings › Deputation" : "";
+    if(loose) w.p = null;
     seen[c.k] = o = {c: c, mon: mon, w: w, P: w.p, gap: gap, at: v.at || 0}; out.push(o); }); });
   return out; }
 // put the week's programs in the server's queue (only while Send by themselves is On); never twice: the alert id is the program's
@@ -1766,11 +1767,11 @@ function ppQueue(){ var CP = (window.YQCHAT && YQCHAT.people) ? YQCHAT.people() 
         W.forEach(function(w){ var y = Object.assign({}, (PPL || []).filter(function(z){ return z._id === w[0]; })[0] || {}, w[1], {_id: w[0]}); y.ppUp = Date.now(); if(PPL) PPL = PPL.filter(function(z){ return z._id !== w[0]; }).concat([y]); });
         try{ yqAct("change", "Pre-production alerts", W.length + " program(s) put in the queue to send by themselves", [], "ppq" + now); }catch(e){} return W.length; }); }); }).catch(function(){ return 0; }); }
 // what the first run would do: this week's programs not alerted yet, by QA manager, and those that cannot go and why
-function ppAutoPreview(D){ var plan = ppAutoPlan(D, 1), by = {}, no = [], done = 0, sent = 0;
+function ppAutoPreview(D, mon){ mon = mon || wprMon(); var plan = ppAutoPlan(D, mon), by = {}, no = [], done = 0, sent = 0;
   plan.forEach(function(x){ var id = "pp_" + npHash(x.c.k), e = (PPL || []).filter(function(z){ return z._id === id; })[0]; if(e && (e.sentAt || e.st === "no")){ sent++; return; }
     var pre = ppDoneIn(x.c); if(PPT.every(function(z){ return ppOk(pre[z[0]]); })){ done++; return; } if(x.gap){ no.push(x); return; } var n = x.P.n; (by[n] = by[n] || []).push(x); });
-  return {by: by, no: no, done: done, sent: sent, n: Object.keys(by).reduce(function(s, k){ return s + by[k].length; }, 0), wk: wprWk(wprMon())}; }
-function ppAutoPrevHtml(V){ return '<div class="ppNt"><b>Week ' + V.wk.w + ' (' + dmy(wprMon()) + ' to ' + dmy(wprAdd(wprMon(), 6)) + '):</b> ' + V.n + (V.n === 1 ? ' program goes' : ' programs go') + ' to ' + Object.keys(V.by).length + ' QA manager' + (Object.keys(V.by).length === 1 ? '' : 's') + (V.sent ? ' · ' + V.sent + ' already sent' : '') + (V.done ? ' · ' + V.done + ' already done in YQI' : '') + '.</div>' +
+  return {by: by, no: no, done: done, sent: sent, n: Object.keys(by).reduce(function(s, k){ return s + by[k].length; }, 0), wk: wprWk(mon), mon: mon}; }
+function ppAutoPrevHtml(V){ return '<div class="ppNt"' + (V.mon !== wprMon() ? ' style="margin-top:14px"' : '') + '><b>' + (V.mon === wprMon() ? 'This week' : 'Next week') + ' · Week ' + V.wk.w + ' (' + dmy(V.mon) + ' to ' + dmy(wprAdd(V.mon, 6)) + '):</b> ' + V.n + (V.n === 1 ? ' program goes' : ' programs go') + ' to ' + Object.keys(V.by).length + ' QA manager' + (Object.keys(V.by).length === 1 ? '' : 's') + (V.sent ? ' · ' + V.sent + ' already sent' : '') + (V.done ? ' · ' + V.done + ' already done in YQI' : '') + '.</div>' +
   Object.keys(V.by).sort().map(function(n){ return '<div class="ppL"><b>' + esc(n) + '</b> · ' + V.by[n].length + ': ' + esc(V.by[n].map(function(x){ return x.c.cust + " · " + x.c.prog; }).join(", ")) + '</div>'; }).join("") +
   (V.no.length ? '<div class="ppNt" style="margin-top:8px"><b>' + V.no.length + ' cannot go</b> until fixed (they go by themselves once fixed):</div>' + V.no.map(function(x){ return '<div class="ppL gp">' + esc(x.c.cust + " · " + x.c.prog) + '<div class="ppE">' + esc(x.gap) + '</div></div>'; }).join("") : ''); }
 // the tracking sheet: one row per program, every date from the One-liner to the report
@@ -1815,7 +1816,7 @@ function ppSettings(B){ ppCss(); B.innerHTML = '<div class="sC"><p class="s" sty
     B.querySelectorAll("[data-dy]").forEach(function(b){ b.onclick = function(){ save({days: +b.dataset.dy}, "Pre-production reminders every " + b.dataset.dy + " working day(s)"); }; });
     B.querySelectorAll("[data-hr]").forEach(function(b){ b.onclick = function(){ save({hour: +b.dataset.hr}, "Pre-production reminders at " + b.dataset.hr + ":00"); }; });
     var tp = B.querySelector("[data-tp]"); if(tp) tp.onchange = function(){ var q = depGet(D, tp.value); save({top: q ? {n: q.n, e: String(q.e || "").toLowerCase(), l: q.l} : null}, "Pre-production top: " + (q ? q.n : "top of Deputation")); };
-    var V = null, box = B.querySelector("[data-pvb]"), m0 = wprMon(); ppWkGet(m0).then(function(){ ppWkMerge(m0, +((OLINFO || {}).at || 0)); V = ppAutoPreview(D); if(box.isConnected) box.innerHTML = ppAutoPrevHtml(V); }, function(e){ box.textContent = errTxt(e); });
+    var V = null, box = B.querySelector("[data-pvb]"), m0 = wprMon(), m1 = wprAdd(m0, 7); Promise.all([ppWkGet(m0), ppWkGet(m1)]).then(function(){ var at = +((OLINFO || {}).at || 0); ppWkMerge(m0, at); ppWkMerge(m1, at); V = ppAutoPreview(D, m0); var V1 = ppAutoPreview(D, m1); if(box.isConnected) box.innerHTML = ppAutoPrevHtml(V) + ppAutoPrevHtml(V1) + '<p class="s" style="margin-top:10px">Next week\'s programs go on its Monday. Nothing is sent from this screen.</p>'; }, function(e){ box.textContent = errTxt(e); });
     B.querySelectorAll("[data-au]").forEach(function(b){ b.onclick = function(){ var v = b.dataset.au; if(v === (S.auto === "on" ? "on" : "off")) return; if(!OWNER) return msg("Only the owner turns this on or off.", 1);
       if(v === "off") return save({auto: "off"}, "Pre-production alerts by themselves: off");
       if(/staging/i.test(location.pathname)) return msg("Staging is only for trying: turn this on from the live app once it is live.", 1);
