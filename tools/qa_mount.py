@@ -26,6 +26,7 @@ js = scripts[1]
 
 # ---------- specific changes (on the original text)
 js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.token||''")
+js = must(js, "const needPh=(i,k)=>{const r=RULE(k),a=i.data.ans[k];return r.ph==='always'||(r.ph==='fail'&&failed(k,a))};", "const needPh=(i,k)=>{const r=RULE(k),a=i.data.ans[k];return r.ph==='always'||(r.ph==='fail'&&failed(k,a))||a==='C'};")   # 31 Dec 2026: PWC needs a photo
 js = must(js, "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':String(a);", "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':a==='C'?'PWC':String(a);")   # 31 Dec 2026: the answer "PWC", Pass with correction
 # 22 Dec 2026: the QR page (qr.html) starts this with {pub: token}; the full report goes into this box, not over the whole page
 js = must(js, "const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};", "const put=h=>{_yqR.innerHTML=h+'<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>'};")
@@ -74,7 +75,7 @@ js = must(js, "INS.filter(i=>i.inspector===n&&['Assigned','Released','In progres
 
 # ---------- second list (22 Dec 2026)
 # remarks beside every OK / Not OK photo spot, and under each item's measurement table
-js = must(js, "${reqTag(i,k)}${RULE(k).ph!=='none'?photo(k):''}</div>`};", "${reqTag(i,k)}${RULE(k).ph!=='none'?photo(k):''}${_yqRmk(i,k)}</div>`};")
+js = must(js, "${reqTag(i,k)}${RULE(k).ph!=='none'?photo(k):''}</div>`};", "${reqTag(i,k)}${RULE(k).ph!=='none'||a==='C'?photo(k):''}${_yqRmk(i,k)}</div>`};")   # PWC: photo spot always
 js = must(js, "</tbody></table></div>`}).join('')}<div class=\"verdict\" style=\"margin-top:14px;background:${e.meas.res", "</tbody></table></div>${_yqRmk(i,'meas:'+it.id)}`}).join('')}<div class=\"verdict\" style=\"margin-top:14px;background:${e.meas.res")
 # measurement: actual size and size with shrinkage; before wash the readings are against the size with shrinkage
 js = must(js, "<h3 style=\"margin-top:14px\">${esc(it.id)} · ${esc(it.color)} · ${esc(it.size)}</h3><div class=\"scroll mt\">", "<h3 style=\"margin-top:14px\">${esc(it.id)} · ${esc(it.color)} · ${esc(it.size)}</h3>${_yqShrBar(i,it.id)}<div class=\"scroll mt\">")
