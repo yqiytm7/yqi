@@ -276,7 +276,7 @@ async function olUploadFile(file, done, fail){ window.__yqBusy = 1; var st = fun
       done0 += part.length; st("Saving " + done0.toLocaleString() + " / " + L.length.toLocaleString() + " YTMs", 65 + Math.round(done0 / L.length * 33)); }
     var cus = {}; L.forEach(function(o){ cus[o.cust] = 1; });
     await olCol().doc("_info").set({at: at, full: at, by: EMAIL, file: file.name, sheet: R.sheet, n: L.length, rows: R.rows.length, cu: Object.keys(cus).length});
-    await olLoad(true); try{ if(typeof olSeenSync === "function") await olSeenSync(); }catch(e){}
+    await olLoad(true); try{ if(typeof olSeenSync === "function") await olSeenSync(); }catch(e){} try{ if(typeof ppWeekSync === "function") ppWeekSync(1); }catch(e){}
     st("Done · " + L.length.toLocaleString() + " YTMs saved", 100); try{ if(typeof qaOlSync === "function") qaOlSync(R.rows, file.name); }catch(e){} window.__yqBusy = 0; try{ if(window.yqDataPing) yqDataPing("ol", "One-liner", file.name); }catch(e){} if(done) done(L.length); }
   catch(e){ window.__yqBusy = 0; var b = document.querySelector("#yqWst .olst"); if(b) b.style.display = "none"; if(fail) fail(new Error(errTxt(e))); else yqAsk(errTxt(e), {title: "Could not read the one-liner", alert: 1}); } }
 // the old button calls still work: they open the One-liner screen

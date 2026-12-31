@@ -3,7 +3,8 @@
 #   once a working day (Sunday not), at the owner's hour: an alert still without an answer (or a "will do" past its date) goes one step up:
 #      reminder to the QA manager, then his senior, then that senior, then straight to the top of Deputation (Obaid sahab), each with the dates so far
 # Nothing at all unless the owner has turned the reminders on (Settings › Deputation › Pre-production alerts, ol/_ppa rem = "on").
-# Since 27 Dec 2026 the alerts themselves are sent only by the owner, from Workload, by the app; this job never sends a new alert.
+# Since 27 Dec 2026 the owner sends alerts by hand from the app. Since 1 Jan 2027 the job also sends the queued ones (auto()), only while the owner's
+# switch "Send by themselves" is On (ol/_ppa auto = "on"); Off = nothing new is sent.
 # Reads: 1 a run while Off. Logs print counts only (public repository).
 import os, json, time
 from datetime import datetime, timezone, timedelta
@@ -165,7 +166,8 @@ class Job:
         m = dict(m)
         m.setdefault("k", "text")
         m["by"] = by
-        m["at"] = self.now
+        self.seq = getattr(self, "seq", 0) + 1
+        m["at"] = self.now + self.seq  # keeps the order of messages posted in one run
         ref = self.db.collection("chats").document(cid).collection("m").document()
         ref.set(m)
         c = self.chat(cid) or {}
@@ -307,6 +309,58 @@ class Job:
             return
         ref.update({"lv": lv, "rem": rem, "lastAt": self.now, "ppSrv": self.now})
 
+    # ---------- 3. 1 Jan 2027: alerts that go by themselves ----------
+    # The app puts each New / One-time program of the week in a queue (qi pp_..., ppQ true, sendFrom = Monday of its week). While the
+    # owner's switch is On (ol/_ppa auto = "on"), every run sends the queued programs whose week has started: one card per program in the
+    # QA manager's DM with YQI, a short summary first when one person gets more than one, one summary in QA Alerts, one phone notification.
+    # A program of a week that ended before it could go is marked "not sent" (never sent late). No account: marked "cannot send" with the reason.
+    def auto(self, S):
+        p = datetime.fromtimestamp(self.now / 1000, PKT)
+        today = p.strftime("%Y-%m-%d")
+        mon = (p - timedelta(days=p.weekday())).strftime("%Y-%m-%d")
+        G = {}
+        for d in self.db.collection("qi").where("ppQ", "==", True).limit(300).stream():
+            x = d.to_dict() or {}
+            x["_id"] = d.id
+            if x.get("type") != "ppa" or x.get("test") or x.get("sentAt"):
+                if x.get("sentAt"):
+                    d.reference.update({"ppQ": False})
+                continue
+            sf = str(x.get("sendFrom") or "")
+            if sf > today:
+                continue
+            if sf and sf < mon:
+                d.reference.update({"ppQ": False, "st": "skipped", "gap": firestore.ArrayUnion(["The week ended before it could go (the switch was off or no account)"]), "ppSrv": self.now})
+                self.log["skipped"] = self.log.get("skipped", 0) + 1
+                continue
+            uid = x.get("asgU") or self.uid(x.get("asg"))
+            if not uid:
+                d.reference.update({"ppQ": False, "st": "gap", "gap": [(x.get("asgName") or "The QA manager") + " has no YQI chat account (signed in at least once)"], "ppSrv": self.now})
+                self.log["gaps"] += 1
+                continue
+            G.setdefault(uid, []).append((d.reference, x))
+        if not G:
+            return
+        gid = self.group(S.get("grp") or "grp_qa_alerts", list(G.keys()), False)
+        for uid, L in G.items():
+            dmc = self.dm(uid)
+            name = (L[0][1].get("asgName") or "")
+            first = name.split(" ")[0]
+            if len(L) > 1:
+                self.post(dmc, {"t": "🆕 " + str(len(L)) + " New / One-time programs this week for you" + (", " + first if first else "") + ". Please answer each card below for the 4 pre-production inspections: I will do it, or Explain (done in another app: report number and the report PDF)."})
+            names = []
+            for ref, x in L:
+                ty = "One-time" if x.get("ty") == "O" else "New"
+                txt = "🆕 " + ty + " program: " + x.get("cust", "") + " · " + x.get("prog", "") + "\n" + place(x) + "\n" + (first + ", please" if first else "Please") + " answer for the 4 pre-production inspections."
+                x["asgU"] = uid
+                pth = self.post(dmc, {"t": txt, "pp": self.card(x, uid)})
+                sends = (x.get("sends") or []) + [{"at": self.now, "to": name, "e": x.get("asg", ""), "sel": x.get("sel") or [k for k, _ in PPT], "auto": 1}]
+                ref.update({"ppQ": False, "st": "open", "ppOpen": True, "sentAt": self.now, "sentBy": "auto", "asgU": uid, "grp": gid, "msgs": [pth], "tS": x.get("t") or {}, "lastAt": self.now, "sends": sends[-20:], "gap": [], "ppSrv": self.now})
+                names.append(x.get("cust", "") + " · " + x.get("prog", ""))
+                self.log["new"] += 1
+            self.post(gid, {"t": "🆕 Pre-production alert sent by YQI to " + (name or "the QA manager") + ": " + ", ".join(names[:12]) + (" and " + str(len(names) - 12) + " more" if len(names) > 12 else "")})
+            self.push([uid], "🆕 Pre-production: " + (str(len(L)) + " programs" if len(L) > 1 else L[0][1].get("cust", "") + " · " + L[0][1].get("prog", "")), "Answer for the 4 inspections: I will do it, or Explain with the report number", dmc)
+
     # ---------- the run ----------
     def run(self):
         sref = self.db.collection("ol").document("_ppa")
@@ -314,6 +368,12 @@ class Job:
         S = sd.to_dict() if sd.exists else {}
         # 27 Dec 2026: the owner sends every alert himself from Workload (the app posts it in chat); this job only does the
         # reminders and the reporting line, and only when he has turned them on (Settings › Deputation › Pre-production alerts)
+        if S.get("auto") == "on":
+            try:
+                self.auto(S)
+            except Exception as e:
+                print("auto send failed:", type(e).__name__, str(e)[:80])
+            print("pre-production by themselves:", {k: v for k, v in self.log.items() if v}, "push", self.sent)
         mode = "on" if S.get("rem") == "on" else "off"
         if mode != "on":
             print("pre-production reminders: off")
