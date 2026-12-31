@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+"""Floor map (the mill in 3D): builds stg/map3d.js from tools/map_src.
+  python3 tools/map_mount.py
+map.html + map.css + map.js become one page in a string (window.YQMAP_SRC). YQI opens it in its own frame, so its styles never touch YQI: fmOpen in stg/app/02-home.js.
+The 3D library (three.js 0.147, MIT) comes from cdn.jsdelivr.net, or unpkg.com when that host does not answer; the service worker keeps it.
+The real floor layouts are NOT in this public repository: the owner loads them once from the map (ws/_all/homecfg/map in the database)."""
+import json, os
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "map_src"))
+R = lambda f: open(f, encoding="utf-8").read()
+LIBS = ["build/three.min.js"] + ["examples/js/" + x for x in ("shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/Pass.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js")]
+js = R("map.js")
+boot = """(function(){var L=%s,H=['https://cdn.jsdelivr.net/npm/three@0.147.0/','https://unpkg.com/three@0.147.0/'],M=function(){
+%s
+};
+var bad=function(){document.getElementById('ldg').textContent='The 3D map needs internet the first time. Check it and open the map again.';parent.__YQMAP.up()},one=function(i,h){if(i>=L.length){try{M()}catch(e){console.error(e);document.getElementById('ldg').textContent='The map could not start: '+e.message;parent.__YQMAP.up(e)}return}var s=document.createElement('script');s.src=H[h]+L[i];s.onload=function(){one(i+1,h)};s.onerror=function(){h+1<H.length?one(i,h+1):bad()};document.head.appendChild(s)};one(0,0)})();""" % (json.dumps(LIBS), js)
+assert "</script" not in boot
+page = R("map.html").replace("@@CSS@@", R("map.css")).replace("@@JS@@", boot)
+out = "// built by tools/map_mount.py from tools/map_src: do not edit here\nwindow.YQMAP_SRC=" + json.dumps(page, ensure_ascii=True).replace("</", "<\\/") + ";\n"
+open("../../stg/map3d.js", "w", encoding="utf-8").write(out); print("stg/map3d.js", len(out))

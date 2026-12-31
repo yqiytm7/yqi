@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Versions for YQI.
   python3 tools/bump.py --staging   new version of the staging copy (stg/*.js + staging.html)
-  python3 tools/bump.py --release   make staging live: stg/*.js → root, staging.html → index.html, version.json
+  python3 tools/bump.py --release   make staging live: stg/*.js and the floor map pictures → root, staging.html → index.html, version.json
 app.js is edited in stg/app/ (10 parts) and built by tools/appjs.py; bump builds it.
 Edit code only in stg/ ; test on /staging ; then --release."""
 import re, sys, time, os, shutil, glob, subprocess
@@ -16,7 +16,7 @@ def setv(app):
 h = open("staging.html", encoding="utf-8").read(); h = re.sub(r'(\.js\?v=)\d{8}-\d{6}', r'\g<1>' + v, h)
 if "--release" in sys.argv:
     setv("stg/app.js"); open("staging.html", "w", encoding="utf-8").write(h)
-    for f in glob.glob("stg/*.js"): shutil.copy(f, os.path.basename(f))
+    for f in glob.glob("stg/*.js") + glob.glob("stg/yqi-mill-*.webp"): shutil.copy(f, os.path.basename(f))
     open("index.html", "w", encoding="utf-8").write(h.replace('src="stg/', 'src="'))
     open("version.json", "w").write('{"v":"%s"}\n' % v); print("released", v)
 else:
