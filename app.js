@@ -5166,7 +5166,9 @@ function qcScreen(o){ var B = o.querySelector("#yqRpB"); if(!B) return; try{ loc
   N.querySelectorAll("[data-qct]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.qct; if(k === "sig"){ if(typeof qlDash === "function"){ qlDash(o); setTimeout(function(){ sheetStep(o, function(){ qcScreen(o); }); }, 60); } return; } if(k === "my"){ if(typeof sigManage === "function") sigManage(); return; } o.__qcT = k; o.__qcFrom = ""; if(k === "start") o.__qcF = ""; qcScreen(o); }; });
   qcStep(o); }
 // the round back button of the green bar: first one step back inside QA / QC, then the four choices
-function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(qciIn(o)) return; if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+// the QC page has its own steps (an open window, a record, a line, a list): Back closes those first
+function qciIn(o){ var h = false; try{ h = !!(QCI_F && document.body.contains(QCI_F) && QCI_F.contentWindow.qcBack()); }catch(e){} if(h) qcStep(o); return h; }
 function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) try{ if(QA_OPT) QA_OPT.retHost = !!o.__qaRet; }catch(e){} sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} if(o.__qaRet){ var rf = o.__qaRet; o.__qaRet = null; try{ QA_OPT.retHost = false; }catch(e){} rf(); return; } if(qiQaOnly()){ if(!(window.YQBACK && YQBACK.back())) o.remove(); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
@@ -7246,9 +7248,11 @@ function qcmGo(o, go, back){ window.__yqQcGo = go; var s0 = o.__sec, v0 = o.__qv
 function qcmDay(d, n){ return new Date(Date.parse(d + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10); }
 function qcmOpen(o, x, back){ var a = qcmDay(x.date, 30); qcmGo(o, {n: "YTM " + x.qy + ", " + QCM_K[x.qk][1].toLowerCase(), g: {y: x.qy, t: x.qk}, from: x.q0 > a ? x.q0 : a, to: x.date}, back || function(){ qiList(o); }); }
 var qiShowQcm0 = qiShow; qiShow = function(o, x){ if(x && x.qcm) return qcmOpen(o, x); return qiShowQcm0.apply(this, arguments); };
-var qcStepQcm0 = qcStep; qcStep = function(o){ if(!o.__qcRet) return qcStepQcm0(o); setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ var f = o.__qcRet; o.__qcRet = null; if(f) f(); else { o.__sec = ""; o.__qv = ""; qiList(o); } }); }, 60); };
+var qcStepQcm0 = qcStep; qcStep = function(o){ if(!o.__qcRet) return qcStepQcm0(o); setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(qciIn(o)) return; var f = o.__qcRet; o.__qcRet = null; if(f) f(); else { o.__sec = ""; o.__qv = ""; qiList(o); } }); }, 60); };
 var qiHubQcm0 = qiHub; qiHub = function(o){ o.__qcRet = null; return qiHubQcm0.apply(this, arguments); };
-var qiListQcm0 = qiList; qiList = function(o){ if(qiIsMetro(o)) qcmLoad(); return qiListQcm0.apply(this, arguments); };
+var qiListQcm0 = qiList; qiList = function(o){ if(qiIsMetro(o)) qcmLoad(); var r = qiListQcm0.apply(this, arguments);
+  // the green bar says which part is open
+  try{ var b = o.querySelector(".ycpBar > b"), s = QI_SECS.filter(function(v){ return v[0] === o.__sec; })[0]; if(b) b.textContent = s ? s[2] : "Inspections"; }catch(e){} return r; };
 // Metro's QC column: the last day with checks, each kind of check, its most found defects
 function qcMetroTidy(o){ var X = o.querySelector("#yqRpB"); if(!X) return; var qb = X.querySelector('.mtC [data-mt="qc"]'), C = qb && qb.closest(".mtC");
   X.querySelectorAll('[data-qid^="qa:"]').forEach(function(b){ b.onclick = function(){ var x = qaMtRecs().filter(function(y){ return y._id === b.dataset.qid; })[0]; if(x) qiShow(o, x); }; });
@@ -8756,7 +8760,8 @@ var signupScreenQci0 = signupScreen; signupScreen = function(seed){ var d = {qc:
 var qiPickQci0 = qiPick; qiPick = function(o){ var r = qiPickQci0.apply(this, arguments), b = o.querySelector('[data-qt="co"]'); if(b) b.remove(); return r; };
 qcScreen = function(o){ var B = o.querySelector("#yqRpB"); if(!B) return; o.__qcT = "";
   if(!$("yqQcN")){ var st = document.createElement("style"); st.id = "yqQcN"; st.textContent = QCNCSS; document.head.appendChild(st); }
-  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; var H = document.createElement("div"); H.innerHTML = '<div class="qaWait">Opening…</div>'; B.appendChild(H); qcStep(o);
+  sheetTop(); B.classList.remove("qcOn"); B.innerHTML = ""; var H = document.createElement("div"); H.className = "qciH"; H.innerHTML = '<div class="qaWait">Opening…</div>';
+  if(!$("yqQciC")){ var sc = document.createElement("style"); sc.id = "yqQciC"; sc.textContent = ".ycpBody:has(.qciH){padding-bottom:0!important;overflow:hidden!important}"; document.head.appendChild(sc); } B.appendChild(H); qcStep(o);
   var fit = function(){ if(!document.body.contains(H)){ removeEventListener("resize", fit); return; } H.style.height = Math.max(460, (innerHeight - Math.max(0, H.getBoundingClientRect().top) - 14) / (typeof yqZoomF === "function" ? yqZoomF() : 1)) + "px"; };
   qciLoad().then(function(){ if(!document.body.contains(H)) return; H.innerHTML = ""; H.style.cssText = "border:1px solid var(--bd,#dde5d6);border-radius:18px;overflow:hidden"; H.appendChild(qciFrame("web")); fit(); addEventListener("resize", fit); }, function(e){ H.innerHTML = '<div class="qaWait err"></div>'; H.firstChild.textContent = e.message; }); };
 
@@ -8788,8 +8793,8 @@ function qsStart(){ if(QS_ON) return; QS_ON = 1; gate.style.display = "none"; va
   if(!YQBACK.has("apk")) apkBack(); qsMe().catch(function(){}); qsOl((qsGet() || {}).ol);
   qciLoad().then(function(){ if(!document.body.contains(A)) return; window.__YQQC = qsBridge(); var f = document.createElement("iframe"); f.title = "QC inspection"; f.setAttribute("allow", "camera"); f.srcdoc = window.YQQC_SRC.app; f.style.cssText = "display:block;border:0;width:100%;height:100%"; QCI_F = f; A.appendChild(f); qciDesk(f); }, function(e){ A.remove(); QS_ON = 0; gate.style.display = ""; qsLogin(e.message); }); }
 function qsLogin(note){ suCss(); var ok = !!YQAPK;
-  showGate('<div class="lg"><div class="lgh"><div class="lgo">' + LOGO_Q + '</div><h1>QC section sign-in</h1><div class="sub">' + (ok ? 'Use the user name and password of your section, for example YTM7 First floor A, Stitching' : 'QC sections work only in the YQI phone app. Open YQI on the phone, choose QC, then QC section sign-in.') + '</div></div>' +
-    (ok ? '<label>User name</label><div class="fld"><i>🏭</i><input id="yqSu" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="For example ytm7-first-a-stitching" value="' + esc(lsGet("yqi_qsu") || "") + '"></div><label>Password</label><div class="fld"><i>🔒</i><input id="yqSp" type="password" autocomplete="current-password" placeholder="Password"><button type="button" class="eye" id="yqSe">Show</button></div><p id="yqSm" class="sub" role="status" style="min-height:20px;font-weight:600"></p><div class="row"><button id="yqSin">Sign in</button></div>' : '') + '<button class="g" id="yqSbk" type="button" style="width:100%;margin-top:10px">Sign in with email</button></div>');
+  showGate('<div class="lg"><div class="lgh"><div class="lgo">' + LOGO_Q + '</div><h1>QC section sign-in</h1><div class="sub">' + (ok ? 'Use the user name and password of your section, for example YTM7 First floor A, Checking' : 'QC sections work only in the YQI phone app. Open YQI on the phone, choose QC, then QC section sign-in.') + '</div></div>' +
+    (ok ? '<label>User name</label><div class="fld"><i>🏭</i><input id="yqSu" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="For example ytm7-first-a-checking" value="' + esc(lsGet("yqi_qsu") || "") + '"></div><label>Password</label><div class="fld"><i>🔒</i><input id="yqSp" type="password" autocomplete="current-password" placeholder="Password"><button type="button" class="eye" id="yqSe">Show</button></div><p id="yqSm" class="sub" role="status" style="min-height:20px;font-weight:600"></p><div class="row"><button id="yqSin">Sign in</button></div>' : '') + '<button class="g" id="yqSbk" type="button" style="width:100%;margin-top:10px">Sign in with email</button></div>');
   try{ var dp = $("yqDp"); if(dp) dp.remove(); }catch(e){} $("yqSbk").onclick = function(){ lsSet("yqi_qsu", ""); loginScreen(); }; if(!ok) return;
   var m = $("yqSm"), say = function(t, bad){ m.textContent = t || ""; m.style.color = bad ? "#b02722" : ""; }; if(note) say(note, 1);
   $("yqSe").onclick = function(){ var p = $("yqSp"), sh = p.type === "password"; p.type = sh ? "text" : "password"; this.textContent = sh ? "Hide" : "Show"; }; $("yqSp").onkeydown = function(e){ if(e.key === "Enter") $("yqSin").click(); };
@@ -9157,7 +9162,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-022730", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-030525", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

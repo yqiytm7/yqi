@@ -697,7 +697,9 @@ function qcScreen(o){ var B = o.querySelector("#yqRpB"); if(!B) return; try{ loc
   N.querySelectorAll("[data-qct]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.qct; if(k === "sig"){ if(typeof qlDash === "function"){ qlDash(o); setTimeout(function(){ sheetStep(o, function(){ qcScreen(o); }); }, 60); } return; } if(k === "my"){ if(typeof sigManage === "function") sigManage(); return; } o.__qcT = k; o.__qcFrom = ""; if(k === "start") o.__qcF = ""; qcScreen(o); }; });
   qcStep(o); }
 // the round back button of the green bar: first one step back inside QA / QC, then the four choices
-function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+function qcStep(o){ setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(qciIn(o)) return; if(o.__qcT === "rep"){ o.__qcT = "start"; o.__qcF = ""; o.__qcFrom = ""; qcScreen(o); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
+// the QC page has its own steps (an open window, a record, a line, a list): Back closes those first
+function qciIn(o){ var h = false; try{ h = !!(QCI_F && document.body.contains(QCI_F) && QCI_F.contentWindow.qcBack()); }catch(e){} if(h) qcStep(o); return h; }
 function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "axs") && document.getElementById("yqSh") === o) try{ if(QA_OPT) QA_OPT.retHost = !!o.__qaRet; }catch(e){} sheetStep(o, function(){ try{ if(QA_OPT && QA_OPT.back && QA_OPT.back()){ qaStep(o); return; } }catch(e){} if(o.__qaRet){ var rf = o.__qaRet; o.__qaRet = null; try{ QA_OPT.retHost = false; }catch(e){} rf(); return; } if(qiQaOnly()){ if(!(window.YQBACK && YQBACK.back())) o.remove(); return; } o.__sec = ""; o.__qv = ""; qiList(o); }); }, 60); }
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
@@ -2777,9 +2779,11 @@ function qcmGo(o, go, back){ window.__yqQcGo = go; var s0 = o.__sec, v0 = o.__qv
 function qcmDay(d, n){ return new Date(Date.parse(d + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10); }
 function qcmOpen(o, x, back){ var a = qcmDay(x.date, 30); qcmGo(o, {n: "YTM " + x.qy + ", " + QCM_K[x.qk][1].toLowerCase(), g: {y: x.qy, t: x.qk}, from: x.q0 > a ? x.q0 : a, to: x.date}, back || function(){ qiList(o); }); }
 var qiShowQcm0 = qiShow; qiShow = function(o, x){ if(x && x.qcm) return qcmOpen(o, x); return qiShowQcm0.apply(this, arguments); };
-var qcStepQcm0 = qcStep; qcStep = function(o){ if(!o.__qcRet) return qcStepQcm0(o); setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ var f = o.__qcRet; o.__qcRet = null; if(f) f(); else { o.__sec = ""; o.__qv = ""; qiList(o); } }); }, 60); };
+var qcStepQcm0 = qcStep; qcStep = function(o){ if(!o.__qcRet) return qcStepQcm0(o); setTimeout(function(){ if(o.__sec === "qc" && document.getElementById("yqSh") === o) sheetStep(o, function(){ if(qciIn(o)) return; var f = o.__qcRet; o.__qcRet = null; if(f) f(); else { o.__sec = ""; o.__qv = ""; qiList(o); } }); }, 60); };
 var qiHubQcm0 = qiHub; qiHub = function(o){ o.__qcRet = null; return qiHubQcm0.apply(this, arguments); };
-var qiListQcm0 = qiList; qiList = function(o){ if(qiIsMetro(o)) qcmLoad(); return qiListQcm0.apply(this, arguments); };
+var qiListQcm0 = qiList; qiList = function(o){ if(qiIsMetro(o)) qcmLoad(); var r = qiListQcm0.apply(this, arguments);
+  // the green bar says which part is open
+  try{ var b = o.querySelector(".ycpBar > b"), s = QI_SECS.filter(function(v){ return v[0] === o.__sec; })[0]; if(b) b.textContent = s ? s[2] : "Inspections"; }catch(e){} return r; };
 // Metro's QC column: the last day with checks, each kind of check, its most found defects
 function qcMetroTidy(o){ var X = o.querySelector("#yqRpB"); if(!X) return; var qb = X.querySelector('.mtC [data-mt="qc"]'), C = qb && qb.closest(".mtC");
   X.querySelectorAll('[data-qid^="qa:"]').forEach(function(b){ b.onclick = function(){ var x = qaMtRecs().filter(function(y){ return y._id === b.dataset.qid; })[0]; if(x) qiShow(o, x); }; });

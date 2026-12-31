@@ -1,4 +1,4 @@
-// QC sections (30 Dec 2026): every floor's cutting, stitching and packing has its own QC sign-in (user name + password, set by the YQI owner).
+// QC sections (30 Dec 2026): every floor's cutting, stitching, checking and packing has its own QC sign-in (user name + password, set by the YQI owner).
 // The QC manager gives a section to employees by their code; a QC writes the code before each inspection. Also the saved signatures of
 // incharges and managers (put on a report with their own PIN) and the One Liner copy the section phones use. Kept in D1, never in Firestore.
 //   authorization: Section <token>          a section phone          ops: me, out, sign; GET ?ol=1, ?ol=data
@@ -28,7 +28,8 @@ const ready = (db) => READY || (READY = Promise.all([qcReady(db), db.batch([
 async function slow(db, k, max, ms, m) { const now = Date.now(), r = await db.prepare("INSERT INTO qs_try (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN until < ?3 THEN 1 ELSE n + 1 END, until = CASE WHEN until < ?3 THEN ?2 ELSE until END RETURNING n").bind(k, now + ms, now).first(); if (r.n > max) bad(m || "Too many tries. Wait 10 minutes and try again.", 429); }
 const free = (db, k) => db.prepare("DELETE FROM qs_try WHERE k = ?1").bind(k).run();
 
-export const SECS = { ct: ["ct"], st: ["cs", "in", "rn", "nc"], pk: ["cp", "pk"] };
+// cutting; stitching = changeover and inline; checking = random inspection and NCP rejection (1 Jan 2027, before that a part of stitching); packing = changeover and packing inspection
+export const SECS = { ct: ["ct"], st: ["cs", "in"], ck: ["rn", "nc"], pk: ["cp", "pk"] };
 // which place on the forms a saved signature may fill
 const POSTS = { inch: ["inch"], chk: ["chk"], lead: ["lead"], pm: ["pm"], bh: ["bh"], qh: ["head", "qh"], qm: ["qm"] };
 // a night shift: somebody given for one day may finish until 8 in the morning

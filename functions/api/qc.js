@@ -5,6 +5,7 @@
 //   GET  /api/qc?ml=1                                               operators and checkers of the last 60 days, for the phone app's lists
 //   GET  /api/qc?nm=1                                               the mill's own list of operators and checkers, as the owner gave it
 //   GET  /api/qc?mt=1                                               for Quality Metro: every YTM's checks added up
+//   POST /api/qc {rm:{day, why, line, t} | {day, why, id} | {day, why, u, i} | {back:g} | {gone:g}}, GET ?rm=1    delete a report or a check, bring it back, the deleted list
 //   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
 // Who may do what (level from meta/levels, read with the person's own sign-in):
 //   see     QC, QA, Authorised, management and the owner; company accounts that are not Guest
@@ -31,6 +32,10 @@ export const ready = (db) => READY || (READY = db.batch([
   "CREATE TABLE IF NOT EXISTS qc_od (day TEXT NOT NULL, id TEXT NOT NULL, t TEXT NOT NULL, b INTEGER NOT NULL, s TEXT NOT NULL, j TEXT, PRIMARY KEY (day, id)) WITHOUT ROWID",
   // all old records of a day as one small packet for the dashboard: one read instead of a thousand
   "CREATE TABLE IF NOT EXISTS qc_dz (day TEXT PRIMARY KEY, u INTEGER NOT NULL, j TEXT NOT NULL) WITHOUT ROWID",
+  // deleted reports and checks (1 Jan 2027): one row for each delete (qc_dg), and what it took away (qc_dl: k r = a check of YQI, o = one from before YQI with its content, s = a signature)
+  "CREATE TABLE IF NOT EXISTS qc_dg (g TEXT PRIMARY KEY, at INTEGER NOT NULL, by TEXT, why TEXT, w TEXT) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS qc_dl (id TEXT NOT NULL, g TEXT NOT NULL, k TEXT NOT NULL, day TEXT NOT NULL, j TEXT, PRIMARY KEY (id, g)) WITHOUT ROWID",
+  "CREATE INDEX IF NOT EXISTS qc_dl_g ON qc_dl (g)",
 ].map((q) => db.prepare(q))).catch((e) => { READY = null; throw e; }));
 
 // the person's access, kept for a minute
@@ -129,10 +134,15 @@ async function packets(db, q) {
   return new Response('{"d":{' + r.results.map((x) => `"${x.day}":[${x.u},${x.j}]`).join(",") + "}}", { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 // the packet: words once in a list (S), every column on its own (it squeezes well), numbers point to the words
-async function oldZip(db, day) {
+const ZK = ["t", "ln", "cu", "y", "de", "ar", "nm", "oo", "op", "oc"];
+async function oldRows(db, day) {
   const r = (await db.prepare("SELECT id, s FROM qc_old WHERE day = ?1 UNION ALL SELECT id, s FROM qc_od WHERE day = ?1 ORDER BY id").bind(day).all()).results.map((x) => JSON.parse(x.s));
+  const o = (x) => ZK.map((k) => x[k] || "").join("\u0001"); return r.sort((a, b) => (o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : a.at - b.at || (a.id < b.id ? -1 : 1)));
+}
+async function oldZip(db, day) {
+  const r = await oldRows(db, day);
   if (!r.length) { await db.prepare("DELETE FROM qc_dz WHERE day = ?1").bind(day).run(); return 0; }
-  const K = ["t", "ln", "cu", "y", "de", "ar", "nm", "oo", "op", "oc"], o = (x) => K.map((k) => x[k] || "").join("\u0001"); r.sort((a, b) => (o(a) < o(b) ? -1 : o(a) > o(b) ? 1 : a.at - b.at || (a.id < b.id ? -1 : 1)));
+  const K = ZK;
   const W = [], M = new Map(), w = (v) => { v = v == null ? "" : v; const k = typeof v + v; let i = M.get(k); if (i == null) { i = W.length; W.push(v); M.set(k, i); } return i; }, c0 = Date.parse(day + "T00:00:00Z") - 864e5, C = {};
   K.forEach((k) => (C[k] = r.map((x) => w(x[k])))); C.w = r.map((x) => (x.w || []).map(w)); C.f = r.map((x) => (x.f || []).map(w)); C.c = r.map((x) => (x.c || []).map(w));
   ["n", "b", "r", "l"].forEach((k) => (C[k] = r.map((x) => x[k] || 0))); C.at = r.map((x) => (x.at ? Math.round((x.at - c0) / 6e4) : 0)); C.id = r.map((x) => (x.t === "cs" || x.t === "cp" ? x.id : 0));
@@ -205,10 +215,56 @@ async function oldSave(db, it) {
   const X = "SELECT json_extract(value, '$.id') id, json_extract(value, '$.day') day, json_extract(value, '$.t') t, json_extract(value, '$.s') s, json_extract(value, '$.j') j FROM json_each(?1)", js = JSON.stringify(R);
   const had = ((await db.prepare(`SELECT COUNT(*) n FROM (${X}) v WHERE EXISTS (SELECT 1 FROM qc_od o WHERE o.day = v.day AND o.id = v.id)`).bind(js).first()) || {}).n || 0;
   const r = await db.batch([db.prepare(`UPDATE qc_old SET s = v.s FROM (${X}) v WHERE qc_old.id = v.id AND qc_old.s <> v.s`).bind(js),
-    db.prepare(`INSERT INTO qc_od (day, id, t, b, s, j) SELECT v.day, v.id, v.t, ?2, v.s, v.j FROM (${X}) v WHERE NOT EXISTS (SELECT 1 FROM qc_old o WHERE o.id = v.id) ON CONFLICT(day, id) DO UPDATE SET s = excluded.s, j = excluded.j WHERE qc_od.s <> excluded.s OR qc_od.j IS NOT excluded.j`).bind(js, b)]);
+    db.prepare(`INSERT INTO qc_od (day, id, t, b, s, j) SELECT v.day, v.id, v.t, ?2, v.s, v.j FROM (${X}) v WHERE NOT EXISTS (SELECT 1 FROM qc_old o WHERE o.id = v.id) AND NOT EXISTS (SELECT 1 FROM qc_dl d WHERE d.id = v.id AND d.k = 'o') ON CONFLICT(day, id) DO UPDATE SET s = excluded.s, j = excluded.j WHERE qc_od.s <> excluded.s OR qc_od.j IS NOT excluded.j`).bind(js, b)]);
   if (r.some((x) => (x.meta || {}).changes)) await db.prepare("DELETE FROM qc_dz WHERE day IN (SELECT value FROM json_each(?1))").bind(JSON.stringify([...new Set(R.map((x) => x.day))])).run();
   const ch = r.map((x) => (x.meta || {}).changes || 0), n0 = ((await db.prepare(`SELECT COUNT(*) n FROM (${X}) v WHERE EXISTS (SELECT 1 FROM qc_od o WHERE o.day = v.day AND o.id = v.id)`).bind(js).first()) || {}).n || 0, add = n0 - had;
   return J(200, { add, up: ch[0] + Math.max(0, ch[1] - add), bad });
+}
+// ---------- delete a report or one check, like in QA: with a reason, and for 90 days it can be brought back. Only the YQI owner ----------
+const RMT = { in: ["in"], rn: ["rn", "nc"], pk: ["pk"], ct: ["ct"] }, RMF = { in: ["in"], rn: ["rn"], pk: ["pk"], ct: ["ct", "cd"] };
+const bad0 = (m, c = 400) => { throw Object.assign(new Error(m), { code: c }); };
+async function rmSave(db, x, em, nm) {
+  const day = S(x.day, 10), why = S(x.why, 200).trim(), now = Date.now(), g = now.toString(36) + "-" + [...crypto.getRandomValues(new Uint8Array(4))].map((v) => v.toString(16).padStart(2, "0")).join("");
+  if (!DAY.test(day)) bad0("Not valid"); if (!/[\p{L}\p{N}]{3}/u.test(why)) bad0("Write why it is deleted");
+  const Q = [], own = (id, f, line) => { // a check of YQI, its changeover signatures, and the signatures of the report it stood in
+    Q.push(db.prepare("INSERT INTO qc_dl (id, g, k, day) SELECT CAST(id AS TEXT), ?1, 'r', day FROM qc_rec WHERE id = ?2 AND del = 0").bind(g, id), db.prepare("UPDATE qc_rec SET del = 2, upd = ?1 WHERE id = ?2 AND del = 0").bind(now, id)); sig(line, f); },
+    sig = (line, F) => Q.push(db.prepare("INSERT INTO qc_dl (id, g, k, day) SELECT 'sg|' || line || '|' || f || '|' || role, ?1, 's', day FROM qc_sg WHERE day = ?2 AND line = ?3 AND del = 0 AND f IN (SELECT value FROM json_each(?4))").bind(g, day, line, JSON.stringify(F)), db.prepare("UPDATE qc_sg SET del = 1, upd = ?1 WHERE day = ?2 AND line = ?3 AND del = 0 AND f IN (SELECT value FROM json_each(?4))").bind(now, day, line, JSON.stringify(F))),
+    old = (cond, ...a) => { for (const t of ["qc_old", "qc_od"]) Q.push(db.prepare(`INSERT INTO qc_dl (id, g, k, day, j) SELECT id, ?1, 'o', day, json_object('t', t, 'b', b, 's', s, 'j', ${t === "qc_od" ? "j" : "NULL"}) FROM ${t} WHERE day = ?2 AND ${cond}`).bind(g, day, ...a)); for (const t of ["qc_old", "qc_od"]) Q.push(db.prepare(`DELETE FROM ${t} WHERE day = ?1 AND id IN (SELECT id FROM qc_dl WHERE g = ?2 AND k = 'o')`).bind(day, g)); };
+  let w = null, zip = false;
+  if (x.line) { // the whole report of a line: every check of this kind on this day, and its signatures
+    const line = S(x.line, 90), T = RMT[x.t]; if (!LINE.test(line) || !T) bad0("Not valid"); const tj = JSON.stringify(T);
+    const [a, o] = await db.batch([db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM qc_rec WHERE day = ?1 AND line = ?2 AND del = 0 AND t IN (SELECT value FROM json_each(?3))").bind(day, line, tj), db.prepare("SELECT COUNT(*) n, MAX(json_extract(s, '$.y')) y, MAX(json_extract(s, '$.cu')) cu FROM (SELECT t, s FROM qc_old WHERE day = ?1 UNION ALL SELECT t, s FROM qc_od WHERE day = ?1) WHERE t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') = ?2").bind(day, line, tj)]);
+    const n1 = a.results[0], n2 = o.results[0]; if (!(n1.n + n2.n)) bad0("This report was deleted already", 404);
+    Q.push(db.prepare("INSERT INTO qc_dl (id, g, k, day) SELECT CAST(id AS TEXT), ?1, 'r', day FROM qc_rec WHERE day = ?2 AND line = ?3 AND del = 0 AND t IN (SELECT value FROM json_each(?4))").bind(g, day, line, tj), db.prepare("UPDATE qc_rec SET del = 2, upd = ?1 WHERE day = ?2 AND line = ?3 AND del = 0 AND t IN (SELECT value FROM json_each(?4))").bind(now, day, line, tj)); sig(line, RMF[x.t]);
+    if (n2.n) { zip = true; old("t IN (SELECT value FROM json_each(?3)) AND json_extract(s, '$.ln') = ?4", tj, line); }
+    w = { day, line, t: x.t, n: n1.n + n2.n, y: n1.y || n2.y || "", cu: n1.cu || n2.cu || "" };
+  } else {
+    let s = null, id = x.id;
+    if (typeof id === "number") { const r = await db.prepare("SELECT line, t, s FROM qc_rec WHERE id = ?1 AND day = ?2 AND del = 0").bind(id, day).first(); if (!r) bad0("This check was deleted already", 404); s = JSON.parse(r.s || "{}"); const co = r.t === "cs" || r.t === "cp"; own(id, co ? ["c" + id] : RMF[r.t === "nc" ? "rn" : r.t], r.line); s.ln = r.line; s.t = r.t; }
+    else { if (x.u) { const z = await db.prepare("SELECT u FROM qc_dz WHERE day = ?1").bind(day).first(); if (!z || z.u !== +x.u) bad0("This day changed in the meantime. Open the check again.", 409); s = (await oldRows(db, day))[Math.floor(+x.i)]; id = s && s.id; }
+      else { id = S(id, 60); const r = await db.prepare("SELECT s FROM qc_old WHERE day = ?1 AND id = ?2 UNION ALL SELECT s FROM qc_od WHERE day = ?1 AND id = ?2").bind(day, id).first(); s = r && JSON.parse(r.s); }
+      if (!s) bad0("This check was deleted already", 404); zip = true; old("id = ?3", id); sig(s.ln, RMF[s.t] || []); }
+    w = { day, line: s.ln, t: s.t, n: 1, one: 1, y: s.y || "", cu: s.cu || "", who: s.t === "in" ? [s.op, s.oc].filter(Boolean).join(", ") : s.t === "rn" || s.t === "nc" ? (s.w || []).join(" + ") : s.t === "ct" ? "Roll " + s.op : s.ar || "" };
+  }
+  Q.push(db.prepare("INSERT INTO qc_dg (g, at, by, why, w) VALUES (?1, ?2, ?3, ?4, ?5)").bind(g, now, nm || em, why, JSON.stringify(w))); await db.batch(Q); await rmDone(db, zip ? [day] : []); return J(200, { ok: 1, g, n: w.n });
+}
+const rmDone = async (db, days) => { MTH = null; await db.prepare("DELETE FROM qc_dz WHERE day IN ('_mt', '_ml')").run(); for (const d of days) await oldZip(db, d); };
+const rmList = async (db) => J(200, { list: (await db.prepare("SELECT g, at, by, why, w FROM qc_dg WHERE at > ?1 ORDER BY at DESC LIMIT 400").bind(Date.now() - 90 * 864e5).all()).results.map((x) => ({ g: x.g, at: x.at, by: x.by, why: x.why, ...JSON.parse(x.w) })) });
+async function rmBack(db, g) {
+  const o = await db.prepare("SELECT at FROM qc_dg WHERE g = ?1").bind(g).first(); if (!o) bad0("It is not in the list any more", 404); const now = Date.now();
+  const days = (await db.prepare("SELECT DISTINCT day FROM qc_dl WHERE g = ?1 AND k = 'o'").bind(g).all()).results.map((x) => x.day);
+  await db.batch([
+    // a signature comes back only when nothing on that line was saved, signed or deleted since: it stands for what the person saw
+    db.prepare("UPDATE qc_sg SET del = 0, upd = ?1 WHERE del = 1 AND upd = ?3 AND EXISTS (SELECT 1 FROM qc_dl d WHERE d.id = 'sg|' || qc_sg.line || '|' || qc_sg.f || '|' || qc_sg.role AND d.g = ?2 AND d.k = 's' AND d.day = qc_sg.day) AND NOT EXISTS (SELECT 1 FROM qc_rec r WHERE r.day = qc_sg.day AND r.line = qc_sg.line AND r.upd > ?3)").bind(now, g, o.at),
+    db.prepare("UPDATE qc_rec SET del = 0, upd = ?1 WHERE del = 2 AND id IN (SELECT CAST(id AS INTEGER) FROM qc_dl WHERE g = ?2 AND k = 'r')").bind(now, g),
+    db.prepare("INSERT OR IGNORE INTO qc_od (day, id, t, b, s, j) SELECT day, id, json_extract(j, '$.t'), json_extract(j, '$.b'), json_extract(j, '$.s'), json_extract(j, '$.j') FROM qc_dl WHERE g = ?1 AND k = 'o' AND j IS NOT NULL").bind(g),
+    db.prepare("DELETE FROM qc_dl WHERE g = ?1").bind(g), db.prepare("DELETE FROM qc_dg WHERE g = ?1").bind(g)]);
+  await rmDone(db, days); return J(200, { ok: 1 });
+}
+// for good: the content goes, only the name of an older record stays, so that the next file from the old app does not bring it back
+async function rmGone(db, g) {
+  await db.batch([db.prepare("UPDATE qc_rec SET del = 1, j = NULL, s = NULL, upd = ?1 WHERE del = 2 AND id IN (SELECT CAST(id AS INTEGER) FROM qc_dl WHERE g = ?2 AND k = 'r')").bind(Date.now(), g),
+    db.prepare("DELETE FROM qc_dl WHERE g = ?1 AND k <> 'o'").bind(g), db.prepare("UPDATE qc_dl SET j = NULL WHERE g = ?1").bind(g), db.prepare("DELETE FROM qc_dg WHERE g = ?1").bind(g)]); return J(200, { ok: 1 });
 }
 async function save(db, items, em, me) {
   const now = Date.now(), Q = [], ok = [], no = [];
@@ -262,6 +318,7 @@ export async function onRequest({ request, env }) {
     // a section sees only its own lines
     if (sec && request.method === "GET" && !u.searchParams.has("ml") && !(u.searchParams.has("day") && (u.searchParams.get("line") || "").startsWith(sec.unit + "|" + sec.bld + "|"))) return J(403, { error: "This is not open for a section" });
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
+    if (request.method === "GET" && u.searchParams.has("rm")) return em === YQ_OWNER ? await rmList(env.DB) : J(403, { error: "Only the YQI owner can delete" });
     if (request.method === "GET" && u.searchParams.has("nm")) return me.check || me.boss ? J(200, (await millList(env.DB)) || { op: [], ck: [] }) : J(403, { error: "This list is not open for this account" });
     if (request.method === "GET" && u.searchParams.has("ml")) return me.check ? await names(env.DB) : J(403, { error: "Only QC does checks" });
     if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB, u.searchParams.has("x"));
@@ -270,6 +327,7 @@ export async function onRequest({ request, env }) {
     if (request.method !== "POST") return J(405, { error: "Not allowed" });
     const raw = await request.text(); if (raw.length > 4e6) return J(413, { error: "Too much at once" });
     const b = JSON.parse(raw) || {}; if (b.old && em === YQ_OWNER && !b.old.zip) { MTH = null; await env.DB.prepare("DELETE FROM qc_dz WHERE day IN ('_mt', '_ml')").run(); } if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
+    if (b.rm) { const x = b.rm; if (em !== YQ_OWNER) return J(403, { error: "Only the YQI owner can delete" }); if (x.back) return await rmBack(env.DB, S(x.back, 40)); if (x.gone) return await rmGone(env.DB, S(x.gone, 40)); return await rmSave(env.DB, x, em, S(b.nm, 60).trim()); }
     return await save(env.DB, (Array.isArray(b.items) ? b.items : []).slice(0, 40).filter(Boolean), em, me);
-  } catch (e) { if (e instanceof SyntaxError) return J(400, { error: "Not valid" }); console.log("qc", e && e.message); return J((e && e.code) || 503, { error: e && e.code ? e.message : "Server is busy, try again" }); }
+  } catch (e) { if (e instanceof SyntaxError) return J(400, { error: "Not valid" }); if (!(e && e.code)) console.log("qc", e && e.message); return J((e && e.code) || 503, { error: e && e.code ? e.message : "Server is busy, try again" }); }
 }
