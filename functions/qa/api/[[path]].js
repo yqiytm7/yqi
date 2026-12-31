@@ -204,12 +204,15 @@ async function saveRec(db, S, kind, id, d) {
   if (kind === "ins" && S._rfri) { try { const nid = d.id + "-R", ex = await db.prepare("SELECT id FROM y1_recs WHERE kind='ins' AND id=?").bind(nid).first(); if (!ex) { const td = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), nr = { id: nid, type: "RFRI", po: d.po, ...(d.pos ? { pos: d.pos } : {}), client: d.client, fac: d.fac, addr: d.addr, cat: d.cat, style: d.style, items: (d.items || []).map(x => ({ ...x })), date: td, status: "New", inspector: "", recv: d.recv, line: d.line, office: d.office, exec: d.exec, creator: "System", from: d.id, src: "Auto RFRI", data: { ans: {}, defs: { pack: [], work: [] }, meas: {}, scans: [], photos: {}, pics: {}, notes: {}, sign: {}, remarks: "", lv: {}, ...(d.data && d.data.pom ? { pom: d.data.pom } : {}), ...(d.data && d.data.wash ? { wash: d.data.wash } : {}), ...(d.data && d.data.wash && d.data.wash.src !== "Unwash" && d.data.shr ? { shr: d.data.shr } : {}) }, log: [["Auto-created because " + (d.no || d.id) + " failed", td]], created: Date.now() }; await putRow(db, "ins", nid, nr, "System"); d.rfri = nid; await putRow(db, "ins", d.id, d, S.me.name); const lead = (d.asg && d.asg.by) || ""; if (lead) await ntfAdd(db, lead, { t: "RFRI ready to assign", b: (d.no || d.id) + " failed · " + d.client + " · PO " + d.po + " — RFRI " + nid + " is waiting for a QA", h: "#ins-" + nid }); } } catch (e) { console.log("rfri", e && e.message); } }
   if (call && S.later) S.later(notify(db, call)); if (S.later) { if (ev) S.later(hooks(db, "inspection." + ev, insEv(d))); if (kind === "capa") S.later(hooks(db, "capa.updated", { id: d.id, inspection: d.ins, status: d.status, due: d.due || null })); if (kind === "lab") S.later(hooks(db, "lab_test.updated", { id: d.id, test: d.test, po_number: d.po || null, result: d.result || null, status: d.status })); } return { ok: true, seq: r.seq, now: Date.now() };
 }
+// 31 Dec 2026 (Hamza): Senior Managers the owner chose (People, "Corrects reports") may correct too, but never a report of their own inspection
+const canFix = u => { if (isOwnerU(u)) return true; if (!u || ["customer", "production", "barcode"].includes(u.role)) return false; try { return JSON.parse(u.info || "{}").fix === 1; } catch (e) { return false; } };
 // 30 Dec 2026 (Hamza): only the owner corrects a mistake in a finished report. The new result and what was changed (old and new value) stay on the report.
 async function fixRep(db, S, b) {
-  if (!isOwnerU(S.u)) throw new E("Only the owner can correct a finished report", 403);
+  if (S.ro || !canFix(S.u)) throw new E("You do not have the right to correct a finished report", 403);
   const o = await db.prepare("SELECT data FROM y1_recs WHERE kind='ins' AND id=?").bind(String(b.id || "")).first(); if (!o) throw new E("Report not found", 404);
   const d = JSON.parse(o.data), F = d.fix || [], why = T(b.why, 300), ob = x => x && typeof x === "object" && !Array.isArray(x), KS = { meas: ob, pom: ob, shr: ob, ans: ob, notes: ob, lv: ob, scans: Array.isArray, remarks: x => typeof x === "string", defs: x => ob(x) && Array.isArray(x.pack) && Array.isArray(x.work) };
   if (d.deleted || d.purged || d.status !== "Completed" || ["BC", "AC"].includes(d.type)) throw new E("Only a finished report can be corrected", 409);
+  if (!isOwnerU(S.u) && (S.names || [S.me.name]).some(n => lname(n) === lname(d.inspector))) throw new E("You did this inspection yourself, so another person has to correct it", 403);
   if (+b.n !== F.length) throw new E("This report was changed meanwhile. Open it again.", 409);
   if (why.length < 3) throw new E("Write the reason"); if (!["Pass", "Fail"].includes(b.result)) throw new E("Not valid");
   const set = {}; for (const k in b.set || {}) { if (!KS[k] || !KS[k](b.set[k])) throw new E("Not valid"); set[k] = b.set[k]; }
@@ -224,7 +227,7 @@ async function fixRep(db, S, b) {
   if (JSON.stringify(d).length > 15e5) throw new E("This record is too big", 413);
   await putRow(db, "ins", d.id, d, S.me.name);
   if (d.inspector && !(S.names || [S.me.name]).includes(d.inspector)) await ntfAdd(db, d.inspector, { t: "Your report was corrected", b: (d.no || d.id) + " · " + (was === d.result ? d.result : was + " → " + d.result) + " · " + why.slice(0, 120), h: "#report-" + d.id });
-  return { ok: true, rec: d, ...out };
+  return { ok: true, rec: await scrubIns(d, S, false), ...out };
 }
 // ---- production offers packed goods; it becomes a new inspection waiting for Quality Management ----
 const putIns = async (db, S, d) => { await caseNoV2(db, d); return putIns0(db, S, d); };
@@ -499,7 +502,8 @@ async function editUser(db, S, id, b) {
   if (b.active != null) { if (self && !b.active) throw new E("You cannot disable yourself"); q.push(db.prepare("UPDATE y1_users SET active=?, pending=CASE WHEN ?=1 THEN 0 ELSE pending END WHERE id=?").bind(b.active ? 1 : 0, b.active ? 1 : 0, id)); if (!b.active) kill(); }
   if (b.role != null) { if (!S.roles[b.role] || (b.role === "admin" && !adm)) throw new E("This role cannot be given", 403); if (self) throw new E("You cannot change your own role"); q.push(db.prepare("UPDATE y1_users SET role=? WHERE id=?").bind(b.role, id)); }
   if (b.profile) { for (const k of ["empid", "unit", "email", "mobile"]) if (b.profile[k] != null) info[k] = T(b.profile[k]); if (b.profile.yqi != null) { if (!adm) throw new E("Only an admin can link a YQI login", 403); info.yqi = uname(b.profile.yqi); kill(); } if (b.profile.brands != null) { info.brands = BR(b.profile.brands); kill(); } }
-  if (b.profile || b.freePhone || b.dismissReset || b.gone || b.password != null) q.push(db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(info), id)); if (q.length) await db.batch(q); return { ok: true };
+  if (b.fix != null) { if (!isOwnerU(S.u)) throw new E("Only the owner can give this right", 403); if (b.fix) info.fix = 1; else delete info.fix; }
+  if (b.fix != null || b.profile || b.freePhone || b.dismissReset || b.gone || b.password != null) q.push(db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(info), id)); if (q.length) await db.batch(q); return { ok: true };
 }
 async function saveRoles(db, S, r) {
   if (S.u.role !== "admin") throw new E("Only an admin can change roles", 403); const out = {}; for (const [k, v] of Object.entries(r || {}).slice(0, 40)) { if (!/^[\w-]{1,40}$/.test(k) || k === "admin" || k === "production" || k === "customer" || k === "__proto__" || !v) continue; out[k] = { name: T(v.name, 60) || k, field: !!v.field, scope: v.scope === "all" ? "all" : "own", perms: Object.fromEntries(AREAS.map(a => [a, ["view", "edit"].includes((v.perms || {})[a]) ? v.perms[a] : "none"])) }; }
@@ -838,7 +842,7 @@ async function yqSso(db, req, ip) {
   const nm = T(b.name).replace(/\s+/g, " "), inf = JSON.parse(u.info || "{}");
   if (nm && u.username === em && inf.yqi === em && lname(nm) !== u.lname && !(await db.prepare("SELECT 1 k FROM y1_users WHERE lname=?").bind(lname(nm)).first()) && !(await db.prepare("SELECT 1 k FROM y1_recs WHERE own=? LIMIT 1").bind(u.name).first())) {
     await db.prepare("UPDATE y1_users SET name=?, lname=? WHERE id=?").bind(nm, lname(nm), u.id).run(); u = await db.prepare("SELECT * FROM y1_users WHERE id=?").bind(u.id).first(); }
-  { const inf2 = JSON.parse(u.info || "{}"); if (nm && inf2.yqn !== nm) { inf2.yqn = nm; await db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(inf2), u.id).run(); u.info = JSON.stringify(inf2); } } // 22 Dec 2026: the YQI name, see namesOf
+  { const inf2 = JSON.parse(u.info || "{}"), fx0 = inf2.fix && L && !["srm", "dgm", "gm", "sgm"].includes(rl); if (fx0) delete inf2.fix; /* no longer a Senior Manager: the right to correct reports ends */ if (fx0 || (nm && inf2.yqn !== nm)) { if (nm) inf2.yqn = nm; await db.prepare("UPDATE y1_users SET info=? WHERE id=?").bind(JSON.stringify(inf2), u.id).run(); u.info = JSON.stringify(inf2); } } // 22 Dec 2026: the YQI name, see namesOf
   const R = await getRoles(db), mob = !!b.mob && u.role !== "customer" && !!(R[u.role] || {}).field;
   const s = await session(db, u, mob); return { token: s.token, me: s.me, mob, joined: !!iv };
 }
