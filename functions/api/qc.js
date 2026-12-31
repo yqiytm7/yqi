@@ -3,6 +3,7 @@
 //   GET  /api/qc?day=2026-12-29[&line=YTM2|2A|MRT 1][&since=<ms>]   checks, operators, line set-up, signatures (only what changed after since)
 //   GET  /api/qc?from=2026-12-23&to=2026-12-29                      short rows for the dashboard (at most 31 days)
 //   GET  /api/qc?ml=1                                               operators and checkers of the last 60 days, for the phone app's lists
+//   GET  /api/qc?nm=1                                               the mill's own list of operators and checkers, as the owner gave it
 //   GET  /api/qc?mt=1                                               for Quality Metro: every YTM's checks added up
 //   POST /api/qc {items:[..]}                                       save (the person always comes from the checked sign-in)
 // Who may do what (level from meta/levels, read with the person's own sign-in):
@@ -141,9 +142,22 @@ async function mtSum(db, a, z) {
   const F = {}; r[1].results.forEach((x) => (F[x.y + "|" + x.t] = F[x.y + "|" + x.t] || []).push([x.f, x.q]));
   return r[0].results.map((x) => [S(x.y, 20), x.t, x.n, x.p || 0, x.b || 0, x.d || 0, x.a, x.z, F[x.y + "|" + x.t] || []]);
 }
+// the mill's own list of operators [name, number, unit] and production checkers, given by the owner (1 Jan 2027). One row: qc_dz, day "_nm"
+async function millList(db) { const r = await db.prepare("SELECT u, j FROM qc_dz WHERE day = '_nm'").first(); if (!r) return null; try { return { at: r.u, ...JSON.parse(r.j) }; } catch (e) { return null; } }
+async function millSave(db, x) {
+  const L = (v, n) => (Array.isArray(v) ? v : []).slice(0, n), a = new Set(), c = new Set(), op = [], ck = [];
+  L(x.op, 6000).forEach((v) => { const n = S(v && v[0], 60).trim(), k = S(v && v[1], 20).trim(); if (n && k && !a.has(k)) { a.add(k); op.push([n, k, S(v[2], 20).trim()]); } });
+  L(x.ck, 3000).forEach((v) => { const n = S(v, 80).trim(); if (n && !c.has(n.toLowerCase())) { c.add(n.toLowerCase()); ck.push(n); } });
+  if (!op.length && !ck.length) return J(400, { error: "The list is empty" });
+  await db.batch([db.prepare("INSERT INTO qc_dz (day, u, j) VALUES ('_nm', ?1, ?2) ON CONFLICT(day) DO UPDATE SET u = excluded.u, j = excluded.j").bind(Date.now(), JSON.stringify({ op, ck })), db.prepare("DELETE FROM qc_dz WHERE day = '_ml'")]);
+  return J(200, { op: op.length, ck: ck.length });
+}
 async function names(db) {
   const today = new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10), from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), H = { headers: { "content-type": "application/json", "cache-control": "no-store" } };
-  const k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_ml'").first(); const add = async (o) => { const L = (await db.prepare("SELECT kind, j FROM qc_op WHERE del = 0 AND upd > ?1 ORDER BY upd DESC LIMIT 800").bind(Date.now() - 60 * 864e5).all()).results, so = new Set(o.op.map((x) => x[0].toLowerCase() + "|" + x[1])), sc = new Set(o.ck.map((x) => x.toLowerCase())); L.forEach((x) => { let v = null; try { v = JSON.parse(x.j); } catch (e) {} if (!v || !v.n) return; const c = v.n + (v.c ? " · " + v.c : ""); if (x.kind === "ck") { if (!sc.has(c.toLowerCase())) { sc.add(c.toLowerCase()); o.ck.unshift(c); } } else if (!so.has(v.n.toLowerCase() + "|" + (v.c || ""))) { so.add(v.n.toLowerCase() + "|" + (v.c || "")); o.op.unshift([v.n, v.c || "", v.o || ""]); } }); return new Response(JSON.stringify(o), H); };
+  const k = await db.prepare("SELECT j FROM qc_dz WHERE day = '_ml'").first(); const add = async (o) => { const L = (await db.prepare("SELECT kind, j FROM qc_op WHERE del = 0 AND upd > ?1 ORDER BY upd DESC LIMIT 800").bind(Date.now() - 60 * 864e5).all()).results, so = new Set(o.op.map((x) => x[0].toLowerCase() + "|" + x[1])), sc = new Set(o.ck.map((x) => x.toLowerCase())); L.forEach((x) => { let v = null; try { v = JSON.parse(x.j); } catch (e) {} if (!v || !v.n) return; const c = v.n + (v.c ? " · " + v.c : ""); if (x.kind === "ck") { if (!sc.has(c.toLowerCase())) { sc.add(c.toLowerCase()); o.ck.unshift(c); } } else if (!so.has(v.n.toLowerCase() + "|" + (v.c || ""))) { so.add(v.n.toLowerCase() + "|" + (v.c || "")); o.op.unshift([v.n, v.c || "", v.o || ""]); } });
+    // then the mill's own list: people no QC has checked yet, so they can be chosen too
+    const M = await millList(db); if (M) { const no = new Set(o.op.map((x) => x[1]).filter(Boolean)), cn = (v) => (v.match(/\d{4,}/) || [])[0] || v.toLowerCase(), kn = new Set(o.ck.map(cn)); M.op.forEach((x) => { if (no.has(x[1])) return; no.add(x[1]); o.op.push([x[0], x[1], ""]); }); M.ck.forEach((x) => { const k = cn(x); if (kn.has(k)) return; kn.add(k); o.ck.push(x); }); }
+    return new Response(JSON.stringify(o), H); };
   if (k && k.j.slice(0, 30).includes(`"day":"${today}"`)) return add(JSON.parse(k.j));
   const v = "WITH v AS (SELECT t, line, s FROM qc_rec WHERE day >= ?1 AND del = 0 UNION ALL SELECT t, NULL, s FROM qc_old WHERE day >= ?1 UNION ALL SELECT t, NULL, s FROM qc_od WHERE day >= ?1) ";
   const r = await db.batch([db.prepare(v + "SELECT json_extract(s, '$.op') n, json_extract(s, '$.oc') c, json_extract(s, '$.oo') o, COUNT(*) q FROM v WHERE t = 'in' AND s IS NOT NULL GROUP BY 1, 2, 3 ORDER BY q DESC LIMIT 4000").bind(from),
@@ -168,6 +182,7 @@ async function metro(db, x1) {
 }
 async function oldInfo(db) { const r = await db.batch([db.prepare("SELECT t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT t, day FROM qc_old UNION ALL SELECT t, day FROM qc_od) GROUP BY t"), db.prepare("SELECT b, t, COUNT(*) n, MIN(day) a, MAX(day) z FROM (SELECT b, t, day FROM qc_old UNION ALL SELECT b, t, day FROM qc_od) GROUP BY b, t ORDER BY b DESC LIMIT 5")]); return J(200, { sum: r[0].results, last: r[1].results }); }
 async function oldSave(db, it) {
+  if (it.names) return await millSave(db, it.names);
   if (it.zip) { if (!DAY.test(it.zip)) return J(400, { error: "Not valid" }); return J(200, { n: await oldZip(db, it.zip) }); }
   const b = Math.floor(+it.b || 0); if (!(b > 1e12)) return J(400, { error: "Not valid" });
   if (it.del) { const days = (await db.prepare("SELECT DISTINCT day FROM (SELECT day FROM qc_old WHERE b = ?1 UNION ALL SELECT day FROM qc_od WHERE b = ?1)").bind(b).all()).results.map((x) => x.day), r = await db.batch([db.prepare("DELETE FROM qc_old WHERE b = ?1").bind(b), db.prepare("DELETE FROM qc_od WHERE b = ?1").bind(b), db.prepare("DELETE FROM qc_dz WHERE day IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(days))]); return J(200, { days, gone: r.slice(0, 2).reduce((a, x) => a + ((x.meta || {}).changes || 0), 0) }); }
@@ -240,13 +255,14 @@ export async function onRequest({ request, env }) {
     // a section sees only its own lines
     if (sec && request.method === "GET" && !u.searchParams.has("ml") && !(u.searchParams.has("day") && (u.searchParams.get("line") || "").startsWith(sec.unit + "|" + sec.bld + "|"))) return J(403, { error: "This is not open for a section" });
     if (request.method === "GET" && u.searchParams.has("old")) return em === YQ_OWNER ? await oldInfo(env.DB) : J(403, { error: "Only the YQI owner can do this" });
+    if (request.method === "GET" && u.searchParams.has("nm")) return me.check || me.boss ? J(200, (await millList(env.DB)) || { op: [], ck: [] }) : J(403, { error: "This list is not open for this account" });
     if (request.method === "GET" && u.searchParams.has("ml")) return me.check ? await names(env.DB) : J(403, { error: "Only QC does checks" });
     if (request.method === "GET" && u.searchParams.has("mt")) return await metro(env.DB, u.searchParams.has("x"));
     if (request.method === "GET" && u.searchParams.has("zd")) return await packets(env.DB, u.searchParams);
     if (request.method === "GET") return u.searchParams.has("from") ? await range(env.DB, u.searchParams) : await pull(env.DB, u.searchParams);
     if (request.method !== "POST") return J(405, { error: "Not allowed" });
     const raw = await request.text(); if (raw.length > 4e6) return J(413, { error: "Too much at once" });
-    const b = JSON.parse(raw) || {}; if (b.old && em === YQ_OWNER && !b.old.zip) { MTH = null; await env.DB.prepare("DELETE FROM qc_dz WHERE day = '_mt'").run(); } if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
+    const b = JSON.parse(raw) || {}; if (b.old && em === YQ_OWNER && !b.old.zip) { MTH = null; await env.DB.prepare("DELETE FROM qc_dz WHERE day IN ('_mt', '_ml')").run(); } if (b.old) return em === YQ_OWNER ? await oldSave(env.DB, b.old) : J(403, { error: "Only the YQI owner can do this" });
     return await save(env.DB, (Array.isArray(b.items) ? b.items : []).slice(0, 40).filter(Boolean), em, me);
   } catch (e) { if (e instanceof SyntaxError) return J(400, { error: "Not valid" }); console.log("qc", e && e.message); return J((e && e.code) || 503, { error: e && e.code ? e.message : "Server is busy, try again" }); }
 }
