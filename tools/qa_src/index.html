@@ -3307,14 +3307,30 @@ function bcLines(q){q=(q||'').trim();if(!OL.data||q.length<2)return[];const ql=q
  const rk=c=>c.toLowerCase()===ql?0:c.toLowerCase().startsWith(ql)?1:2;
  return[...C].sort((a,b)=>rk(a)-rk(b)||a.length-b.length||a.localeCompare(b)).slice(0,20).map(c=>[c,bcYtmLines(c,true)]).filter(x=>x[1].length)}
 function bcItem(x,ytm){return{id:ytm,des:x.des,size:x.size,col:x.col,art:x.art,q:x.q||0,ref:'',ctn:'',fl:x.units.join(', '),sh:x.sh?1:0}}
-function bcPick(id){const c=bcState();const ytm=bcYn(id),L=bcYtmLines(ytm,true);if(!L.length)return;const O=L.filter(o=>!olClosed(o)),U=O.length?O:L,T=bcMerge(U),m=bcMain(U);
- c.ytm=ytm;c.cust=m.cust;c.des=m.des.join(', ');c.color=m.col.join(', ');
+/* the designs of a YTM (design + colour), each with its sizes and sets: the inspector picks the one(s) on the table */
+const bcDk=x=>x.des+'|'+(x.col||'');
+function bcGroups(ytm){const L=bcYtmLines(ytm,true),O=L.filter(o=>!olClosed(o)),T=bcMerge(O.length?O:L),G=new Map();T.forEach(x=>{const k=bcDk(x);let g=G.get(k);if(!g){g={k,des:x.des,col:x.col,sizes:[],q:0,n:0};G.set(k,g)}if(x.size&&!g.sizes.includes(x.size))g.sizes.push(x.size);g.q+=x.q||0;g.n++});return{T,G:[...G.values()],S:O.length?bcMerge(L.filter(o=>olClosed(o))):[]}}
+function bcApplyDes(c){const{T,G,S}=bcGroups(c.ytm),sel=new Set(c.dsel||[]),old=c.items||[];
+ const keep=x=>{const o=old.find(y=>!y.man&&y.des===x.des&&y.size===x.size&&(y.col||'')===(x.col||'')&&!!y.sh===!!x.sh);return o?{...bcItem(x,c.ytm),ref:o.ref||'',ctn:o.ctn||'',lot:o.lot,lotIn:o.lotIn,sku:o.sku,lerr:o.lerr}:bcItem(x,c.ytm)};
+ const shipOn=old.filter(y=>y.sh&&sel.has(bcDk(y)));
+ c.items=[...T.filter(x=>sel.has(bcDk(x))).map(keep),...S.filter(x=>sel.has(bcDk(x))&&shipOn.some(y=>y.des===x.des&&y.size===x.size&&(y.col||'')===(x.col||''))).map(keep),...old.filter(y=>y.man)];
+ const sg=G.filter(g=>sel.has(g.k));c.des=bcU(sg.map(g=>g.des)).join(', ');c.color=bcU(sg.map(g=>g.col)).join(', ');c.sizes=bcU(c.items.map(x=>x.size)).join(', ');
+ c.nship=S.filter(x=>sel.has(bcDk(x))&&!c.items.some(y=>y.sh&&y.des===x.des&&y.size===x.size&&(y.col||'')===(x.col||''))).length;bcSave()}
+function bcPick(id){const c=bcState();const ytm=bcYn(id),L=bcYtmLines(ytm,true);if(!L.length)return;const O=L.filter(o=>!olClosed(o)),U=O.length?O:L,m=bcMain(U);
+ c.ytm=ytm;c.cust=m.cust;
  const cnt={};U.forEach(o=>{if(o.unit)cnt[o.unit]=(cnt[o.unit]||0)+1});const mine=ME&&ME.role==='production'&&ME.unit&&cnt[ME.unit]?ME.unit:'';if(!c.floor||!cnt[c.floor])c.floor=mine||Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||c.floor||'';
- c.items=T.map(x=>bcItem(x,ytm));c.sizes=m.size.join(', ');c.nship=O.length?bcMerge(L.filter(o=>olClosed(o))).length:0;c.q='';bcSave()}
-/* the shipped (CLOSED) articles of the picked YTM, added only when asked */
-function bcAddShipped(){const c=bcState();if(!c.ytm)return;const S0=bcMerge(bcYtmLines(c.ytm,true).filter(o=>olClosed(o)));S0.forEach(x=>{if(!c.items.some(y=>y.sh&&y.des===x.des&&y.size===x.size&&(y.col||'')===x.col))c.items.push(bcItem(x,c.ytm))});c.nship=0;bcSave()}
+ const{G}=bcGroups(ytm);c.items=(c.items||[]).filter(y=>y.man);c.dsel=G.length===1?[G[0].k]:[];c.q='';bcApplyDes(c)}
+function bcTogDes(k){const c=bcState();if(!c.ytm)return;const s=new Set(c.dsel||[]);if(k==='*'){const{G}=bcGroups(c.ytm);if(s.size===G.length)s.clear();else G.forEach(g=>s.add(g.k))}else if(s.has(k))s.delete(k);else s.add(k);c.dsel=[...s];bcApplyDes(c)}
+/* the shipped (CLOSED) articles of the chosen designs, added only when asked */
+function bcAddShipped(){const c=bcState();if(!c.ytm)return;const{S}=bcGroups(c.ytm),sel=new Set(c.dsel||[]);S.filter(x=>sel.has(bcDk(x))).forEach(x=>{if(!c.items.some(y=>y.sh&&y.des===x.des&&y.size===x.size&&(y.col||'')===x.col))c.items.push(bcItem(x,c.ytm))});c.nship=0;bcSave()}
+/* after a pick: customer on top, then the designs to choose from */
+function bcPickBox(c){const{G}=bcGroups(c.ytm),sel=new Set(c.dsel||[]),f=n=>(+n||0).toLocaleString();
+ const rows=G.map(g=>`<button type="button" class="bc-dg${sel.has(g.k)?' on':''}" data-bcdes="${esc(g.k)}" aria-pressed="${sel.has(g.k)}"><i aria-hidden="true">${sel.has(g.k)?'✓':''}</i><span><b>${esc(g.des||'—')}</b><small>${esc([g.col,g.sizes.join(', '),f(g.q)+' sets'].filter(Boolean).join(' · '))}</small></span></button>`).join('');
+ return`<div class="bc-pick bc-pk2">${bcMainBox({cust:c.cust,des:bcU(c.items.filter(x=>!x.man).map(x=>x.des)),col:bcU(c.items.filter(x=>!x.man).map(x=>x.col||'')),size:bcU(c.items.filter(x=>!x.man).map(x=>x.size))},c.ytm,`<button type="button" class="lnk" data-bcclear>change</button>`)}
+ ${G.length>1?`<div class="bc-dh"><b>Which design are you scanning?</b><span>${sel.size} of ${G.length}</span><button type="button" class="lnk" data-bcdes="*">${sel.size===G.length?'None':'All'}</button></div><div class="bc-dl">${rows}</div>`:''}
+ ${c.nship?`<button type="button" class="lnk bc-shb" data-bcship>+ ${c.nship} shipped article${c.nship>1?'s':''} (closed in the One Liner) · add</button>`:''}</div>`}
 /* the four main things of a YTM: customer, design, colour, size */
-function bcMainBox(m,ytm,sub){const v=a=>a.length?esc(a.join(', ')):'—';return`<div class="bc-mn"><div class="bc-mnh"><b>YTM ${esc(ytm)}</b>${sub?`<small>${sub}</small>`:''}</div><dl><div><dt>Customer</dt><dd>${esc(m.cust||'—')}</dd></div><div><dt>Design</dt><dd>${v(m.des)}</dd></div><div><dt>Colour</dt><dd>${v(m.col)}</dd></div><div><dt>Size</dt><dd>${v(m.size)}</dd></div></dl></div>`}
+function bcMainBox(m,ytm,sub){const v=a=>!a.length?'—':esc(a.slice(0,3).join(', '))+(a.length>3?` <em>+${a.length-3} more</em>`:'');return`<div class="bc-mn"><div class="bc-mnh"><b>YTM ${esc(ytm)}</b>${sub?`<small>${sub}</small>`:''}</div><dl><div><dt>Customer</dt><dd>${esc(m.cust||'—')}</dd></div><div><dt>Design</dt><dd>${v(m.des)}</dd></div><div><dt>Colour</dt><dd>${v(m.col)}</dd></div><div><dt>Size</dt><dd>${v(m.size)}</dd></div></dl></div>`}
 
 /* ---------- left side: details + type of scanning ---------- */
 function bcSetup(){const c=bcState();olLoad();bcmLoad();
@@ -3324,7 +3340,7 @@ function bcSetup(){const c=bcState();olLoad();bcmLoad();
  return`<div class="card"><h3>Details</h3>
  <div class="field"><label for="bcq">YTM / contract</label><input id="bcq" data-bcq value="${esc(c.q)}" placeholder="Type YTM, contract or program" autocomplete="off"></div>
  <div id="bcres">${bcRes(res,c)}</div>
- ${c.ytm?`<div class="bc-pick bc-pk2">${bcMainBox({cust:c.cust,des:bcU(c.items.map(x=>x.des)),col:bcU(c.items.map(x=>x.col||'')),size:bcU(c.items.map(x=>x.size))},c.ytm,`${c.items.length} article${c.items.length===1?'':'s'} · <button type="button" class="lnk" data-bcclear>change</button>`)}${c.nship?`<button type="button" class="lnk bc-shb" data-bcship>+ ${c.nship} shipped article${c.nship>1?'s':''} (closed in the One Liner) · add</button>`:''}</div>`:''}
+ ${c.ytm?bcPickBox(c):''}
  <div class="bc-f2"><div class="field"><label for="bcu">Customer <span class="req">*</span></label><input id="bcu" data-bcf="cust" value="${esc(c.cust)}" placeholder="Customer"></div>
  <div class="field"><label for="bcd">Design <span class="req">*</span></label><input id="bcd" data-bcf="des" value="${esc(c.des)}" placeholder="Design"></div>
  <div class="field"><label for="bcfl">Floor <span class="req">*</span></label><input id="bcfl" data-bcf="floor" list="bcfll" value="${esc(c.floor)}" placeholder="Which floor"><datalist id="bcfll">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
@@ -3342,7 +3358,7 @@ function bcSetup(){const c=bcState();olLoad();bcmLoad();
  ${c.items.map((x,k)=>`<div class="bc-it"><div class="bc-itn">${x.man?`<input data-bci="${k}|size" value="${esc(x.size)}" placeholder="Article / size" aria-label="Article or size">`:`<b>${esc(x.size||x.id||'Article '+(k+1))}${x.sh?' <span class="pill p-grey">Shipped</span>':''}</b><small class="muted">${esc([x.des,x.col].filter(Boolean).join(' · '))}${x.q?' · '+(+x.q).toLocaleString()+' sets':''}${x.fl&&x.fl.includes(',')?' · '+esc(x.fl):''}</small>`}</div>
   ${c.mode==='match'?`<div class="bc-lotw">${bcLotBox(x,k)}${!bcAdm()||x.lot?'':`<input data-bci="${k}|ref" value="${esc(x.ref)}" placeholder="or type the right barcode" aria-label="Right barcode">`}</div>`:''}
   ${c.all?`<input data-bci="${k}|ctn" type="number" min="1" inputmode="numeric" value="${esc(x.ctn)}" placeholder="Quantity" aria-label="Quantity to scan">`:''}
-  <button type="button" class="ib bc-x" data-bcdel="${k}" aria-label="Remove">✕</button></div>`).join('')||'<p class="muted">Pick a YTM above, or add an article by hand.</p>'}
+  <button type="button" class="ib bc-x" data-bcdel="${k}" aria-label="Remove">✕</button></div>`).join('')||(c.ytm?'<p class="muted">Choose the design above that you are scanning.</p>':'<p class="muted">Pick a YTM above, or add an article by hand.</p>')}
  <button type="button" class="btn" data-bcadd>+ Add article by hand</button>
  ${c.mode==='match'?(!bcAdm()?'<p class="muted bc-h">Type the lot no. under “Made in Pakistan” — the right barcode (FNSKU) comes by itself.</p>':'<p class="muted bc-h">Lot no. gives the right barcode. Empty: the first good scan becomes the right code.</p>'):''}</div>`}
 function bcRes(res,c){if(!c.q||c.q.trim().length<2)return OL.data?'':`<p class="muted bc-h">${OL.busy?'Loading One Liner…':navigator.onLine?'One Liner not uploaded — type the details by hand.':'Offline and the One Liner is not on this device — type the details by hand.'}</p>`;
@@ -3423,8 +3439,9 @@ document.addEventListener('focusout',e=>{if(e.target.id!=='bcin'||bcPhone())retu
 document.addEventListener('click',e=>{const h=location.hash||'';if(!h.startsWith('#bc'))return;const t=e.target,c=bcState();
  const s=t.closest('[data-bcset]');if(s){const[k,v]=s.dataset.bcset.split('|');c[k]=v==='true'?true:v==='false'?false:k==='lab'?+v:v;bcSave();render();return}
  const p=t.closest('[data-bcpick]');if(p){bcPick(p.dataset.bcpick);render();return}
- if(t.closest('[data-bcclear]')){Object.assign(c,{ytm:'',cust:'',des:'',color:'',sizes:'',nship:0,items:[]});bcSave();render();return}
+ if(t.closest('[data-bcclear]')){Object.assign(c,{ytm:'',cust:'',des:'',color:'',sizes:'',nship:0,dsel:[],items:[]});bcSave();render();return}
  if(t.closest('[data-bcship]')){bcAddShipped();render();return}
+ {const g=t.closest('[data-bcdes]');if(g){bcTogDes(g.dataset.bcdes);render();return}}
  if(t.closest('[data-bcadd]')){c.items.push({id:c.ytm||'',des:c.des||'',size:'',art:'',q:0,ref:'',ctn:'',man:1});bcSave();render();return}
  const d=t.closest('[data-bcdel]');if(d){c.items.splice(+d.dataset.bcdel,1);bcSave();render();return}
  if(t.closest('[data-bcgo]')){bcStart();return}
@@ -4167,13 +4184,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 setInterval(()=>{if(SYNC.pending&&outOld()&&Date.now()-outOld()>36e5)paintSync()},6e4);
 
 /* ---------- 3. YTM: packing qty vs scanned so far ---------- */
-function bcYtmProg(ytm){if(!ytm||!OL.data)return null;const y=bcYn(ytm),L=bcMerge(bcYtmLines(y,false));if(!L.length)return null;const nd=new Set(L.map(x=>x.des)).size>1;
+function bcYtmProg(ytm,D){if(!ytm||!OL.data)return null;const y=bcYn(ytm),L=bcMerge(bcYtmLines(y,false)).filter(x=>!D||!D.size||D.has(x.des));if(!L.length)return null;const nd=new Set(L.map(x=>x.des)).size>1;
  const R=INS.filter(i=>i.type==='BC'&&!i.deleted&&i.bc&&bcYn(i.bc.ytm)===y);
  return L.map(o=>{let sc=0;R.forEach(i=>i.items.forEach((it,k)=>{if((it.size||'')===(o.size||'')&&(!nd||(it.des?it.des===o.des:(!it.color||it.color===o.des||String(it.color).includes(o.des)))))sc+=csCount(i,k).ok}));const pk=+o.p||0,od=+o.q||0;return{size:(o.size||o.des||'—')+(nd&&o.size?' · '+o.des:''),des:o.des,od,pk,sc,left:Math.max(0,(pk||od)-sc)}})}
-const bcYtmCard=(ytm,small)=>{const P=bcYtmProg(ytm);if(!P)return'';const f=n=>(+n||0).toLocaleString();
+const bcYtmCard=(ytm,small,D)=>{const P=bcYtmProg(ytm,D);if(!P)return'';const f=n=>(+n||0).toLocaleString();
  return`<div class="card bc-ytm"><h3>${esc(ytm)} · remaining</h3><div class="scroll"><table><thead><tr><th>Size</th><th>Order</th><th>Packed</th><th>Scanned</th><th>Remaining</th></tr></thead><tbody>${P.map(x=>`<tr><td>${esc(x.size)}</td><td>${f(x.od)}</td><td>${f(x.pk)}</td><td><b>${f(x.sc)}</b></td><td class="${x.left?'bc-left':'bc-done'}">${x.left?f(x.left):'✓ Done'}</td></tr>`).join('')}</tbody></table></div><p class="muted bc-h">Packed = One Liner packing quantity. Scanned = all barcode reports of this YTM together.</p></div>`};
-const _bcSetup82=bcSetup;bcSetup=function(){const h=_bcSetup82(),c=bcState();return c.ytm?h+bcYtmCard(c.ytm):h};
-const _bcInfo82=bcInfo;bcInfo=function(i){const h=_bcInfo82(i);return i&&i.bc&&i.bc.ytm?h+bcYtmCard(i.bc.ytm):h};
+const _bcSetup82=bcSetup;bcSetup=function(){const h=_bcSetup82(),c=bcState();const D=new Set((c.items||[]).filter(x=>!x.man).map(x=>x.des).filter(Boolean));return c.ytm&&D.size?h+bcYtmCard(c.ytm,0,D):h};
+const _bcInfo82=bcInfo;bcInfo=function(i){const h=_bcInfo82(i);return i&&i.bc&&i.bc.ytm?h+bcYtmCard(i.bc.ytm,0,new Set((i.items||[]).map(x=>x.des||'').filter(Boolean))):h};
 
 /* ---------- 4. where wrong barcodes keep coming from ---------- */
 function bcWorst(){const since=Date.now()-30*864e5,R=INS.filter(i=>i.type==='BC'&&!i.deleted&&(i.created||0)>=since),A={lot:{},floor:{},art:{}};let tot=0;
@@ -5191,7 +5208,20 @@ a.dbk:hover{background:var(--skyt)}
 .bc-mn dd{margin:0;font-size:13px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;line-height:1.3}
 .bc-pk2{display:flex;flex-direction:column;gap:6px}
 .bc-shb{font-size:12.5px;align-self:flex-start}
-@media(max-width:560px){.bc-mn dl{grid-template-columns:1fr 1fr}}
+.bc-mn em{font-style:normal;color:var(--mute);font-weight:500;white-space:nowrap}
+.bc-res button.bc-rb{min-width:0;width:100%}
+.bc-mn dl{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important}
+.bc-dh{display:flex;align-items:baseline;gap:8px;color:var(--ink);font-size:13px;margin-top:2px}
+.bc-dh span{color:var(--mute);font-size:12px;flex:1}
+.bc-dl{display:flex;flex-direction:column;gap:5px;max-height:300px;overflow:auto}
+.bc-dg{display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:7px 9px;font:inherit;cursor:pointer}
+.bc-dg i{flex:0 0 18px;height:18px;border-radius:5px;border:1.5px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;margin-top:1px}
+.bc-dg span{display:flex;flex-direction:column;min-width:0}
+.bc-dg b{font-size:13px;overflow-wrap:anywhere}
+.bc-dg small{font-size:12px;color:var(--mute)}
+.bc-dg.on{border-color:var(--pass)}
+.bc-dg.on i{background:var(--pass);border-color:var(--pass);color:var(--card)}
+
 .lnk{border:0;background:none;color:var(--pass);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
 .bc-it{display:grid;grid-template-columns:1fr auto;gap:6px;border:1px solid var(--line);border-radius:11px;padding:9px;margin-bottom:8px;align-items:center}
 .bc-it .bc-itn{grid-column:1/2;display:flex;flex-direction:column}.bc-it .bc-x{grid-column:2;grid-row:1}
