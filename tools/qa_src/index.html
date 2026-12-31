@@ -808,7 +808,7 @@ V.mobile=()=>{
  return`<div class="phone full" id="phone">${ph}</div>`;
 };
 
-const repFull=id=>{
+let repFull=id=>{
  const i=byId(id);if(!i)return'<div class="card empty">Report not found. It may still be syncing.</div>';
  const e=evalIns(i),D=i.data,st=wfSteps(i.type,i),has=k=>st.some(s=>s[0]===k),T=TYPES[i.type]||{n:i.type,wf:''},po=POS.find(p=>p.po===i.po)||{},A=D.ans||{},N=D.notes||{};
  const res=i.status==='Aborted'?'Aborted':i.status==='Completed'?(i.result||e.overall):'Not finished',rk=res==='Pass'?'pass':res==='Fail'?'fail':res==='Aborted'?'abt':'run',why=res==='Pass'||res==='Not finished'?[]:whyOf(i,e);
