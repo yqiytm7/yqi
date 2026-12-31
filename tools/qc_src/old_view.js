@@ -15,7 +15,7 @@ const oldRec=(s,j,cn)=>{const id=oid(s.id);if(j)return{...j,id,ln:s.ln,at:s.at||
  return r};
 // ---------- from any number on the dashboard to the checks behind it ----------
 const cfn=(r,c)=>r.t==='rn'?(CF.find(z=>z[0]===c)||[,c])[1]:r.t==='pk'?PTN(c):c;
-const gm=(r,g)=>Object.entries(g).every(([k,v])=>k==='f'?r.f.some(d=>fnm(d)===v):k==='c'?r.cfx.some(c=>cfn(r,c)===v):k==='w'?r.w.slice().sort().join(' + ')===v:k==='ts'?v.includes(r.t):k==='bad'?r.bd>0:k==='rj'?r.r>0:k==='df'?r.f.length>0:k==='hr'?r.at&&new Date(r.at).getHours()===v:k==='oo'?(r.oo||'Not given')===v:r[k]===v);
+const gm=(r,g)=>Object.entries(g).every(([k,v])=>k==='f'?r.f.some(d=>fnm(d)===v):k==='c'?r.cfx.some(c=>cfn(r,c)===v):k==='w'?r.w.slice().sort().join(' + ')===v:k==='wi'?r.w.some(x=>pid(cnm(x),cno(x))===v):k==='ts'?v.includes(r.t):k==='bad'?r.bd>0:k==='rj'?r.r>0:k==='df'?r.f.length>0:k==='hr'?r.at&&new Date(r.at).getHours()===v:k==='oo'?(r.oo||'Not given')===v:r[k]===v);
 const go=(n,g)=>` data-a="go" data-i="${E(JSON.stringify([n,g]))}" role="button" tabindex="0"`,gor=(a,n,g)=>Object.assign(a,{go:[n,g]});
 const srcL=()=>fit(DRx(S.dr)).filter(r=>gm(r,S.src[1])).sort((a,b)=>b.day.localeCompare(a.day)||b.at-a.at);
 const souT=r=>r.t==='nc'?[3,'Rejected']:r.t==='ct'?r.bd*100/r.n>CTL?[3,'Over '+CTL+'%']:[1,'In limit']:r.t==='cs'||r.t==='cp'?r.bd?[3,'Not OK']:[1,'OK']:r.t==='in'?[[1,'Good'],[2,'Watch'],[3,'Red']][Math.max(1,r.l)-1]:(k=>k<=.05?[1,'Good']:k<=.1?[2,'Watch']:[3,'Below target'])(r.bd/r.n);

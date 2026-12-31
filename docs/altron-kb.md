@@ -20,8 +20,9 @@
 - CAPA tracker and Repacking = entered in the app.
 - Storage: Firebase (all app data). Files (spec PDF, Excel, workspace photos) in Cloudflare D1. No other database or backup copy (Supabase and MongoDB were removed in Dec 2026).
 
-## QC on the floor (28 Dec 2026)
-QC inspection has only Changeover (stitching or packing). Cutting report, stitching inline, inline (hourly), end-line checking, packing random / inline inspection and their signature chain were removed from YQI on 28 Dec 2026 (old records kept in the database, not shown). Management wants another person's QC work (on its own link) joined into YQI later; until then Quality Metro keeps the cutting, inline, end-line and packing stops as empty places, not counted as skipped stops. Assembly changeover and Trial run are done in QA's Create inspection.
+## QC on the floor (1 Jan 2027)
+QC does the floor checks in the YQI phone app: inline stitching, random, packing, stitching and packing changeover, cutting, NCP rejection. On the web, Inspections → QC inspection only shows them: Today, Inspections, Report, Dashboard, Sections. Dashboard pages: Overview, Inline, Random, Packing, Changeover, Cutting and, for management and the owner, Operators. The records of the QC app used before YQI (from 10 Nov 2026) are in the same dashboard. DHU = faulty pieces in 100 checked, limit 5%.
+Dashboard → Operators: the mill's own list of operators and production checkers beside the checks of the chosen dates: who was checked and who was not, pieces, DHU or good pieces, last check, search by name or number, Excel. The same people can be picked in the phone app. Assembly changeover and Trial run are done in QA's Create inspection.
 
 ## Changeovers (stitching and packing)
 Checklist: line clearance, machine checks (machine no, SPI, needle, thread), measurements, functional checks, design & labels / packing material & marking. Saved only after QC Head name + photo. Result Pass / All OK. Start and close time from the server.
