@@ -3032,25 +3032,33 @@ const OLX={
 };
 const OLCOL={unit:'UNITNAME',cust:'CUSTOMER_NAME',prog:'PROGRAM_NAME',con:'CONTRACT_ID',yr:'YEAR_ID',y:'Y_NO',des:'DESIGN',size:'SETSIZE_NAME',art:'ARTICLE_NAME',sq:'IOC_SET_QTY',sp:'PACKING_SET_QTY',aq:'IOC_ART_QTY',ap:'PACKING_ART_QTY',idt:'INSPECTION_DATE',cat:'CAT',style:'STYLE',st:'SHIPMENT_STATUS_NEW'};
 /* builds compact set-lines: one line per contract/year/Y_NO/design/size */
-async function olBuild(file){const buf=file.rows?null:await file.arrayBuffer();let H=null,hr=-1;const M=new Map();let total=0;
+/* 31 Dec 2026: headers are read with spaces or underscores (CONTRACT_ID or "YTM #", "SETSIZE NAME" …) in the first 40 rows; rows with no floor yet are kept;
+   CLOSED (shipped) rows are kept for a contract that still has an open row, so barcode inspection can show the YTM like the YQI One-liner; colour from VERSION_NAME */
+const OLHA={unit:['UNITNAME','UNIT_NAME'],cust:['CUSTOMER_NAME','CUSTOMER'],prog:['PROGRAM_NAME','PROGRAMME_NAME'],con:['CONTRACT_ID','YTM_#','YTM','YTM_NO','YTM_NO.','YTM_NUMBER'],yr:['YEAR_ID'],y:['Y_NO','Y_NO.'],des:['DESIGN'],size:['SETSIZE_NAME','SET_SIZE_NAME'],art:['ARTICLE_NAME'],sq:['IOC_SET_QTY'],sp:['PACKING_SET_QTY'],aq:['IOC_ART_QTY'],ap:['PACKING_ART_QTY'],idt:['INSPECTION_DATE'],cat:['CAT'],style:['STYLE'],st:['SHIPMENT_STATUS_NEW','SHIPMENT_STATUS'],col:['VERSION_NAME','COLOR','COLOUR','COLOR_NAME','COLOUR_NAME']};
+const olHk=x=>String(x==null?'':x).replace(/\s+/g,' ').trim().toUpperCase().replace(/[\s_]+/g,'_');
+const olClosed=o=>!!(o&&o.st)&&!/^O/i.test(o.st);
+async function olBuild(file){const buf=file.rows?null:await file.arrayBuffer();let H=null;const M=new Map();let total=0;
  const xd=v=>{if(v==null||v==='')return'';if(typeof v==='number'){if(v<2)return'';const d=new Date(Date.UTC(1899,11,30)+v*864e5);return d.toISOString().slice(0,10)}const s=String(v).trim();const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[0];const m2=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);return m2?`${m2[3]}-${m2[2].padStart(2,'0')}-${m2[1].padStart(2,'0')}`:''};
  const num=v=>{const n=+String(v==null?'':v).replace(/,/g,'');return isFinite(n)?n:0};
  const S=v=>v==null?'':String(v).replace(/\s+/g,' ').trim();
- const onRow=(r,a)=>{if(!H){if(r<15&&a.some(x=>S(x)==='UNITNAME')){H={};a.forEach((x,i)=>{const k=Object.keys(OLCOL).find(k=>OLCOL[k]===S(x));if(k)H[k]=i})}return}
-  const g=k=>H[k]==null?null:a[H[k]];const unit=S(g('unit')),st=S(g('st'));if(!unit||!/^O/i.test(st))return;total++;
-  let con=S(g('con'));if(/^\d+\.0$/.test(con))con=con.slice(0,-2);const yr=S(g('yr'));let y=S(g('y'));if(/^\d+\.0$/.test(y))y=y.slice(0,-2);const des=S(g('des')),size=S(g('size'));
-  const key=[unit,con,yr,y,des,size].join('|');let o=M.get(key);
-  if(!o){o={unit,cust:S(g('cust')),prog:S(g('prog')),con,yr,y,des,size,arts:new Set(),sq:0,sp:0,aq:0,ap:0,idt:xd(g('idt')),cat:S(g('cat')),style:S(g('style')),st};M.set(key,o)}
-  const art=S(g('art'));if(art)o.arts.add(art);o.sq=Math.max(o.sq,num(g('sq')));o.sp=Math.max(o.sp,num(g('sp')));o.aq+=num(g('aq'));o.ap+=num(g('ap'));const d=xd(g('idt'));if(d&&(!o.idt||d<o.idt))o.idt=d};
+ const onRow=(r,a)=>{if(!H){if(r<40){const K=a.map(olHk);if(OLHA.con.some(x=>K.includes(x))&&K.includes('DESIGN')){H={};Object.keys(OLHA).forEach(k=>{for(const x of OLHA[k]){const i=K.indexOf(x);if(i>=0){H[k]=i;break}}})}}return}
+  const g=k=>H[k]==null?null:a[H[k]];let con=S(g('con'));if(/^\d+\.0$/.test(con))con=con.slice(0,-2);if(!con||!/\d/.test(con))return;
+  const unit=S(g('unit')),st0=S(g('st')),open=!st0||/^O/i.test(st0),st=open?(st0||'OPEN'):st0;if(open)total++;
+  const yr=S(g('yr'));let y=S(g('y'));if(/^\d+\.0$/.test(y))y=y.slice(0,-2);const des=S(g('des')),size=S(g('size'));
+  const key=[unit,con,yr,y,des,size,open?'':'C'].join('|');let o=M.get(key);
+  if(!o){o={unit,cust:S(g('cust')),prog:S(g('prog')),con,yr,y,des,size,arts:new Set(),cols:new Set(),sq:0,sp:0,aq:0,ap:0,idt:xd(g('idt')),cat:S(g('cat')),style:S(g('style')),st};M.set(key,o)}
+  const art=S(g('art'));if(art)o.arts.add(art);const cl=S(g('col'));if(cl)o.cols.add(cl);o.sq=Math.max(o.sq,num(g('sq')));o.sp=Math.max(o.sp,num(g('sp')));o.aq+=num(g('aq'));o.ap+=num(g('ap'));const d=xd(g('idt'));if(d&&(!o.idt||d<o.idt))o.idt=d};
  if(file.rows){for(let r=0;r<file.rows.length;r++){onRow(r,file.rows[r]||[]);if(!(r&4095))await new Promise(z=>setTimeout(z,0))}}else if(/\.xlsb$/i.test(file.name))await OLX.xlsb(buf,onRow);else if(/\.csv$/i.test(file.name))OLX.csv(new TextDecoder().decode(buf),onRow);else throw new Error('Use the One Liner as .xlsb or .csv');
- if(!H)throw new Error('UNITNAME column not found in the first rows');
- const miss=['unit','cust','prog','con','des','size'].filter(k=>H[k]==null);if(miss.length)throw new Error('Columns missing: '+miss.map(k=>OLCOL[k]).join(', '));
- const lines=[...M.values()].filter(o=>o.sq||o.aq).map(o=>({...o,arts:[...o.arts].join(', '),q:o.sq||o.aq,p:o.sq?o.sp:o.ap}));
+ if(!H)throw new Error('CONTRACT_ID (or YTM #) and DESIGN columns not found in the first rows');
+ const miss=['cust','con','des','size'].filter(k=>H[k]==null);if(miss.length)throw new Error('Columns missing: '+miss.map(k=>OLHA[k][0]).join(', '));
+ const V=[...M.values()].filter(o=>o.sq||o.aq),openYr={};V.forEach(o=>{if(!olClosed(o)&&(!openYr[o.con]||o.yr>openYr[o.con]))openYr[o.con]=o.yr});
+ const lines=V.filter(o=>!olClosed(o)||(o.con in openYr&&o.yr===openYr[o.con])).map(o=>{const{cols,...r}=o;return{...r,arts:[...o.arts].join(', '),q:o.sq||o.aq,p:o.sq?o.sp:o.ap,col:[...cols].join(', ')}});
  return{name:file.name,at:Date.now(),open:total,lines}}
 /* compact form for storage: dictionary of strings + rows of indexes */
-function olPack(d){const dict=[],ix=new Map();const I=s=>{s=s==null?'':String(s);let k=ix.get(s);if(k==null){k=dict.length;dict.push(s);ix.set(s,k)}return k};const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st'];
+function olPack(d){const dict=[],ix=new Map();const I=s=>{s=s==null?'':String(s);let k=ix.get(s);if(k==null){k=dict.length;dict.push(s);ix.set(s,k)}return k};const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','col'];
  return{v:1,name:d.name,at:d.at,open:d.open,F,dict,rows:d.lines.map(o=>[...F.map(k=>I(o[k])),o.q,o.p])}}
-function olUnpack(p){const F=p.F;return{name:p.name,at:p.at,open:p.open,lines:p.rows.map(r=>{const o={};F.forEach((k,i)=>o[k]=p.dict[r[i]]);o.q=r[F.length];o.p=r[F.length+1];o.id=o.con+'/'+o.yr+'/'+o.y;return o})}}
+/* lines = open lines (Create inspection, floor workload, phone lookup: as before); all = with the CLOSED lines of a contract still open (barcode inspection) */
+function olUnpack(p){const F=p.F;const all=p.rows.map(r=>{const o={};F.forEach((k,i)=>o[k]=p.dict[r[i]]);o.q=r[F.length];o.p=r[F.length+1];o.id=o.con+'/'+o.yr+'/'+o.y;if(o.col==null)o.col='';return o});return{name:p.name,at:p.at,open:p.open,lines:all.filter(o=>!olClosed(o)),all}}
 async function gz(str){return new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())}
 async function ungz(bytes){return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
 
@@ -3069,9 +3077,9 @@ _yqO.olUp=async(rows,name)=>{try{if(!ME)throw new Error('QA is not signed in');c
 _yqO.olApi=async(rows,name,closed)=>{try{if(!ME)throw new Error('QA is not signed in');let cur=OL.data;
  if(!cur){const r=await api('/ol');if(r&&r.meta){const x=await fetch('/qa/api/ol/data',{headers:{authorization:'Bearer '+TOKEN}});if(x.ok)cur=olUnpack(JSON.parse(await ungz(new Uint8Array(await x.arrayBuffer()))))}}
  const d=rows.length>1?await olBuild({rows,name}):{lines:[],open:0};const gone=new Set([...d.lines.map(o=>o.con),...(closed||[])]);if(!gone.size)return{n:0};
- const was={};(cur&&cur.lines||[]).forEach(o=>{if(gone.has(o.con)&&!was[o.con])was[o.con]=o});
- d.lines.forEach(o=>{const w=was[o.con];if(w)['yr','y','cat','style','arts','idt'].forEach(k=>{if(!o[k]&&w[k])o[k]=w[k]})});
- const lines=(cur&&cur.lines||[]).filter(o=>!gone.has(o.con)).concat(d.lines);const nd={name:(cur&&cur.name)||name,at:Date.now(),open:lines.length,lines};
+ const was={};(cur&&(cur.all||cur.lines)||[]).forEach(o=>{if(gone.has(o.con)&&!was[o.con])was[o.con]=o});
+ d.lines.forEach(o=>{const w=was[o.con];if(w)['yr','y','cat','style','arts','idt','col'].forEach(k=>{if(!o[k]&&w[k])o[k]=w[k]})});
+ const lines=(cur&&(cur.all||cur.lines)||[]).filter(o=>!gone.has(o.con)).concat(d.lines);const nd={name:(cur&&cur.name)||name,at:Date.now(),open:lines.length,lines};
  const p=olPack(nd);const z=await gz(JSON.stringify(p));const meta={name:nd.name,at:nd.at,open:nd.open,lines:lines.length,by:ME.name,size:z.length,api:name};
  await api('/ol',{method:'PUT',body:JSON.stringify({meta,b64:b64(z)})});OL.meta=meta;OL.data=olUnpack(p);OL.err='';try{kvSet('olc',{meta,z})}catch(x){}return{n:d.lines.length}}catch(e){return{err:e.message||String(e)}}};
 
@@ -3285,10 +3293,28 @@ function bcCnt(i){const c=(i.data&&i.data.cs)||{log:[]},L=c.log||[],P=c.probs||[
 const BCACT={label:'Label replaced · scanned again',repack:'Carton repacked · scanned again',allow:'Code is correct',skip:'Removed (scanned by mistake)',keep:'Different piece · kept',defect:'Wrong code'};
 const bcTeam=i=>(i.bc&&i.bc.team)||{qc:{},op:{}};
 const bcId=v=>(typeof bcAdm==='function'&&bcAdm())?String(v||'—'):(v?'••••':'—');
-function bcLines(q){q=(q||'').trim();if(!OL.data||q.length<2)return[];const L=ciLines({q,pu:''});const by={};L.forEach(o=>{(by[o.id]||(by[o.id]=[])).push(o)});return Object.entries(by).slice(0,20)}
-function bcPick(id){const c=bcState();const L=(OL.data?OL.data.lines:[]).filter(o=>o.id===id);if(!L.length)return;
- c.ytm=id;c.cust=L[0].cust||'';c.des=[...new Set(L.map(o=>o.des).filter(Boolean))].join(', ');if(!c.floor)c.floor=L[0].unit||'';
- c.items=L.map(o=>({id:o.id,des:o.des||'',size:o.size||'',art:o.arts||'',q:o.q||0,ref:'',ctn:''}));c.sizes=[...new Set(L.map(o=>o.size).filter(Boolean))].join(', ');c.q='';bcSave()}
+/* 31 Dec 2026: one YTM is one pick, like the YQI One-liner: every Y no., floor and article of its latest year together (before, each Y no. was its own pick and only its lines came in) */
+const bcYn=s=>String(s||'').split('/')[0].trim();
+const bcOLA=()=>OL.data?(OL.data.all||OL.data.lines):[];
+function bcYtmLines(ytm,withShipped){ytm=bcYn(ytm);if(!ytm)return[];const A=bcOLA().filter(o=>o.con===ytm);if(!A.length)return[];const O=A.filter(o=>!olClosed(o)),yr=(O.length?O:A).reduce((m,o)=>o.yr>m?o.yr:m,'');const L=A.filter(o=>o.yr===yr);return withShipped?L:L.filter(o=>!olClosed(o))}
+const bcCol=o=>o.col||(typeof olColor==='function'?olColor(o.des):'')||'';
+/* the same design + size + colour from different Y no. or floors is one article (quantities added) */
+function bcMerge(L){const M=new Map();L.forEach(o=>{const col=bcCol(o),sh=olClosed(o),k=[o.des,o.size,col,sh?'C':''].join('|');let x=M.get(k);if(!x){x={des:o.des||'',size:o.size||'',col,art:new Set(),q:0,p:0,units:new Set(),sh};M.set(k,x)}String(o.arts||'').split(', ').filter(Boolean).forEach(a=>x.art.add(a));x.q+=+o.q||0;x.p+=+o.p||0;if(o.unit)x.units.add(o.unit)});return[...M.values()].map(x=>({...x,art:[...x.art].join(', '),units:[...x.units]}))}
+const bcU=a=>[...new Set(a.filter(Boolean))];
+const bcMain=L=>{const T=bcMerge(L);return{cust:bcU(L.map(o=>o.cust)).join(', '),des:bcU(T.map(x=>x.des)),col:bcU(T.map(x=>x.col)),size:bcU(T.map(x=>x.size)),fl:bcU(L.map(o=>o.unit)),n:T.length}};
+function bcLines(q){q=(q||'').trim();if(!OL.data||q.length<2)return[];const ql=q.toLowerCase(),qs=ql.split(/\s+/).filter(Boolean),C=new Set();
+ bcOLA().forEach(o=>{if(C.has(o.con))return;const hs=(o.unit+' '+o.con+' '+o.id+' '+o.prog+' '+o.des+' '+o.size+' '+o.cust+' '+o.arts+' '+(o.col||'')).toLowerCase();if(qs.every(w=>hs.includes(w)))C.add(o.con)});
+ const rk=c=>c.toLowerCase()===ql?0:c.toLowerCase().startsWith(ql)?1:2;
+ return[...C].sort((a,b)=>rk(a)-rk(b)||a.length-b.length||a.localeCompare(b)).slice(0,20).map(c=>[c,bcYtmLines(c,true)]).filter(x=>x[1].length)}
+function bcItem(x,ytm){return{id:ytm,des:x.des,size:x.size,col:x.col,art:x.art,q:x.q||0,ref:'',ctn:'',fl:x.units.join(', '),sh:x.sh?1:0}}
+function bcPick(id){const c=bcState();const ytm=bcYn(id),L=bcYtmLines(ytm,true);if(!L.length)return;const O=L.filter(o=>!olClosed(o)),U=O.length?O:L,T=bcMerge(U),m=bcMain(U);
+ c.ytm=ytm;c.cust=m.cust;c.des=m.des.join(', ');c.color=m.col.join(', ');
+ const cnt={};U.forEach(o=>{if(o.unit)cnt[o.unit]=(cnt[o.unit]||0)+1});const mine=ME&&ME.role==='production'&&ME.unit&&cnt[ME.unit]?ME.unit:'';if(!c.floor||!cnt[c.floor])c.floor=mine||Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||c.floor||'';
+ c.items=T.map(x=>bcItem(x,ytm));c.sizes=m.size.join(', ');c.nship=O.length?bcMerge(L.filter(o=>olClosed(o))).length:0;c.q='';bcSave()}
+/* the shipped (CLOSED) articles of the picked YTM, added only when asked */
+function bcAddShipped(){const c=bcState();if(!c.ytm)return;const S0=bcMerge(bcYtmLines(c.ytm,true).filter(o=>olClosed(o)));S0.forEach(x=>{if(!c.items.some(y=>y.sh&&y.des===x.des&&y.size===x.size&&(y.col||'')===x.col))c.items.push(bcItem(x,c.ytm))});c.nship=0;bcSave()}
+/* the four main things of a YTM: customer, design, colour, size */
+function bcMainBox(m,ytm,sub){const v=a=>a.length?esc(a.join(', ')):'—';return`<div class="bc-mn"><div class="bc-mnh"><b>YTM ${esc(ytm)}</b>${sub?`<small>${sub}</small>`:''}</div><dl><div><dt>Customer</dt><dd>${esc(m.cust||'—')}</dd></div><div><dt>Design</dt><dd>${v(m.des)}</dd></div><div><dt>Colour</dt><dd>${v(m.col)}</dd></div><div><dt>Size</dt><dd>${v(m.size)}</dd></div></dl></div>`}
 
 /* ---------- left side: details + type of scanning ---------- */
 function bcSetup(){const c=bcState();olLoad();bcmLoad();
@@ -3298,7 +3324,7 @@ function bcSetup(){const c=bcState();olLoad();bcmLoad();
  return`<div class="card"><h3>Details</h3>
  <div class="field"><label for="bcq">YTM / contract</label><input id="bcq" data-bcq value="${esc(c.q)}" placeholder="Type YTM, contract or program" autocomplete="off"></div>
  <div id="bcres">${bcRes(res,c)}</div>
- ${c.ytm?`<div class="bc-pick">Selected: <b>${esc(c.ytm)}</b> <button type="button" class="lnk" data-bcclear>change</button>${c.sizes?`<br>Size: <b>${esc(c.sizes)}</b>`:''}</div>`:''}
+ ${c.ytm?`<div class="bc-pick bc-pk2">${bcMainBox({cust:c.cust,des:bcU(c.items.map(x=>x.des)),col:bcU(c.items.map(x=>x.col||'')),size:bcU(c.items.map(x=>x.size))},c.ytm,`${c.items.length} article${c.items.length===1?'':'s'} · <button type="button" class="lnk" data-bcclear>change</button>`)}${c.nship?`<button type="button" class="lnk bc-shb" data-bcship>+ ${c.nship} shipped article${c.nship>1?'s':''} (closed in the One Liner) · add</button>`:''}</div>`:''}
  <div class="bc-f2"><div class="field"><label for="bcu">Customer <span class="req">*</span></label><input id="bcu" data-bcf="cust" value="${esc(c.cust)}" placeholder="Customer"></div>
  <div class="field"><label for="bcd">Design <span class="req">*</span></label><input id="bcd" data-bcf="des" value="${esc(c.des)}" placeholder="Design"></div>
  <div class="field"><label for="bcfl">Floor <span class="req">*</span></label><input id="bcfl" data-bcf="floor" list="bcfll" value="${esc(c.floor)}" placeholder="Which floor"><datalist id="bcfll">${fl.map(f=>`<option value="${esc(f)}">`).join('')}</datalist></div>
@@ -3313,15 +3339,15 @@ function bcSetup(){const c=bcState();olLoad();bcmLoad();
  <label class="bc-l">How many <button type="button" class="bc-gq" data-bcg="all" aria-label="What does this mean?">?</button></label>${seg('all',[[true,'All (100%)'],[false,'Sample']])}
  ${c.all?'':`<div class="field" style="margin-top:8px"><label for="bcsm">Sample size (per article) <span class="req">*</span></label><input id="bcsm" type="number" min="1" inputmode="numeric" data-bcf="smp" value="${esc(c.smp)}"></div>`}</div>
  <div class="card"><h3>Articles ${c.items.length?`<small class="muted">(${c.items.length})</small>`:''}</h3>
- ${c.items.map((x,k)=>`<div class="bc-it"><div class="bc-itn">${x.man?`<input data-bci="${k}|size" value="${esc(x.size)}" placeholder="Article / size" aria-label="Article or size">`:`<b>${esc(x.size||x.id||'Article '+(k+1))}</b><small class="muted">${esc([x.art,x.des].filter(Boolean).join(' · '))}</small>`}</div>
+ ${c.items.map((x,k)=>`<div class="bc-it"><div class="bc-itn">${x.man?`<input data-bci="${k}|size" value="${esc(x.size)}" placeholder="Article / size" aria-label="Article or size">`:`<b>${esc(x.size||x.id||'Article '+(k+1))}${x.sh?' <span class="pill p-grey">Shipped</span>':''}</b><small class="muted">${esc([x.des,x.col].filter(Boolean).join(' · '))}${x.q?' · '+(+x.q).toLocaleString()+' sets':''}${x.fl&&x.fl.includes(',')?' · '+esc(x.fl):''}</small>`}</div>
   ${c.mode==='match'?`<div class="bc-lotw">${bcLotBox(x,k)}${!bcAdm()||x.lot?'':`<input data-bci="${k}|ref" value="${esc(x.ref)}" placeholder="or type the right barcode" aria-label="Right barcode">`}</div>`:''}
   ${c.all?`<input data-bci="${k}|ctn" type="number" min="1" inputmode="numeric" value="${esc(x.ctn)}" placeholder="Quantity" aria-label="Quantity to scan">`:''}
   <button type="button" class="ib bc-x" data-bcdel="${k}" aria-label="Remove">✕</button></div>`).join('')||'<p class="muted">Pick a YTM above, or add an article by hand.</p>'}
  <button type="button" class="btn" data-bcadd>+ Add article by hand</button>
  ${c.mode==='match'?(!bcAdm()?'<p class="muted bc-h">Type the lot no. under “Made in Pakistan” — the right barcode (FNSKU) comes by itself.</p>':'<p class="muted bc-h">Lot no. gives the right barcode. Empty: the first good scan becomes the right code.</p>'):''}</div>`}
 function bcRes(res,c){if(!c.q||c.q.trim().length<2)return OL.data?'':`<p class="muted bc-h">${OL.busy?'Loading One Liner…':navigator.onLine?'One Liner not uploaded — type the details by hand.':'Offline and the One Liner is not on this device — type the details by hand.'}</p>`;
- if(!res.length)return'<p class="muted bc-h">No open YTM found.</p>';
- return`<div class="bc-res">${res.map(([id,L])=>`<button type="button" data-bcpick="${esc(id)}"><b>${esc(id)}</b><span>${esc(L[0].cust||'')} · ${esc([...new Set(L.map(o=>o.des))].slice(0,2).join(', '))} · ${L.length} article${L.length>1?'s':''} · ${esc(L[0].unit||'')}</span>${[...new Set(L.map(o=>o.size).filter(Boolean))].length?`<span class="bc-sz">Size: ${esc([...new Set(L.map(o=>o.size).filter(Boolean))].join(', '))}</span>`:''}</button>`).join('')}</div>`}
+ if(!res.length)return'<p class="muted bc-h">No YTM found.</p>';
+ return`<div class="bc-res">${res.map(([id,L])=>{const O=L.filter(o=>!olClosed(o)),m=bcMain(O.length?O:L),n=bcMerge(O.length?O:L).length;return`<button type="button" class="bc-rb" data-bcpick="${esc(id)}">${bcMainBox(m,id,esc([n+' article'+(n>1?'s':''),m.fl.slice(0,2).join(', ')+(m.fl.length>2?' +'+(m.fl.length-2):''),O.length?'':'shipped'].filter(Boolean).join(' · ')))}</button>`}).join('')}</div>`}
 
 /* ---------- left side after start (read only) ---------- */
 function bcInfo(i){const b=i.bc||{},c=csData(i);return`<div class="card"><h3>Details</h3><div class="bc-kv">
@@ -3370,7 +3396,7 @@ function bcStart(){const c=bcState();
  let items=c.items.length?c.items:[{id:c.ytm||'Carton',des:c.des,size:'',art:'',q:0,ref:'',ctn:''}];
  if(c.all&&!c.items.length){toast('Add an article with quantity');return}
  const date=ds(today),po=c.ytm||('BC-'+rid().slice(-6));
- const pit=items.map((x,k)=>({id:x.man?(x.size||('Article '+(k+1))):(x.id||c.ytm||('Article '+(k+1))),color:x.des||c.des,size:x.size||'',qty:+x.q||0,cases:+x.ctn||0,art:x.art||'',upc:String(x.ref||'').trim(),lot:x.lot||'',sku:x.sku||'',src:'bc'}));
+ const pit=items.map((x,k)=>({id:x.man?(x.size||('Article '+(k+1))):(x.id||c.ytm||('Article '+(k+1))),color:x.col||x.des||c.des,des:x.des||'',size:x.size||'',qty:+x.q||0,cases:+x.ctn||0,art:x.art||'',upc:String(x.ref||'').trim(),lot:x.lot||'',sku:x.sku||'',src:'bc'}));
  const n=mkIns('BC',{po,client:c.cust.trim(),fac:c.floor.trim(),addr:'',cat:'',style:c.des.trim(),items:pit},date,'In progress',ME.name);
  n.items=pit.map(x=>({...x,avail:x.qty}));
  Object.assign(n,{recv:CFG().orgName,line:'Accessories',wf:'Barcode Scan',form:'Barcode Form',office:c.floor.trim(),exec:c.floor.trim(),creator:ME.name,no:caseNo('BC',po,date,c.floor.trim()),src:'Barcode',bc:{cust:c.cust.trim(),floor:c.floor.trim(),des:c.des.trim(),color:c.color.trim(),ytm:c.ytm||'',team:{qc:{n:c.qcN.trim(),id:c.qcId.trim()},op:{n:c.opN.trim(),id:c.opId.trim()}}}});
@@ -3397,7 +3423,8 @@ document.addEventListener('focusout',e=>{if(e.target.id!=='bcin'||bcPhone())retu
 document.addEventListener('click',e=>{const h=location.hash||'';if(!h.startsWith('#bc'))return;const t=e.target,c=bcState();
  const s=t.closest('[data-bcset]');if(s){const[k,v]=s.dataset.bcset.split('|');c[k]=v==='true'?true:v==='false'?false:k==='lab'?+v:v;bcSave();render();return}
  const p=t.closest('[data-bcpick]');if(p){bcPick(p.dataset.bcpick);render();return}
- if(t.closest('[data-bcclear]')){Object.assign(c,{ytm:'',cust:'',des:'',items:[]});bcSave();render();return}
+ if(t.closest('[data-bcclear]')){Object.assign(c,{ytm:'',cust:'',des:'',color:'',sizes:'',nship:0,items:[]});bcSave();render();return}
+ if(t.closest('[data-bcship]')){bcAddShipped();render();return}
  if(t.closest('[data-bcadd]')){c.items.push({id:c.ytm||'',des:c.des||'',size:'',art:'',q:0,ref:'',ctn:'',man:1});bcSave();render();return}
  const d=t.closest('[data-bcdel]');if(d){c.items.splice(+d.dataset.bcdel,1);bcSave();render();return}
  if(t.closest('[data-bcgo]')){bcStart();return}
@@ -4098,7 +4125,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='bcref')return;e.p
 const OLCLR='WHITE BLACK GREY GRAY CHARCOAL PINK BLUE NAVY RED GREEN SAGE BEIGE IVORY CREAM TAUPE BROWN PURPLE LAVENDER YELLOW ORANGE TEAL AQUA MINT CORAL BURGUNDY MAROON GOLD SILVER KHAKI OLIVE MULTI MULTICOLOR MULTICOLOUR MULTICO NATURAL SAND STONE ROSE BLUSH PEACH PLUM WINE RUST MOCHA LATTE TAN CAMEL DENIM INDIGO TURQUOISE LILAC MAUVE EMERALD SEAFOAM SLATE SMOKE GRAPHITE OATMEAL LINEN BLANC BLEACHED OBA ECRU CHAMPAGNE COPPER BRONZE SPA SKY ROYAL VIOLET FUCHSIA MAGENTA LIME CHOCOLATE COFFEE ESPRESSO SILVER PEWTER DOVE ASH HEATHER MELANGE SAPPHIRE COBALT AUBERGINE TERRACOTTA MUSTARD BURNT KINGFISHER FISHER'.split(' '),OLMOD='LIGHT DARK MID MIDNIGHT NIGHT DUSTY SOFT PALE DEEP BRIGHT ICE ICY NAVY ROYAL SKY BABY HOT KING BURNT'.split(' ');
 function olColor(des){const T=String(des||'').toUpperCase().replace(/[^A-Z ]/g,' ').split(/\s+/).filter(Boolean),isC=t=>OLCLR.includes(t),isM=t=>OLMOD.includes(t);let i=T.length;while(i>0&&(isC(T[i-1])||(isM(T[i-1])&&i<T.length)))i--;let tail=T.slice(i);if(!tail.some(isC)){const k=T.findIndex(isC);if(k<0)return'';let a=k;while(a>0&&isM(T[a-1]))a--;tail=T.slice(a,k+1)}
  const out=[];tail.forEach(t=>{if(out[out.length-1]!==t)out.push(t)});const s=out.join(' ');const half=out.length%2===0&&out.slice(0,out.length/2).join(' ')===out.slice(out.length/2).join(' ')?out.slice(0,out.length/2).join(' '):s;return half.toLowerCase().replace(/\b\w/g,m=>m.toUpperCase())}
-const _bcPick81=bcPick;bcPick=function(id){_bcPick81(id);const c=bcState();if(c.ytm!==id)return;const L=(OL.data?OL.data.lines:[]).filter(o=>o.id===id);const cl=[...new Set(L.map(o=>olColor(o.des)).filter(Boolean))];if(cl.length){c.color=cl.join(', ');bcSave()}};
+/* 31 Dec 2026: the colour comes in bcPick itself (VERSION_NAME, else from the design name) */
 /* a proper handheld barcode scanner picture in place of the toy-gun emoji */
 const BC_SCN=`<svg class="bc-scn" viewBox="0 0 160 110" role="img" aria-label="USB barcode scanner"><defs><linearGradient id="bcsg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a4446"/><stop offset="1" stop-color="#1c2223"/></linearGradient></defs><g fill="none" stroke="#e53935" stroke-width="1.4" opacity=".75"><path d="M44 30 L4 16"/><path d="M44 34 L4 34"/><path d="M44 38 L4 52"/></g><path d="M42 22 q-2 0-2 3 v18 q0 3 2 3 l48 6 q8 1 12-4 l10-14 q3-5-3-8 l-12-5 q-4-2-9-2 z" fill="url(#bcsg)"/><rect x="38.5" y="23" width="5" height="22" rx="2" fill="#e53935"/><path d="M90 50 l14 46 q2 7 9 6 l10-2 q7-2 5-9 l-13-43 z" fill="url(#bcsg)"/><path d="M84 50 q2 12 10 16" stroke="#596466" stroke-width="5" fill="none" stroke-linecap="round"/><rect x="60" y="29" width="22" height="7" rx="3.5" fill="#596466"/><circle cx="96" cy="33" r="2.6" fill="#7ac943"/><path d="M128 100 q14 4 22-6" stroke="#2b2f30" stroke-width="2.6" fill="none"/></svg>`;
 const _bcV81=V.bc;V.bc=arg=>_bcV81(arg).replace("<div class=\"bc-big\">🔫</div>",`<div class="bc-big">${BC_SCN}</div>`).replace('<b>🔫 USB scanner ready','<b><span class="bc-scni">'+BC_SCN+'</span> USB scanner ready');
@@ -4140,9 +4167,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
 setInterval(()=>{if(SYNC.pending&&outOld()&&Date.now()-outOld()>36e5)paintSync()},6e4);
 
 /* ---------- 3. YTM: packing qty vs scanned so far ---------- */
-function bcYtmProg(ytm){if(!ytm||!OL.data)return null;const L=OL.data.lines.filter(o=>o.id===ytm);if(!L.length)return null;
- const R=INS.filter(i=>i.type==='BC'&&!i.deleted&&i.bc&&i.bc.ytm===ytm);
- return L.map(o=>{let sc=0;R.forEach(i=>i.items.forEach((it,k)=>{if((it.size||'')===(o.size||'')&&(it.id===o.id||it.id===ytm))sc+=csCount(i,k).ok}));const pk=+o.p||0,od=+o.q||0;return{size:o.size||o.des||'—',des:o.des,od,pk,sc,left:Math.max(0,(pk||od)-sc)}})}
+function bcYtmProg(ytm){if(!ytm||!OL.data)return null;const y=bcYn(ytm),L=bcMerge(bcYtmLines(y,false));if(!L.length)return null;const nd=new Set(L.map(x=>x.des)).size>1;
+ const R=INS.filter(i=>i.type==='BC'&&!i.deleted&&i.bc&&bcYn(i.bc.ytm)===y);
+ return L.map(o=>{let sc=0;R.forEach(i=>i.items.forEach((it,k)=>{if((it.size||'')===(o.size||'')&&(!nd||(it.des?it.des===o.des:(!it.color||it.color===o.des||String(it.color).includes(o.des)))))sc+=csCount(i,k).ok}));const pk=+o.p||0,od=+o.q||0;return{size:(o.size||o.des||'—')+(nd&&o.size?' · '+o.des:''),des:o.des,od,pk,sc,left:Math.max(0,(pk||od)-sc)}})}
 const bcYtmCard=(ytm,small)=>{const P=bcYtmProg(ytm);if(!P)return'';const f=n=>(+n||0).toLocaleString();
  return`<div class="card bc-ytm"><h3>${esc(ytm)} · remaining</h3><div class="scroll"><table><thead><tr><th>Size</th><th>Order</th><th>Packed</th><th>Scanned</th><th>Remaining</th></tr></thead><tbody>${P.map(x=>`<tr><td>${esc(x.size)}</td><td>${f(x.od)}</td><td>${f(x.pk)}</td><td><b>${f(x.sc)}</b></td><td class="${x.left?'bc-left':'bc-done'}">${x.left?f(x.left):'✓ Done'}</td></tr>`).join('')}</tbody></table></div><p class="muted bc-h">Packed = One Liner packing quantity. Scanned = all barcode reports of this YTM together.</p></div>`};
 const _bcSetup82=bcSetup;bcSetup=function(){const h=_bcSetup82(),c=bcState();return c.ytm?h+bcYtmCard(c.ytm):h};
@@ -5154,6 +5181,17 @@ a.dbk:hover{background:var(--skyt)}
 .bc-res button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .bc-res button span{font-size:12px;color:var(--mute)}.bc-res button:hover{border-color:var(--pass)}
 .bc-pick{background:var(--passt);color:var(--pass);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}
+.bc-mn{display:flex;flex-direction:column;gap:6px;width:100%;min-width:0}
+.bc-mnh{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.bc-mnh b{font-size:14px;color:var(--ink)}
+.bc-mnh small{font-size:12px;color:var(--mute)}
+.bc-mn dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
+.bc-mn dl div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
+.bc-mn dt{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);font-weight:600}
+.bc-mn dd{margin:0;font-size:13px;font-weight:600;color:var(--ink);overflow-wrap:anywhere;line-height:1.3}
+.bc-pk2{display:flex;flex-direction:column;gap:6px}
+.bc-shb{font-size:12.5px;align-self:flex-start}
+@media(max-width:560px){.bc-mn dl{grid-template-columns:1fr 1fr}}
 .lnk{border:0;background:none;color:var(--pass);text-decoration:underline;cursor:pointer;font:inherit;padding:0 4px}
 .bc-it{display:grid;grid-template-columns:1fr auto;gap:6px;border:1px solid var(--line);border-radius:11px;padding:9px;margin-bottom:8px;align-items:center}
 .bc-it .bc-itn{grid-column:1/2;display:flex;flex-direction:column}.bc-it .bc-x{grid-column:2;grid-row:1}

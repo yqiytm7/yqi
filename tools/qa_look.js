@@ -777,7 +777,7 @@ _yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
 const ciYq=q=>{const m=String(q||'').trim().match(/^(?:ytm\s*(?:no\.?|#)?\s*[:#.\-]?\s*)?(\d{3,7})$/i);return m?m[1]:''};
 function ciYL(con){const L=OL.data?OL.data.lines:[],fl=nxMyFl();const m=L.filter(o=>o.con===con&&(!fl||o.unit===fl));if(!m.length)return[];const yr=m.map(o=>o.yr).sort().pop();return m.filter(o=>o.yr===yr)}
 function ciYFail(con){const f=INS.filter(i=>!i.deleted&&i.status==='Completed'&&((i.cons||[]).includes(con)||(i.pos||[i.po]).some(p=>String(p||'').split('-').includes(con)))&&nxRes(i)==='Fail').sort((a,b)=>(b.done||0)-(a.done||0))[0];return f?insNo(f):''}
-function ciYApply(c,con){const all=ciYL(con);if(!all.length)return 0;const U={};all.forEach(o=>U[o.unit]=(U[o.unit]||0)+(+o.q||0));const units=Object.keys(U).sort((a,b)=>U[b]-U[a]),unit=units[0],ls=all.filter(o=>o.unit===unit),o=ls[0];
+function ciYApply(c,con){const all=ciYL(con);if(!all.length)return 0;const U={};all.forEach(o=>U[o.unit]=(U[o.unit]||0)+(+o.q||0));const units=Object.keys(U).sort((a,b)=>(!a)-(!b)||U[b]-U[a]),unit=units[0],ls=all.filter(o=>o.unit===unit),o=ls[0];
  const old=c.ytm0,A=old===con?(c.yA||{}):(c.yA||{});if(old&&old!==con)c.items=c.items.filter(x=>!(x.src==='ol'&&x.con===old));
  const put=(cur,set,k,v)=>{if(v==null||v==='')return;if(cur==null||String(cur).trim()===''||(A[k]!=null&&String(cur)===String(A[k])))set(v);A[k]=v};
  put(c.unit,v=>c.unit=v,'unit',unit);put(c.cust,v=>c.cust=v,'cust',o.cust);
