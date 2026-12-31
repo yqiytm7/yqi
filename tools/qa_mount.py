@@ -26,7 +26,7 @@ js = scripts[1]
 
 # ---------- specific changes (on the original text)
 js = must(js, "let TOKEN=localStorage.getItem('yqiTok')||''", "let TOKEN=_yqO.token||''")
-js = must(js, "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':String(a);", "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':a==='C'?'CORRECTED':String(a);")   # 31 Dec 2026: the answer "Corrected"
+js = must(js, "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':String(a);", "const ansTxt=(k,a)=>!a?'--':a==='Y'?'YES':a==='N'?'NO':a==='NA'?'N/A':a==='C'?'PWC':String(a);")   # 31 Dec 2026: the answer "PWC", Pass with correction
 # 22 Dec 2026: the QR page (qr.html) starts this with {pub: token}; the full report goes into this box, not over the whole page
 js = must(js, "const keep=[...document.body.querySelectorAll('style,link[rel=stylesheet]')],put=h=>{document.body.innerHTML=h;document.body.prepend(...keep)};", "const put=h=>{_yqR.innerHTML=h+'<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>'};")
 js = must(js, "localStorage.setItem('yqiTok',TOKEN)", "0")
