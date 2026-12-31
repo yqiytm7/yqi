@@ -1124,7 +1124,9 @@ async function yqPhD(x,k){try{const i=byId(decodeURIComponent((location.hash.mat
 addEventListener('hashchange',yqPhX);
 
 /* ===== 30 Dec 2026 (Hamza): only the owner corrects a mistake in a finished report. Result counted again, old and new values stay with the report ===== */
-const fxCan=i=>!!(i&&ME&&ME.own&&ME.role==='admin'&&!VAS&&i.status==='Completed'&&!i.deleted&&!['BC','AC'].includes(i.type));
+/* 31 Dec 2026: also Senior Managers the owner chose in People (ME.fix), never for their own inspection */
+const fxMe=i=>{const l=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' '),n=l(i.inspector);return !!n&&[ME.name,ME.yqn].some(x=>l(x)===n)};
+const fxCan=i=>!!(i&&ME&&(ME.own&&ME.role==='admin'||ME.fix===1&&!['customer','production','barcode'].includes(ME.role)&&!fxMe(i))&&!VAS&&i.status==='Completed'&&!i.deleted&&!['BC','AC'].includes(i.type));
 const fxCl=o=>JSON.parse(JSON.stringify(o==null?{}:o));
 const fxWhen=t=>new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const fxLn=i=>(i.fix||[]).length?`<p class="srm yqfxl"><b>Corrected</b> on ${fxWhen(i.fix[i.fix.length-1].at)} by Yunus Quality.</p>`:'';
@@ -1150,7 +1152,7 @@ function fxDiff(i,W){const A=i.data,B=W.J.data,ch=[],set={},n=evalIns(i).ms.samp
  if(t(A.remarks)!==t(B.remarks))add('remarks','Remarks',A.remarks,B.remarks);
  if(set.defs)set.defs={pack:B.defs.pack.map(({_o,...x})=>x),work:B.defs.work.map(({_o,...x})=>x)};return{ch,set}}
 const fxRes=(i,W)=>{const e=evalIns(W.J),r0=i.result||evalIns(i).overall,D=fxDiff(i,W),y=e.overall==='Fail'?whyOf(W.J,e):[];return`<div class="yqfr"><span>Result now <b class="${r0==='Pass'?'ok':'no'}">${esc(r0)}</b></span><span>After the correction <b class="${e.overall==='Pass'?'ok':'no'}">${e.overall}</b></span><span class="muted">${D.ch.length} change${D.ch.length===1?'':'s'}</span></div>${y.length?`<small class="muted">It fails because of: ${y.map(esc).join('; ')}</small>`:''}`};
-V.correct=id=>{const i=byId(decodeURIComponent(id||''));if(!i)return'<div class="card empty">Report not found. It may still be syncing.</div>';if(!fxCan(i))return'<div class="card empty">Only the owner can correct a finished report.</div>';
+V.correct=id=>{const i=byId(decodeURIComponent(id||''));if(!i)return'<div class="card empty">Report not found. It may still be syncing.</div>';if(!fxCan(i))return'<div class="card empty">You cannot correct this report.</div>';
  const W=fxW(i),J=W.J,D=J.data,ms=fxMs(i),n=evalIns(J).ms.sample,big=ms?fxBig(J):[],defs=['pack','work'].flatMap(k=>D.defs[k].map((x,q)=>[k,q,x])),st=wfSteps(i.type,i),o=S.fxo||(S.fxo={});
  const mc=it=>{const P=D.pom[it.id]||[],a=D.meas[it.id]||(D.meas[it.id]=[]),s=D.shr[it.id]||{},k=esc(it.id),wo=yqWashOk(i,it.id);return`<div class="yqfi">${(i.items||[]).length>1||it.size?`<h3>${esc([it.id,it.color,it.size].filter(Boolean).join(', '))}</h3>`:''}${+s.p>0||wo?`<div class="yqfs"><span>Shrinkage ${+s.p>0?`<b>${esc(s.p)}%, ${s.w==='before'?'before wash':'after wash'}</b>${wo===false?' <span class="pill p-amb">Not a wash article</span>':''}`:'none'}</span>${+s.p>0?`<button type="button" class="btn sm" data-fxs="${k}">Remove shrinkage</button>`:''}</div>`:''}
   ${P.map((p,x)=>`<div class="yqfp"><b>${esc(p[0])}</b><label>Actual size<input inputmode="decimal" data-fx="pom|${x}|1|${k}" value="${esc(p[1])}"></label><label>Tol ±<input inputmode="decimal" data-fx="pom|${x}|2|${k}" value="${esc(p[2])}"></label><div class="yqfv" role="group" aria-label="Differences, ${esc(p[0])}">${Array.from({length:n},(_,c)=>{const y=a[x*n+c]||(a[x*n+c]={v:'',t:p[2]});return`<label><small>${c+1}</small><input inputmode="decimal" class="${y.v===''||y.v==null?'':Math.abs(+y.v)>y.t?'out':'ok'}" data-fx="meas|${x*n+c}|${x}|${k}" value="${esc(y.v)}"></label>`}).join('')}</div></div>`).join('')}</div>`};
