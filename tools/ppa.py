@@ -319,12 +319,20 @@ class Job:
         today = p.strftime("%Y-%m-%d")
         mon = (p - timedelta(days=p.weekday())).strftime("%Y-%m-%d")
         G = {}
+        U = {}
         for d in self.db.collection("qi").where("ppQ", "==", True).limit(300).stream():
             x = d.to_dict() or {}
             x["_id"] = d.id
-            if x.get("type") != "ppa" or x.get("test") or x.get("sentAt"):
-                if x.get("sentAt"):
-                    d.reference.update({"ppQ": False})
+            if x.get("type") != "ppa" or x.get("test"):
+                continue
+            if x.get("sentAt"):
+                # designs added to a program that was already alerted: tell its manager about the new ones only
+                new = [(k, v) for k, v in (x.get("dz") or {}).items() if not (v or {}).get("nAt")]
+                uid = x.get("asgU") or self.uid(x.get("asg"))
+                if not x.get("ppU") or not new or not uid or x.get("st") == "no":
+                    d.reference.update({"ppQ": False, "ppU": False})
+                    continue
+                U.setdefault(uid, []).append((d.reference, x, new))
                 continue
             sf = str(x.get("sendFrom") or "")
             if sf > today:
@@ -339,6 +347,8 @@ class Job:
                 self.log["gaps"] += 1
                 continue
             G.setdefault(uid, []).append((d.reference, x))
+        if U:
+            self.auto_upd(S, U)
         if not G:
             return
         gid = self.group(S.get("grp") or "grp_qa_alerts", list(G.keys()), False)
@@ -355,11 +365,36 @@ class Job:
                 x["asgU"] = uid
                 pth = self.post(dmc, {"t": txt, "pp": self.card(x, uid)})
                 sends = (x.get("sends") or []) + [{"at": self.now, "to": name, "e": x.get("asg", ""), "sel": x.get("sel") or [k for k, _ in PPT], "auto": 1}]
-                ref.update({"ppQ": False, "st": "open", "ppOpen": True, "sentAt": self.now, "sentBy": "auto", "asgU": uid, "grp": gid, "msgs": [pth], "tS": x.get("t") or {}, "lastAt": self.now, "sends": sends[-20:], "gap": [], "ppSrv": self.now})
+                u = {"ppQ": False, "ppU": False, "st": "open", "ppOpen": True, "sentAt": self.now, "sentBy": "auto", "asgU": uid, "grp": gid, "msgs": [pth], "tS": x.get("t") or {}, "lastAt": self.now, "sends": sends[-20:], "gap": [], "ppSrv": self.now}
+                for k, v in (x.get("dz") or {}).items():
+                    if not (v or {}).get("nAt"):
+                        u["dz." + k + ".nAt"] = self.now
+                ref.update(u)
                 names.append(x.get("cust", "") + " · " + x.get("prog", ""))
                 self.log["new"] += 1
             self.post(gid, {"t": "🆕 Pre-production alert sent by YQI to " + (name or "the QA manager") + ": " + ", ".join(names[:12]) + (" and " + str(len(names) - 12) + " more" if len(names) > 12 else "")})
             self.push([uid], "🆕 Pre-production: " + (str(len(L)) + " programs" if len(L) > 1 else L[0][1].get("cust", "") + " · " + L[0][1].get("prog", "")), "Answer for the 4 inspections: I will do it, or Explain with the report number", dmc)
+
+    def auto_upd(self, S, U):
+        gid = self.group(S.get("grp") or "grp_qa_alerts", list(U.keys()), False)
+        for uid, L in U.items():
+            dmc = self.dm(uid)
+            name = L[0][1].get("asgName") or ""
+            first = name.split(" ")[0]
+            lines = []
+            for ref, x, new in L:
+                ds = sorted([(v or {}).get("d", "") for k, v in new])
+                lines.append("• " + x.get("cust", "") + " · " + x.get("prog", "") + ": " + ", ".join(ds[:15]) + (" and " + str(len(ds) - 15) + " more" if len(ds) > 15 else ""))
+            t = "➕ New designs were added in the One-liner to " + ("a program" if len(L) == 1 else str(len(L)) + " programs") + " you already have" + (", " + first if first else "") + ":\n" + "\n".join(lines) + "\nYour answers on the card stay as they are. If these designs need their own PP Meeting, Sample Evaluation, Assembly Changeover or 1st Bulk, answer again on the same card."
+            self.post(dmc, {"t": t})
+            for ref, x, new in L:
+                u = {"ppQ": False, "ppU": False, "lastAt": self.now, "ppSrv": self.now, "sends": ((x.get("sends") or []) + [{"at": self.now, "to": name, "e": x.get("asg", ""), "auto": 1, "upd": [(v or {}).get("d", "") for k, v in new][:30]}])[-20:]}
+                for k, v in new:
+                    u["dz." + k + ".nAt"] = self.now
+                ref.update(u)
+                self.log["upd"] = self.log.get("upd", 0) + 1
+            self.post(gid, {"t": "➕ New designs sent by YQI to " + (name or "the QA manager") + ": " + ", ".join(x.get("cust", "") + " · " + x.get("prog", "") + " (" + str(len(new)) + ")" for ref, x, new in L[:12])})
+            self.push([uid], "➕ New designs in your pre-production programs", str(sum(len(n) for r, x, n in L)) + " new design(s) added in the One-liner", dmc)
 
     # ---------- the run ----------
     def run(self):
