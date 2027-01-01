@@ -38,7 +38,7 @@ function mtGo(v){if(!G3||!G3.mx||!mtOn())return 0;TOUR=null;bfOff(1);jrOff(1);zC
 /* the row in "Needs a look" */
 const mtBtn=()=>mtOn()&&MT.H.length?`<button data-mh class="mhb"><i></i><span><b>${MT.H.length} order${MT.H.length>1?'s':''} on hold</b><small>Quality Metro, ${MT.hd.filter(l=>l.length).length} stations</small></span><em>Show</em></button>`:'';
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;const d=b.dataset;
- if(d.my)mtGo({k:'y',y:d.my});else if(d.ms!=null)mtGo({k:'s',i:+d.ms});else if('mh'in d)mtGo({k:'h'});else if('mx'in d)mtOff();else if('mm'in d){MV.n=(MV.n||8)+20;qpR(1)}
+ /* fr: the list it was opened from; Back returns there */const fr=MV?MV.k==='y'?MV.fr:MV:null;if(d.my)mtGo({k:'y',y:d.my,fr});else if(d.ms!=null)mtGo({k:'s',i:+d.ms,fr:MV&&MV.k==='h'?MV:fr&&fr.fr||null});else if('mh'in d)mtGo({k:'h'});else if('mx'in d)mtOff();else if('mm'in d){MV.n=(MV.n||8)+20;qpR(1)}
  else if('mr'in d){if(MV)G3.mx.show(MV)}else if('mj'in d){const y=MV.y;mtOff(1);jrOpen(y)}else if(d.mq!=null&&MV&&MV.k==='y'&&YB.qm)YB.qm(MV.y,d.mq===''?null:MT.st[+d.mq][0]);else if(d.rsw==='mt'){lsS('yqfp_mt',RQ.mt);if(!RQ.mt)mtOff(1);if(G3)G3.focus(Z,1,FLR);sdK='';sdH()}});
 
 /* ---------- the 3D part: viaduct, twelve stations, signals and trains ---------- */

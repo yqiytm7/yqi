@@ -706,7 +706,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 const full=()=>{try{const D=parent.document,el=frameElement;D.fullscreenElement?D.exitFullscreen():el.requestFullscreen().catch(()=>{})}catch(e){}};
 $('tr').oninput=e=>{PLAY=0;T=+e.target.value;live=T>=NOW;draw()};$('dl').onclose=()=>{if(Z!=null&&RM&&G3&&!TOUR)G3.lf(FLR)};
 /* the phone's back button: one step back inside the map; false = nothing left, YQI closes the map */
-window.mapBack=()=>{if(BRF){bfOff();return true}if($('dl').open){$('dl').close();return true}if(DFC){zCard(null);return true}if(JR){jrOff();return true}if(MV){mtOff();return true}if(FLY){G3.land();return true}if(WALK){G3.endWalk();return true}if(RQ.mill){RQ.mill=0;G3.focus(null);return true}if(Z!=null){FLR!=null&&B[Z][2].length>1?G3.focus(Z):G3.focus(null);return true}return false};
+window.mapBack=()=>{if(BRF){bfOff();return true}if($('dl').open){$('dl').close();return true}if(DFC){zCard(null);return true}if(JR){jrOff();return true}if(MV){MV.fr?mtGo(MV.fr):mtOff();return true}if(FLY){G3.land();return true}if(WALK){G3.endWalk();return true}if(RQ.mill){RQ.mill=0;G3.focus(null);return true}if(Z!=null){FLR!=null&&B[Z][2].length>1?G3.focus(Z):G3.focus(null);return true}return false};
 /* new inspections came into YQI while the map is open */
 /* for a check of the speed: realistic on, kind of graphics card, milliseconds of a frame */
 window.mapInfo=()=>({real:PHO.on,card:PHO.k,ms:G3?G3.nfo()[2]:0,step:PHO.slow});

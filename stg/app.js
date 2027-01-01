@@ -87,7 +87,7 @@ window.YQBACK = (function(){
   window.addEventListener("popstate", function(){ var x = st.pop();
     if(purging){ if(st.length && st[st.length - 1].dead){ try{ history.back(); }catch(e){} } else purging = false; return; }
     if(!x) return; if(x.dead){ if(st.length) try{ history.back(); }catch(e){} return; }
-    inBack = true; try{ x.f(); }catch(e){} inBack = false; });
+    inBack = true; var r; try{ r = x.f(); }catch(e){} inBack = false; if(r === -1 && st.length) try{ history.back(); }catch(e){} }); // -1: the window of this step is already closed, so the same press goes on to the step before
   var g = function(){ if(!pend.length) return; var p = pend; pend = []; p.forEach(function(x){ push(x.f, x.t); }); };
   window.addEventListener("click", g, true); window.addEventListener("touchend", g, true);
   return {push: push, onGesture: function(fn, tag){ pend.push({f: fn, t: tag}); }, back: function(){ if(st.length){ try{ history.back(); }catch(e){} return true; } return false; },
@@ -2260,7 +2260,7 @@ function yqFocKey(root){ try{ var a = document.activeElement; if(!a || !root || 
 function yqFocBack(root, k){ if(!k || !root) return; try{ var n = root.querySelector(k.q); if(!n || n === document.activeElement) return; n.focus({preventScroll: true}); if(k.s != null) try{ n.setSelectionRange(k.s, k.e); }catch(e){} }catch(e){} }
 function yqSheet(title, body, wide){ try{ var sm = $("yqSm"); if(sm && sm.classList.contains("on")){ if(sm.__close) sm.__close(); else sm.classList.remove("on"); } }catch(e){} var o = document.getElementById("yqSh"); if(!document.getElementById("yqShCss")){ var st = document.createElement("style"); st.id = "yqShCss"; st.textContent = SHCSS; document.head.appendChild(st); } if(o) o.remove(); o = document.createElement("div"); o.id = "yqSh"; if(yqDarkNow()) o.className = "dk";
   o.innerHTML = '<div class="ycpBar"><button class="ycpX" aria-label="Back">‹</button><span class="ycpLg">' + LOGO_Q + '</span><b>' + esc(title) + '</b></div><div class="ycpBody">' + body + '</div>'; document.body.appendChild(o);
-  var close = function(){ o.remove(); }; o.querySelector(".ycpX").onclick = function(){ if(window.YQBACK) YQBACK.back(); else close(); }; if(window.YQBACK) YQBACK.push(function(){ if(document.getElementById("yqSh") === o){ close(); return true; } return false; }); return o; }
+  var close = function(){ o.remove(); }; o.querySelector(".ycpX").onclick = function(){ if(window.YQBACK) YQBACK.back(); else close(); }; if(window.YQBACK) YQBACK.push(function(){ if(document.getElementById("yqSh") === o){ close(); return true; } return o.isConnected ? false : -1; }); return o; }
 
 // ---------- CAPA tracker: complaint → root cause → action → closed ----------
 var CAPA = null;
@@ -3097,7 +3097,7 @@ function qiPdf(x, U){ var doc = '<!doctype html><html><head><meta charset="utf-8
 
 // ---------- booking → number → line manager assigns → inspector fills ----------
 // one back = one step: every screen opened forward adds one step; screens shown by "back" or re-drawn (tabs, filters) do not add steps
-function sheetStep(o, fn){ try{ if(YQBACK.busy && YQBACK.busy()) return; var key = String(fn), w = function(){ if(document.getElementById("yqSh") === o){ fn(); return true; } return false; }, t = YQBACK.top && YQBACK.top(); if(t && t.t === "qi" && t.k === key){ t.f = w; return; } YQBACK.push(w, "qi", key); }catch(e){} }
+function sheetStep(o, fn){ try{ if(YQBACK.busy && YQBACK.busy()) return; var key = String(fn), w = function(){ if(document.getElementById("yqSh") === o){ fn(); return true; } return o && o.isConnected ? false : -1; }, t = YQBACK.top && YQBACK.top(); if(t && t.t === "qi" && t.k === key){ t.f = w; return; } YQBACK.push(w, "qi", key); }catch(e){} }
 function sheetTop(){ try{ YQBACK.killTag("qi"); YQBACK.purge(); }catch(e){} }
 function qiNo(id, date){ var d = String(date || ymd(new Date())).replace(/-/g, "").slice(2); return "QI-" + d + "-" + String(id || "").slice(-4).toUpperCase(); }
 function qiStaff(duty){ var P = (window.YQCHAT && YQCHAT.people) ? YQCHAT.people() : {}, L0 = Object.keys(P).map(function(u){ var p = P[u]; return {u: u, name: p.name || p.email, email: String(p.email || "").toLowerCase(), dept: p.dept || ""}; }).filter(function(p){ return p.email; }); var seen = {}; L0.forEach(function(p){ seen[p.email] = 1; }); Object.keys(LEVELS.m || {}).concat(Object.keys(LEVELS.du || {}), [EMAIL]).forEach(function(e){ e = String(e || "").toLowerCase(); if(e && !seen[e]){ seen[e] = 1; L0.push({u: e, name: e.split("@")[0], email: e, dept: ""}); } }); return L0.filter(function(p){ return lvOf(p.email) !== "guest" && (!duty || hasDuty(duty, p.email)); }).sort(function(a, b){ return a.name.localeCompare(b.name); }); }
@@ -9302,7 +9302,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-102208", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-103926", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
