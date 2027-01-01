@@ -1692,7 +1692,7 @@ function fmPack(){ if(FMPK !== undefined) return Promise.resolve(FMPK); if(!FS) 
   // the kept copy first; the newest one is read behind it and is there at the next opening
   var g = ref.get({source: "cache"}).then(function(d){ if(!d.exists) throw 0; var v = rd(d); ref.get().then(rd).catch(function(){}); return v; }).catch(function(){ return ref.get().then(rd).catch(function(){ return null; }); }); return Promise.race([g, new Promise(function(ok){ setTimeout(function(){ ok(null); }, 4000); })]); }
 // ---- the map opens at once: a still picture of the realistic map (the one of this computer, else the general one) stands there until the real one is drawn; its files are fetched quietly while Home is open
-function fmReal(){ var v = null; try{ v = JSON.parse(localStorage.getItem("yqfp_ph")); }catch(e){} return innerWidth > 899 && v !== 0 && v !== 3 && localStorage.getItem("yqfp_rl") !== "0" && !(navigator.connection && navigator.connection.saveData); }
+function fmReal(){ var v = null; try{ v = JSON.parse(localStorage.getItem("yqfp_ph")); }catch(e){} return innerWidth > 899 && (v === 1 || v !== 0 && v !== 3 && localStorage.getItem("yqfp_rl") !== "0" && !(navigator.connection && navigator.connection.saveData)); }
 function fmPoster(L){ if(!L || !fmReal() || !FMWARM.ok && !window.caches) return; var put = function(u, rv){ if(!L.isConnected || L.querySelector(".ps")) return; var i = new Image(); i.className = "ps"; i.alt = ""; i.onload = function(){ if(L.isConnected){ L.insertBefore(i, L.firstChild); L.classList.add("p"); } if(rv) setTimeout(function(){ URL.revokeObjectURL(u); }, 3000); }; i.src = u; };
   var def = function(){ put((/staging/.test(location.pathname) ? "stg/" : "") + "yqi-mill-real.webp"); }; try{ caches.open("yqi-map-pic").then(function(c){ return c.match("/map-pic"); }).then(function(r){ if(!r) return def(); var z = (r.headers.get("x-size") || "").split("x"), a = z[0] / z[1], b = innerWidth / innerHeight; if(!(Math.abs(a - b) < .12)) return def(); return r.blob().then(function(b2){ put(URL.createObjectURL(b2), 1); }); }).catch(def); }catch(e){ def(); } }
 function fmPicSave(b){ try{ caches.open("yqi-map-pic").then(function(c){ return c.put("/map-pic", new Response(b, {headers: {"content-type": "image/webp", "x-size": innerWidth + "x" + innerHeight}})); }).then(function(){ localStorage.setItem("yqi_mappic", innerWidth + "x" + innerHeight + " " + Date.now()); }).catch(function(){}); }catch(e){} }
@@ -9327,7 +9327,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-140225", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-140604", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
