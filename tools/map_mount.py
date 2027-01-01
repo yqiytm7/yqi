@@ -14,7 +14,7 @@ assert "function metro3" in js and "function photoWorld" in js
 boot = """(function(){var L=%s,H=['https://cdn.jsdelivr.net/npm/three@0.147.0/','https://unpkg.com/three@0.147.0/'],M=function(){
 %s
 };
-var bad=function(){document.getElementById('ldg').textContent='The 3D map needs internet the first time. Check it and open the map again.';parent.__YQMAP.up()},one=function(i,h){if(i>=L.length){try{M()}catch(e){console.error(e);document.getElementById('ldg').textContent='The map could not start: '+e.message;parent.__YQMAP.up(e)}return}var s=document.createElement('script');s.src=H[h]+L[i];s.onload=function(){one(i+1,h)};s.onerror=function(){h+1<H.length?one(i,h+1):bad()};document.head.appendChild(s)};one(0,0)})();""" % (json.dumps(LIBS), js)
+var bad=function(){document.getElementById('ldg').textContent='The 3D map needs internet the first time. Check it and open the map again.';parent.__YQMAP.up()},all=function(h){var n=L.length,er=0;L.forEach(function(x){var s=document.createElement('script');s.src=H[h]+x;s.async=false;s.onload=function(){if(er||--n)return;try{M()}catch(e){console.error(e);document.getElementById('ldg').textContent='The map could not start: '+e.message;parent.__YQMAP.up(e)}};s.onerror=function(){if(er)return;er=1;h+1<H.length?all(h+1):bad()};document.head.appendChild(s)})};all(0)})();""" % (json.dumps(LIBS), js)
 assert "</script" not in boot
 page = R("map.html").replace("@@CSS@@", R("map.css") + R("metro.css")).replace("@@JS@@", boot)
 out = "// built by tools/map_mount.py from tools/map_src: do not edit here\nwindow.YQMAP_SRC=" + json.dumps(page, ensure_ascii=True).replace("</", "<\\/") + ";\n"
