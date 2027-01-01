@@ -13,14 +13,14 @@ const photoLoad=async(R,LITE,pr)=>{const u=f=>PHB+f+'?v='+PHV,get=async f=>{cons
 function photoWorld(R,J,bin,TT,LITE){
 const X=X3,PI=Math.PI,KB=J.kb,KM={},FAR=/^(h\d|o\d|w[A-D]|mosq|contL|tree\dL|palm\dL|rick)/,sc=new X.Scene(),cam=new X.PerspectiveCamera(30,1,2,6000);sc.matrixAutoUpdate=false;cam.matrixAutoUpdate=false;
 /* what the picture costs: easy = fewer looks for shadow and mirror, nm = fine relief of the surfaces */
-const QL=LITE?{easy:1,nm:0,thin:3}:{easy:0,nm:1,thin:1};
+const QL=LITE?{easy:1,nm:0,thin:5}:{easy:0,nm:1,thin:1};
 const SUN=new X.Vector3(...J.dir),BT={value:Array.from({length:20},()=>new X.Vector4(0,1,0,0))},FC={value:Array.from({length:72},()=>new X.Vector3())};
 /* the board picture is redrawn for the names of YQI's stops and for the order on the train */
 const SC=document.createElement('canvas');SC.width=SC.height=2048;const SX=SC.getContext('2d');{const i=TT.sign.image;SX.save();SX.translate(0,2048);SX.scale(1,-1);SX.drawImage(i,0,0,2048,2048);SX.restore()}const ST3=new X.CanvasTexture(SC);ST3.anisotropy=8;TT.sign=ST3;
 const text=(k,t,bg,fg,num)=>{const r=J.sr[k];if(!r)return;const x=r[0]*2048,y=(1-r[3])*2048,w=(r[2]-r[0])*2048,h=(r[3]-r[1])*2048;SX.fillStyle=bg;SX.fillRect(x-2,y-2,w+4,h+4);let X0=x+w/2;SX.textBaseline='middle';SX.textAlign='center';const ft=f=>`800 ${f}px "Inter Tight",Inter,Arial,sans-serif`;if(num){SX.fillStyle='#fff';SX.beginPath();SX.arc(x+h*.52,y+h*.5,h*.34,0,7);SX.fill();SX.fillStyle=bg;SX.font=ft(h*.42);SX.fillText(num,x+h*.52,y+h*.53);SX.textAlign='left';X0=x+h*1.1}let f=h*.6;SX.font=ft(f);const m=x+w-(num?X0:x)-h*.3;while(SX.measureText(t).width>m&&f>8){f-=1;SX.font=ft(f)}SX.fillStyle=fg;SX.fillText(t,X0,y+h*.53);ST3.needsUpdate=true};
 const tex=n=>{if(!TT[n])throw Error('picture '+n);return TT[n]};
 /* ---- shadows: the mill (sharp), the town (wide), and what moves ---- */
-const DV='#ifdef USE_INSTANCING\n#define IM instanceMatrix\n#else\n#define IM mat4(1.)\n#endif\n',dep=new X.ShaderMaterial({side:X.DoubleSide,uniforms:{bt:BT},vertexShader:DV+'attribute float aI;uniform vec4 bt[20];vec3 mvb(vec3 p){vec4 b=bt[int(aI+.5)];p.y=.16+(p.y-.16)*b.y;p.xz+=b.xz;if(b.y<.02)p.y=-90.;return p;}\nvarying float z;void main(){gl_Position=projectionMatrix*viewMatrix*modelMatrix*IM*vec4(mvb(position),1.);z=gl_Position.z*.5+.5;}',fragmentShader:'varying float z;void main(){vec4 e=fract(vec4(1.,255.,65025.,16581375.)*min(z,.99999));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=e;}'});
+const DV='#ifdef USE_INSTANCING\n#define IM instanceMatrix\n#else\n#define IM mat4(1.)\n#endif\n',dep=new X.ShaderMaterial({side:X.DoubleSide,uniforms:{bt:BT},vertexShader:DV+'attribute float aI;uniform vec4 bt[20];vec3 mvb(vec3 p){vec4 b=bt[int(aI+.5)];p.y=.16+(p.y-.16)*b.y;p.xz+=b.xz;if(b.y<.02)p.y=-90.;return p;}\nvarying float z;void main(){gl_Position=projectionMatrix*(viewMatrix*(IM*vec4(mvb(position),1.)));z=gl_Position.z*.5+.5;}',fragmentShader:'varying float z;void main(){vec4 e=fract(vec4(1.,255.,65025.,16581375.)*min(z,.99999));e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.);gl_FragColor=e;}'});
 const smap=(n,w,h)=>{const c=new X.OrthographicCamera(-w,w,h,-h,10,3200),t=new X.WebGLRenderTarget(n,n,{minFilter:X.NearestFilter,magFilter:X.NearestFilter,generateMipmaps:false});return{c,t,m:new X.Matrix4(),n,aim(x,y,z){c.position.set(x,y,z).addScaledVector(SUN,1500);c.up.set(0,1,0);c.lookAt(x,y,z);c.updateMatrixWorld();this.m.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse)}}};
 const S0=smap((LITE?2048:4096),232,150),S1=smap(LITE?1024:2048,1000,620),S2=smap(LITE?1024:2048,60,44);S0.aim(28,0,5);S1.aim(28,0,0);S2.aim(0,0,0);
 /* ---- the surfaces ---- */
@@ -52,11 +52,11 @@ p0.y=.16+(p0.y-.16)*b0.y;p0.xz+=b0.xz;if(b0.y<.02)p0.y=-90.;
 #ifdef WIN
 float fl=floor((position.y-.16)/4.6+.001);if(bi>0&&bi<18&&fl>=0.&&fl<4.)vG=fc[(bi-1)*4+int(fl)];
 #endif
-vec4 w=modelMatrix*IM*vec4(p0,1.);vP=w.xyz;vN=mat3(modelMatrix)*mat3(IM)*normal;vU=uv;vH=position.y;vC=pow(aC.rgb*1.2,vec3(2.2));vB=pow(aB.rgb,vec3(2.2))*2.;vL=aL;vA=1.;
+vec4 w=IM*vec4(p0,1.);vP=w.xyz;vN=mat3(IM)*normal;vU=uv;vH=position.y;vC=aC.rgb*1.2;vC*=vC*(.72+.28*vC);vB=aB.rgb;vB*=vB*(.72+.28*vB)*2.;vL=aL;vA=1.;
 #ifdef USE_INSTANCING
 vC*=iC.rgb;vA=iC.a;
 #endif
-gl_Position=projectionMatrix*viewMatrix*w;}`;
+gl_Position=projectionMatrix*(viewMatrix*w);}`;
 const FS=`${COM}
 uniform sampler2D map,nm,lm,s0,s1,s2;uniform vec3 sh[9],sn;uniform mat4 m0,m1,m2;uniform vec4 pr;uniform vec2 far;uniform float tm;
 varying vec3 vP,vN,vC,vB,vG;varying vec2 vU,vL;varying float vA,vH,vI;
@@ -156,9 +156,9 @@ const GEO={},geo=n=>{if(GEO[n])return GEO[n];const h=J.obj[n],b=new X.BufferGeom
 const part=(n,g)=>{const s=geo(n),b=new X.BufferGeometry();for(const k in s.attributes)b.setAttribute(k,s.attributes[k]);b.setIndex(s.index);b.setDrawRange(g[1],g[2]);return b},SH=new Set(),NOSH={clear:1};
 const inst=(n,A,scn=sc)=>{const h=J.obj[n];if(!h||!A.length)return[];const N=A.length/8,mx=new Float32Array(N*16),cl=new Float32Array(N*4),M4=new X.Matrix4(),q=new X.Quaternion(),Y=new X.Vector3(0,1,0),p=new X.Vector3(),s=new X.Vector3();
  for(let i=0;i<N;i++){const a=A.subarray?A.subarray(i*8,i*8+8):A.slice(i*8,i*8+8);M4.compose(p.set(a[0],a[1],a[2]),q.setFromAxisAngle(Y,a[3]),s.setScalar(a[4])).toArray(mx,i*16);const ps=/^p\d/.test(n)&&a[5]<.9;cl.set(ps?[1,1,1,a[5]]:[Math.pow(Math.max(a[5],0),2.2),Math.pow(Math.max(a[6],0),2.2),Math.pow(Math.max(a[7],0),2.2),1],i*4)}
- return h.g.map(g=>{const b=part(n,g),m=new X.InstancedMesh(b,mat(g[0],1),N);m.instanceMatrix=new X.InstancedBufferAttribute(mx,16);b.setAttribute('iC',new X.InstancedBufferAttribute(cl,4));m.frustumCulled=false;m.matrixAutoUpdate=false;m.userData={n,sh:!NOSH[g[0]],far:FAR.test(n)?1:0};scn.add(m);if(KB[n]||/^p\d/.test(n)&&scn===sc)(KM[n]=KM[n]||[]).push(m);return m})};
-const mill=J.obj.mill.g.map(g=>{const m=new X.Mesh(part('mill',g),mat(g[0],0));m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=g[0]==='clear'?5:0;m.userData={n:'mill',sh:!NOSH[g[0]]};sc.add(m);return m});
-const DROP=LITE?{palm1:'palm1M',palm2:'palm2M',tree1:'tree1L',tree2:'tree2L',p0:'p0L',p1:'p1L',p2:'p2L',p3:'p3L',p4:'p4L',p5:'p5L',h0:'h0L',h1:'h1L',h2:'h2L',h3:'h3L',h4:'h4L',h5:'h5L',cont:'contL'}:{};
+ return h.g.filter(g=>!(LITE&&(/^o\d/.test(n)&&/conc|paint/.test(g[0])||/^w[A-D]/.test(n)&&g[0]==='metal'))).map(g=>{const b=part(n,g),m=new X.InstancedMesh(b,mat(g[0],1),N);m.instanceMatrix=new X.InstancedBufferAttribute(mx,16);b.setAttribute('iC',new X.InstancedBufferAttribute(cl,4));m.frustumCulled=false;m.matrixAutoUpdate=false;m.userData={n,m:g[0],sh:!NOSH[g[0]],far:FAR.test(n)?1:0};scn.add(m);if(KB[n]||/^p\d/.test(n)&&scn===sc)(KM[n]=KM[n]||[]).push(m);return m})};
+const mill=J.obj.mill.g.map(g=>{const m=new X.Mesh(part('mill',g),mat(g[0],0));m.frustumCulled=false;m.matrixAutoUpdate=false;m.renderOrder=g[0]==='clear'?5:0;m.userData={n:'mill',m:g[0],sh:!NOSH[g[0]]};sc.add(m);return m});
+const DROP=LITE?{palm1:'palm1L',palm2:'palm2L',tree1:'tree1L',tree2:'tree2L',p0:'p0L',p1:'p1L',p2:'p2L',p3:'p3L',p4:'p4L',p5:'p5L',h0:'h0L',h1:'h1L',h2:'h2L',h3:'h3L',h4:'h4L',h5:'h5L',cont:'contL'}:{};
 const arr=n=>new Float32Array(bin,J.kit[n].o,J.kit[n].n*8);/* lighter mode: fewer plants far off */
 const thin=(a,k)=>{const q=[];for(let i=0;i<a.length;i+=8)if((i/8)%k===0)q.push(...a.subarray(i,i+8));return new Float32Array(q)};
 for(const n in J.kit)if(n!=='T'){const a=arr(n);inst(DROP[n]||n,LITE&&/^(tree\dL|bush|palm2L)$/.test(n)?thin(a,n==='bush'?4:QL.thin):a)}
@@ -197,7 +197,7 @@ const WT=[['truck1',3,[0,2,4]],['truck2',2,[1,3]]].map(([n,c,ix])=>({ix,M:inst(n
 [cabM,midM,dorM].flat().forEach(m=>{m.userData.mv=1});
 /* ---- shadow pictures ---- */
 const SV=[];sc.traverse(m=>{if(m.isMesh)SV.push(m)});const shoot=(S,pick)=>{const vis=SV.map(m=>m.visible),c=R.getClearColor(new X.Color()).clone(),a=R.getClearAlpha(),ac=R.autoClear;SV.forEach(m=>{m.visible=m.visible&&!!m.userData.sh&&pick(m)});sc.overrideMaterial=dep;R.autoClear=false;R.setClearColor(0xffffff,1);R.setRenderTarget(S.t);R.clear();R.render(sc,S.c);R.setRenderTarget(null);R.setClearColor(c,a);R.autoClear=ac;sc.overrideMaterial=null;SV.forEach((m,i)=>{m.visible=vis[i]})};
-const big=/^(wA|wB|wC|wD|o\d|h\d|mosq|tree|palm|cont|mill)/,farM=SV.filter(m=>m.userData.far);let first=1,still=0,hk='',rk='',t2=0,farOn=1;
+const big=/^(wA|wB|wC|wD|o\d|h\d|mosq|tree|palm|cont|mill)/,farM=SV.filter(m=>m.userData.far),fineM=SV.filter(m=>!m.userData.far&&!m.userData.mv&&/^(mill|chill|vent|ac|solar|lamp)$/.test(m.userData.n)&&m.userData.m==='metal');let first=1,still=0,hk='',rk='',t2=0,farOn=1;
 const day=U.sun.value.clone(),moon=new X.Vector3(.16,.23,.42),v3=new X.Vector3(),v4=new X.Vector3();
 /* does the picture reach the land outside the wall? */
 const sees=()=>{for(const[x,y]of[[-1,1],[1,1],[-1,-1],[1,-1]]){v3.set(x,y,.5).unproject(cam).sub(cam.position);if(v3.y>-.02)return 1;const k=-cam.position.y/v3.y,a=cam.position.x+v3.x*k,b=cam.position.z+v3.z*k;if(a<-150||a>204||b<-160||b>152)return 1}return 0};
@@ -207,7 +207,7 @@ const step=q=>{const c=q.cam;cam.fov=c.fov;cam.aspect=c.aspect;cam.near=c.near*1
  let mvd=0;q.b.forEach((b,i)=>{const v=BT.value[i+1];if(Math.abs(v.x-b[0])+Math.abs(v.z-b[2])>.01||Math.abs(v.y-b[1])>.004){const o=v.y<.5,x=v.x,z=v.z;v.set(b[0],b[1],b[2],0);mvd=1;if(o!==v.y<.5||Math.abs(x-v.x)+Math.abs(z-v.z)>.01)kit(i)}});{const v=BT.value[18],y=q.line?1:0;if(v.y!==y){v.y=y;mvd=1;kit(17)}}
  const H=q.run?q.held:[],h=H.join();if(h!==hk||first){hk=h;H.forEach((h2,i)=>train(i+1,J.SS[h2],10.1,0));const t=1+H.length;cabM.forEach(m=>{m.count=t*2});midM.forEach(m=>{m.count=t});dorM.forEach(m=>{m.count=t*36});mvd=1}const r=q.red.join();if(r!==rk){rk=r;RED=q.red;lamps()}LG.visible=GW.visible=!!q.line;if(q.run)train(0,q.s,0,q.op);else noTrain(0);
  drive(q.dt);WT.forEach(w=>w.M.forEach(m=>{w.ix.forEach((t,i)=>{const p=q.trucks[t];m4.compose(v1.set(p[0]*1.6,0,p[1]*1.6),qa.setFromAxisAngle(UP,p[2]),v2);m.setMatrixAt(i,m4)});m.instanceMatrix.needsUpdate=true}));
- farOn=q.close?sees():1;farM.forEach(m=>{m.visible=!!farOn});
+ farOn=q.close?sees():1;farM.forEach(m=>{m.visible=!!farOn});if(QL.easy){const k=cam.position.y<150;fineM.forEach(m=>{m.visible=k})}
  if(mvd)still=first?0:performance.now();if(first||still&&performance.now()-still>260){farM.forEach(m=>{m.visible=true});still=0;noTrain(0);shoot(S0,m=>(!m.userData.mv||/cab|mid/.test(m.userData.n))&&!/L$/.test(m.userData.n));if(first)shoot(S1,m=>!m.userData.mv&&big.test(m.userData.n));if(q.run)train(0,q.s,0,q.op);first=0;farM.forEach(m=>{m.visible=!!farOn})}
  if(q.run){const w=way(q.s);S2.aim(w[0],J.DK,w[1]);shoot(S2,m=>/^(cab|mid)$/.test(m.userData.n))}else S2.aim(0,-9000,0)};
 const draw=lin=>{U.lo.value=lin?U.ex.value*lin:0;R.render(sc,cam)};
