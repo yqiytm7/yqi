@@ -74,6 +74,36 @@ def place(x):
     return " · ".join([z for z in p if z])
 
 
+# 1 Jan 2027: the QA manager is not in YQI (or Deputation names nobody): the app queues the alert for the senior above him, x["sub"] = {n: the manager's name or ""}
+def sub_of(x):
+    s = x.get("sub")
+    return {"n": str(s.get("n") or "")} if isinstance(s, dict) else None
+
+
+def sub_note(x):
+    s = sub_of(x)
+    if not s:
+        return ""
+    return "In place of " + s["n"] + ", who is not in the YQI app" if s["n"] else "No QA manager is set for this customer, so it comes to you"
+
+
+def to_txt(x, d="the QA manager"):
+    """who it went to, and in whose place"""
+    s = sub_of(x)
+    return (x.get("asgName") or d) + ((" (in place of " + s["n"] + ", no YQI account)" if s["n"] else " (no QA manager in Deputation)") if s else "")
+
+
+def sub_txt(n, L):
+    """the separate message for the senior, before the cards of one missing person (n = "": customers without a QA manager)"""
+    k = len(L)
+    it, card, ur = ("this pre-production alert comes", "the card", "is ka") if k == 1 else ("these " + str(k) + " pre-production alerts come", "each card", "in ka")
+    how = "I will do it, or Explain (done in another app: report number and the report PDF)."
+    pr = "\n".join("• " + x.get("cust", "") + " · " + x.get("prog", "") for _, x in L[:15]) + ("\n• and " + str(k - 15) + " more" if k > 15 else "")
+    if n:
+        return "⚠️ Your person " + n + " is not available in the YQI app (no account yet), so " + it + " to you:\n" + pr + "\nPlease answer " + card + " below in place of " + n + ": " + how + "\nAap ka banda " + n + " YQI app mein available nahin hai, is liye " + ur + " jawab aap dein."
+    return "⚠️ No QA manager is available in the YQI app for " + ("this customer" if k == 1 else "these customers") + ", so " + it + " to you:\n" + pr + "\nPlease answer " + card + " below, or tell us who the QA manager is: " + how + "\n" + ("Is customer" if k == 1 else "In customers") + " ka QA manager YQI app mein available nahin hai, is liye " + ur + " jawab aap dein."
+
+
 def working_days(a_ms, b_ms):
     """working days (Sunday not) after day a up to and including day b"""
     a = datetime.fromtimestamp(a_ms / 1000, PKT).date()
@@ -187,7 +217,7 @@ class Job:
 
     # ---------- 1. a new alert ----------
     def card(self, x, uid):
-        return {"id": x["_id"], "u": uid, "cust": x.get("cust", ""), "prog": x.get("prog", ""), "ty": x.get("ty", "N"), "pl": place(x), "insp": x.get("insp", ""), "t": x.get("t") or {}, "sel": x.get("sel") or [k for k, _ in PPT], "lv": x.get("lv") or 0, "test": bool(x.get("test"))}
+        return {"id": x["_id"], "u": uid, "cust": x.get("cust", ""), "prog": x.get("prog", ""), "ty": x.get("ty", "N"), "pl": place(x), "insp": x.get("insp", ""), "t": x.get("t") or {}, "sel": x.get("sel") or [k for k, _ in PPT], "lv": x.get("lv") or 0, "test": bool(x.get("test")), **({"note": " · ".join([z for z in (sub_note(x), str(x.get("note") or "")) if z])} if sub_of(x) else {})}
 
     def send_new(self, ref, x, S):
         test = bool(x.get("test"))
@@ -245,6 +275,14 @@ class Job:
         if not top.get("n") and ch:
             top = ch[-1]
         L, seen = [{"n": x.get("asgName") or "QA manager", "e": x.get("asg"), "r": "qa"}], {str(x.get("asg") or "").lower() or "-"}
+        # nobody above the person chosen as the top gets a reminder (1 Jan 2027)
+        tk = str(top.get("e") or "").lower()
+        if tk and tk == str(x.get("asg") or "").lower():
+            return L
+        for i, c in enumerate(ch):
+            if (tk and str(c.get("e") or "").lower() == tk) or (top.get("n") and c.get("n") == top.get("n")):
+                ch = ch[:i + 1]
+                break
         for i, c in enumerate([ch[0] if len(ch) > 0 else None, ch[1] if len(ch) > 1 else None, top if top.get("n") else None]):
             if not c:
                 continue
@@ -286,11 +324,11 @@ class Job:
             pl = ", ".join(nm(k) + (" (will do by " + datetime.strptime(T[k]["d"], "%Y-%m-%d").strftime("%d %b") + ")" if (T.get(k) or {}).get("s") == "will" and T[k].get("d") else "") for k in pend)
             why = "; ".join(str((T.get(k) or {}).get("note")) for k in pend if (T.get(k) or {}).get("note"))
             if p["r"] == "qa":
-                txt = "⏰ Reminder: " + what + "\nStill open: " + pl + "\nFirst sent " + day(x.get("sentAt") or last) + ". Please answer in YQI chat: I will do it, or Explain with the report number and the report PDF."
+                txt = "⏰ Reminder: " + what + ("\n" + sub_note(x) if sub_of(x) else "") + "\nStill open: " + pl + "\nFirst sent " + day(x.get("sentAt") or last) + ". Please answer in YQI chat: I will do it, or Explain with the report number and the report PDF."
             elif p["r"] == "top":
-                txt = "⛔ Not done despite reminders: " + what + "\nQA manager: " + (x.get("asgName") or "—") + "\nStill open: " + pl + "\nDates: " + "; ".join(dates) + "\nReason given: " + (why or "none")
+                txt = "⛔ Not done despite reminders: " + what + "\nQA manager: " + to_txt(x, "—") + "\nStill open: " + pl + "\nDates: " + "; ".join(dates) + "\nReason given: " + (why or "none")
             else:
-                txt = "⏰ Up the reporting line: " + (x.get("asgName") or "The QA manager") + " has not " + ("answered" if any(not (T.get(k) or {}).get("s") for k in pend) else "done it") + " for " + what + "\nStill open: " + pl + "\nDates: " + "; ".join(dates) + ("\nReason given: " + why if why else "") + "\nPlease follow up."
+                txt = "⏰ Up the reporting line: " + to_txt(x, "The QA manager") + " has not " + ("answered" if any(not (T.get(k) or {}).get("s") for k in pend) else "done it") + " for " + what + "\nStill open: " + pl + "\nDates: " + "; ".join(dates) + ("\nReason given: " + why if why else "") + "\nPlease follow up."
             if test:
                 txt = "TEST · would go to " + p["n"] + "\n" + txt
             to = tu if test else [uid]
@@ -356,12 +394,24 @@ class Job:
             dmc = self.dm(uid)
             name = (L[0][1].get("asgName") or "")
             first = name.split(" ")[0]
-            if len(L) > 1:
-                self.post(dmc, {"t": "🆕 " + str(len(L)) + " New / One-time programs this week for you" + (", " + first if first else "") + ". Please answer each card below for the 4 pre-production inspections: I will do it, or Explain (done in another app: report number and the report PDF)."})
+            # his own programs first, then those he answers in place of each person who is not in YQI
+            own = [z for z in L if not sub_of(z[1])]
+            subs = {}
+            for z in L:
+                if sub_of(z[1]):
+                    subs.setdefault(sub_of(z[1])["n"], []).append(z)
+            L = own + [z for n in sorted(subs, reverse=True) for z in subs[n]]
+            told = set()
+            if len(own) > 1:
+                self.post(dmc, {"t": "🆕 " + str(len(own)) + " New / One-time programs this week for you" + (", " + first if first else "") + ". Please answer each card below for the 4 pre-production inspections: I will do it, or Explain (done in another app: report number and the report PDF)."})
             names = []
             for ref, x in L:
+                sb = sub_of(x)
+                if sb and sb["n"] not in told:
+                    told.add(sb["n"])
+                    self.post(dmc, {"t": sub_txt(sb["n"], subs[sb["n"]])})
                 ty = "One-time" if x.get("ty") == "O" else "New"
-                txt = "🆕 " + ty + " program: " + x.get("cust", "") + " · " + x.get("prog", "") + "\n" + place(x) + "\n" + (first + ", please" if first else "Please") + " answer for the 4 pre-production inspections."
+                txt = "🆕 " + ty + " program: " + x.get("cust", "") + " · " + x.get("prog", "") + "\n" + place(x) + "\n" + (first + ", please" if first else "Please") + " answer for the 4 pre-production inspections" + (" in place of " + sb["n"] if sb and sb["n"] else "") + "."
                 x["asgU"] = uid
                 pth = self.post(dmc, {"t": txt, "pp": self.card(x, uid)})
                 sends = (x.get("sends") or []) + [{"at": self.now, "to": name, "e": x.get("asg", ""), "sel": x.get("sel") or [k for k, _ in PPT], "auto": 1}]
@@ -370,10 +420,10 @@ class Job:
                     if not (v or {}).get("nAt"):
                         u["dz." + k + ".nAt"] = self.now
                 ref.update(u)
-                names.append(x.get("cust", "") + " · " + x.get("prog", ""))
+                names.append(x.get("cust", "") + " · " + x.get("prog", "") + ((" (in place of " + sb["n"] + ", no YQI account)" if sb["n"] else " (no QA manager in Deputation)") if sb else ""))
                 self.log["new"] += 1
             self.post(gid, {"t": "🆕 Pre-production alert sent by YQI to " + (name or "the QA manager") + ": " + ", ".join(names[:12]) + (" and " + str(len(names) - 12) + " more" if len(names) > 12 else "")})
-            self.push([uid], "🆕 Pre-production: " + (str(len(L)) + " programs" if len(L) > 1 else L[0][1].get("cust", "") + " · " + L[0][1].get("prog", "")), "Answer for the 4 inspections: I will do it, or Explain with the report number", dmc)
+            self.push([uid], "🆕 Pre-production: " + (str(len(L)) + " programs" if len(L) > 1 else L[0][1].get("cust", "") + " · " + L[0][1].get("prog", "")), ("Not in the YQI app: " + ", ".join([n or "the QA manager" for n in sorted(subs, reverse=True)]) + ". Please answer in their place" if subs and not own else "Answer for the 4 inspections: I will do it, or Explain with the report number"), dmc)
 
     def auto_upd(self, S, U):
         gid = self.group(S.get("grp") or "grp_qa_alerts", list(U.keys()), False)

@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch: {}
+  # 1 Jan 2027: the same job at once, when tools/run-now.txt is changed
+  push:
+    branches: [main]
+    paths: ['tools/run-now.txt']
 permissions: { contents: read }
 concurrency: { group: yqi-setpw, cancel-in-progress: false }
 jobs:
