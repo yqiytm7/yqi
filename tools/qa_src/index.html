@@ -3830,7 +3830,7 @@ ROUTEP.lc='inspections';
 AXS.push({k:'lc',href:'#lc',ic:'🏷️',cnt:()=>'',n:'Label check',d:'Approved sample vs production label · text in every language, care symbols, size, barcode · PASS, FAIL or check by eye'});
 AXS.push({k:'lcr',href:'#lc-rec',ic:'📋',cnt:()=>LXQ.length?`<span class="ax-n" title="Not sent yet">${LXQ.length}</span>`:'',n:'Label check records',d:'Every label check with photos, result, reasons, who and when'});
 const LCT={care:{n:'Care label',ic:'🏷️',d:'Text in every language · care symbols · size'},tag:{n:'Hangtag / card',ic:'🔖',d:'Text · price · barcode'},brand:{n:'Brand label',ic:'™',d:'Logo and brand text'}};
-const LXRS={TEXT:'Text',NUMBER:'Number',SIZE:'Size',FIBER:'Fibre %',ORIGIN:'Country of origin',CARE:'Care words',SYMBOL:'Care symbol',SYMBOL_ORDER:'Symbol order',MISSING_LABEL:'A label is missing',EXTRA_LABEL:'An extra label',BARCODE:'Barcode',LOW_CLARITY:'Photo not clear',TIMEOUT:'Took too long',NO_TEXT:'No text read',MEASURE:'Measured size',MULTI_LABEL:'More than one label in the photo',AI:'the AI and the phone reader disagree'};
+const LXRS={TEXT:'Text',NUMBER:'Number',SIZE:'Size',FIBER:'Fibre %',ORIGIN:'Country of origin',CARE:'Care words',SYMBOL:'Care symbol',SYMBOL_ORDER:'Symbol order',MISSING_LABEL:'A label is missing',EXTRA_LABEL:'An extra label',BARCODE:'Barcode',LOW_CLARITY:'Photo not clear',TIMEOUT:'Took too long',NO_TEXT:'No text read',MEASURE:'Measured size',MULTI_LABEL:'More than one label in the photo'};
 const lxRN=k=>k.startsWith('UNSURE_')?'Unsure: '+(LXRS[k.slice(7)]||k.slice(7).toLowerCase()):(LXRS[k]||k);
 const LX0=()=>({tab:'new',lt:'care',A:null,B:null,head:{client:'',style:'',po:''},samp:null,dark:'auto',busy:'',prog:0,res:null,rec:null,sw:'',sl:'',mw:'',ml:'',crop:null,cb:null,qw:null,f:{d:'1',r:''}});
 const lxS=()=>S.lx||(S.lx=LX0());
@@ -3852,11 +3852,7 @@ function lxLib(){if(window.YQLC&&window.YQLC.E.ocr&&window.Tesseract)return Prom
 let LXPDF=null;
 function lxPdf(){if(window.pdfjsLib)return Promise.resolve();if(LXPDF)return LXPDF;LXPDF=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok()};s.onerror=()=>{LXPDF=null;no(new Error('The PDF reader needs internet the first time. Use a picture instead.'))};document.head.appendChild(s)});return LXPDF}
 /* a photo or the first page of a PDF, turned the right way (camera tag), at most 2200 px */
-/* 1 Jan 2027: a sample PDF with more than one page (front and back, or several labels): the inspector picks the page of this label (before, only page 1 was read) */
-function lxPdfPick(n){return new Promise(ok=>{const d=document.createElement('dialog');d.style.cssText='border:0;border-radius:14px;padding:16px;max-width:360px';
- d.innerHTML=`<b>This PDF has ${n} pages</b><p class="muted" style="font-size:13px;margin:6px 0 10px">Which page is the label you are checking?</p><div style="display:flex;flex-wrap:wrap;gap:8px">${Array.from({length:Math.min(n,20)},(_,i)=>`<button type="button" class="btn" data-pg="${i+1}">Page ${i+1}</button>`).join('')}</div>`;
- document.body.appendChild(d);const end=v=>{try{d.close()}catch(e){}d.remove();ok(v)};d.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)end(+b.dataset.pg)});d.addEventListener('cancel',e=>{e.preventDefault();end(1)});try{d.showModal()}catch(e){d.setAttribute('open','')}})}
-async function lxCanvas(f){const max=2200;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){await lxPdf();const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=await pdf.getPage(pdf.numPages>1?await lxPdfPick(pdf.numPages):1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4,max/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;return c}
+async function lxCanvas(f){const max=2200;if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){await lxPdf();const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4,max/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;return c}
  let b;try{b=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){b=await createImageBitmap(f)}const k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);try{b.close&&b.close()}catch(e){}return c}
 /* photo guide: a quick look at the production photo before the check (sharpness, light, shine, size) */
 function lxQual(c){const k=Math.min(1,480/Math.max(c.width,c.height)),W=Math.max(8,Math.round(c.width*k)),H=Math.max(8,Math.round(c.height*k)),o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d');x.drawImage(c,0,0,W,H);const d=x.getImageData(0,0,W,H).data,g=new Float32Array(W*H);let sum=0,sat=0;
@@ -3894,10 +3890,7 @@ async function lxRun(){const L=lxS();if(lxHold())return;if(!L.A||!L.B){toast('Ad
  const run=L.run=(L.run||0)+1;L.busy='Loading the label reader (first time needs internet)…';L.prog=3;L.res=null;L.rec=null;render();
  try{await lxLib();const Y=window.YQLC,st=s=>{if(L.run!==run)return;L.busy=s;L.prog=Math.min(94,L.prog+5);lxPaint()};
   const key=L.samp?L.samp.key+'#'+L.samp.v+'#'+L.lt+'#'+L.dark:'';
-  /* 1 Jan 2027: when the AI reading is switched on and the phone is online, the AI reads both photos at the same time as the phone's own reader */
-  const aiP=lxAiReady().then(ok=>ok?lxAiRead(L):null).catch(e=>({err:e.message||String(e)}));
   const r=await Y.check(L.A.c,L.B.c,{type:L.lt,invert:L.dark==='dark',step:st,sampleRead:key&&LXR[key]||null,timeout:150000});
-  const ai=await aiP;if(L.run!==run)return;lxAiMerge(r,ai);
   if(L.run!==run)return;if(key&&r.readA){if(!LXR[key]){const ks=Object.keys(LXR);while(ks.length>=3)delete LXR[ks.shift()]}LXR[key]=r.readA}try{Y.free&&Y.free()}catch(e){}
   /* typed sizes (cm): within 0.3 cm */
   /* the standard is the label size above (in or cm), the measured one is typed in the same unit; compared in cm within 0.3 cm */
@@ -3906,32 +3899,10 @@ async function lxRun(){const L=lxS();if(lxHold())return;if(!L.A||!L.B){toast('Ad
   r.reasons=[...new Set(r.reasons)];L.res=r;L.prog=100;await lxSave(r)}
  catch(e){if(L.run===run)toast(e.message||'Could not check the label')}
  if(L.run===run){L.busy='';L.prog=0;render();setTimeout(()=>{const k=document.querySelector('.lx-v');if(k)k.scrollIntoView({behavior:'smooth',block:'start'})},120)}}
-/* ---------- AI reading (1 Jan 2027) ----------
-   The server says whether the AI reading is on (the owner picks the AI there). Both photos go at most 1568 px, as JPEG.
-   The AI decides, and the phone's own reader is the second opinion and the backup: no internet, AI off, AI error or
-   today's AI readings used up = the phone's own answer, as before. Colours never count. The inspector's final
-   decision stays as it is. No quiet wrong PASS: AI PASS with the phone reader finding a difference = CHECK BY EYE. */
-let LXAI=null;
-async function lxAiReady(){if(navigator.onLine===false)return false;if(LXAI&&Date.now()-LXAI.at<3e5)return LXAI.ready;
- try{const j=await api('/lcai/ready',{signal:_yqTO(8e3)});LXAI={ready:!!j.ready,prov:j.provider||'',at:Date.now()}}catch(e){LXAI={ready:false,at:Date.now()}}return LXAI.ready}
-function lxAiJpg(c){const s=Math.min(1,1568/Math.max(c.width,c.height)),o=document.createElement('canvas');o.width=Math.max(1,Math.round(c.width*s));o.height=Math.max(1,Math.round(c.height*s));const x=o.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height);x.drawImage(c,0,0,o.width,o.height);return o.toDataURL('image/jpeg',.88)}
-async function lxAiRead(L){const j=await api('/lcai',{method:'POST',signal:_yqTO(9e4),body:JSON.stringify({a:lxAiJpg(L.A.c),b:lxAiJpg(L.B.c),type:L.lt})});return j&&j.r?{...j.r,prov:j.provider||'',model:j.model||''}:null}
-function lxAiMap(a){const it=[],R=[],j=x=>[].concat(x||[]).filter(Boolean).join(', ');
- for(const l of a.lines||[]){const st=l.status==='missing'?'missing':l.status==='extra'?'extra':l.status==='unreadable'?'eye':'diff';
-  it.push({st,kinds:['TEXT'],why:[[l.sample&&'Sample: '+l.sample,l.actual&&'Label: '+l.actual,l.note].filter(Boolean).join(' · ')||'A line differs'],ai:1});R.push(st==='eye'?'UNSURE_TEXT':'TEXT')}
- const y=a.symbols;if(y&&y.status&&y.status!=='same'){const e=y.status==='unreadable';it.push({st:e?'eye':'diff',kinds:['SYMBOL'],why:[[y.note,y.sample&&y.sample.length&&'Sample: '+j(y.sample),y.actual&&y.actual.length&&'Label: '+j(y.actual)].filter(Boolean).join(' · ')||'Care symbols differ'],ai:1});R.push(e?'UNSURE_SYMBOL':'SYMBOL')}
- let v=a.verdict==='pass'?'pass':a.verdict==='fail'?'fail':'eye';if(v==='pass'&&(a.readable===false||it.length))v='eye';
- if(v==='fail'&&!R.some(k=>!k.startsWith('UNSURE_')))R.push('TEXT');if(v==='eye'&&!R.length){R.push('LOW_CLARITY');it.push({st:'eye',kinds:['TEXT'],why:[a.reason||'The AI could not read every part for sure. Retake the photo or look at the label.'],ai:1})}
- return{v,R:[...new Set(R)],it}}
-function lxAiMerge(r,ai){if(!ai)return;if(ai.err){r.aiErr=ai.err;return}const m=lxAiMap(ai),old=r.verdict,oi=(r.items||[]).filter(x=>x.st!=='same');
- r.old={verdict:old,reasons:r.reasons};r.by='ai';r.aiProv=ai.prov;r.aiWhy=ai.reason||'';
- if(m.v==='pass'&&old==='fail'){r.verdict='eye';r.reasons=['UNSURE_AI'];r.items=[{st:'eye',kinds:['TEXT'],why:['The AI reading found no difference, but the phone reader found the ones below. Look at them on the label.'],ai:1},...oi.map(x=>({...x,st:'eye'}))];return}
- if(m.v==='eye'&&old==='fail'){r.verdict='fail';r.reasons=[...new Set([...r.reasons,...m.R])];r.items=[...oi,...m.it];return}
- r.verdict=m.v;r.reasons=m.R;r.items=m.v==='pass'?(r.items||[]).filter(x=>x.st==='same'):m.it}
 async function lxSave(r){const L=lxS();try{const Y=window.YQLC||{};
   const pb=await lxPhoto(L.B.c,r.verdict==='pass'?640:1100,r.verdict==='pass'?.6:.72),pa=L.samp?L.samp.photo:await lxPhoto(L.A.c,1100,.72);
   const rec={id:'LC'+rid()+Math.random().toString(36).slice(2,5).toUpperCase(),at:Date.now(),by:ME.name,head:{client:L.head.client,style:L.head.style,po:L.head.po,lt:L.lt},auto:r.verdict,result:r.verdict,reasons:r.reasons,
-   items:(r.items||[]).filter(x=>x.st!=='same').slice(0,120).map(x=>({st:x.st,k:(x.kinds||[]).join('/'),t:(x.why||[]).join(' | ').slice(0,300)})),ms:r.ms||0,ver:(Y.version||'')+(r.by==='ai'?' +AI '+(r.aiProv||'')+' (phone reader: '+(r.old&&r.old.verdict)+')':''),sample:L.samp?{key:L.samp.key,v:L.samp.v}:null,photos:{a:pa,b:pb},local:1};
+   items:(r.items||[]).filter(x=>x.st!=='same').slice(0,120).map(x=>({st:x.st,k:(x.kinds||[]).join('/'),t:(x.why||[]).join(' | ').slice(0,300)})),ms:r.ms||0,ver:Y.version||'',sample:L.samp?{key:L.samp.key,v:L.samp.v}:null,photos:{a:pa,b:pb},local:1};
   LXQ.push(rec);await lxQSave();L.rec=rec;lxFlush()}catch(e){L.rec={err:'Not saved: '+(e.message||e)}}}
 /* a person's decision on CHECK BY EYE */
 async function lxDecide(id,v,note){const q=LXQ.find(x=>x.id===id);if(q){q.human={v,note,by:ME.name,at:Date.now()};q.result=v;await lxQSave();lxFlush();return q}
@@ -3969,7 +3940,7 @@ function lxItems(R,L){const it=(R.items||[]).filter(x=>x.st!=='same'),same=(R.it
 function lxResult(L){const R=L.res;if(!R)return'';const v=lxV[R.verdict]||lxV.eye,rec=L.rec,h=rec&&rec.human;
  const rs=(R.reasons||[]).filter(k=>k!=='NO_TEXT'||R.verdict!=='pass');
  const save=!rec?'':rec.err?`<p class="lx-warn">${esc(rec.err)}</p>`:`<p class="muted">${rec.no?'Saved · '+esc(rec.no):LXQ.some(x=>x.id===rec.id)?(rec.err?esc(rec.err):'Saved on this phone · it is sent to the server by itself'):'Saved'}</p>`;
- return`<div class="card"><div class="lx-v ${h?(h.v==='pass'?'p':'f'):v[1]}"><b>${h?(h.v==='pass'?'PASS':'FAIL'):v[0]}</b><div><div style="font-weight:700">${h?(R.verdict==='eye'?'Decided by eye by ':'Final decision by ')+esc(h.by||ME.name)+(R.verdict!=='eye'?' · the app said '+v[0]+(h.v===R.verdict?' (right)':' (wrong)'):''):v[2]}</div><p>Sample: ${R.blocksA||1} label${(R.blocksA||1)>1?'s':''} read · production: ${R.blocksB||1} · ${Math.round((R.ms||0)/1000)} s${R.by==='ai'?' · read by AI':R.aiErr?' · AI reading failed, phone reader used':''}${R.timeout?' · stopped at the time limit':''}</p></div></div>
+ return`<div class="card"><div class="lx-v ${h?(h.v==='pass'?'p':'f'):v[1]}"><b>${h?(h.v==='pass'?'PASS':'FAIL'):v[0]}</b><div><div style="font-weight:700">${h?(R.verdict==='eye'?'Decided by eye by ':'Final decision by ')+esc(h.by||ME.name)+(R.verdict!=='eye'?' · the app said '+v[0]+(h.v===R.verdict?' (right)':' (wrong)'):''):v[2]}</div><p>Sample: ${R.blocksA||1} label${(R.blocksA||1)>1?'s':''} read · production: ${R.blocksB||1} · ${Math.round((R.ms||0)/1000)} s${R.timeout?' · stopped at the time limit':''}</p></div></div>
  ${rs.length?`<div class="lx-rs">${rs.map(k=>`<span class="${k.startsWith('UNSURE_')||k==='LOW_CLARITY'||k==='TIMEOUT'?'u':''}">${esc(lxRN(k))}</span>`).join('')}</div>`:''}
  ${rec&&!rec.err?`<div class="lx-dec" style="border:2px solid ${h?'var(--line)':'var(--sky)'};border-radius:12px;padding:10px 12px;margin:8px 0"><b>${h?'Your final decision: '+(h.v==='pass'?'PASS':'FAIL'):'Your final decision'}</b><div class="muted" style="font-size:13px;margin:2px 0 8px">${R.verdict==='eye'?'The app is not sure. Look at the label and choose.':'The app said '+v[0]+'. Look at the label and choose what is really right.'} It is saved with this check, so the report shows where the app was wrong.</div><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn${h&&h.v==='pass'?' pri':''}" data-lxdec="pass">✓ PASS · same as the sample</button><button type="button" class="btn" style="${h&&h.v==='fail'?'background:var(--fail);color:#fff':'background:var(--failt);color:var(--fail)'}" data-lxdec="fail">✗ FAIL · it is different</button>${R.verdict==='eye'&&!h?'<button type="button" class="btn" data-lxagain>Retake photo</button>':''}</div></div>`:''}
  ${lxItems(R,L)}${save}<div class="row" style="gap:8px;margin-top:10px"><button type="button" class="btn" data-lxnext>Next label (same sample)</button><button type="button" class="btn" data-lxcopy>Copy result</button></div></div>`}
