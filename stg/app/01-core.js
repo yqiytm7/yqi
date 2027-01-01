@@ -746,7 +746,7 @@ function canonC0(n){ var k = ckey(n); if(CALIAS[k]) return CALIAS[k]; var w = (C
 //@yqi-piece 0009
 // ---------- activity: who did what (kept on YQI's own server, /api/act; chat is never written there) ----------
 var ACQ = {}, ACT = null, ACT0 = 0, ACTOK = "", ACBUSY = 0;
-var ACSEC = {is_ext: "External inspections", is_fri: "External inspections", is_int: "Internal inspections", is_settings: "Inspection Summary", is_load: "Loading", capa: "CAPA", tgt: "Target", amzcat: "Amazon catalogue", custTheme: "Customer look", specs: "Specs", insp: "Shipment results", shadeov: "Shade", shdyn: "Shade", pldraft: "Packing list", orders: "Orders", items: "Items", specdata: "Specs", ext: "External inspections", "int": "Internal inspections", slotcfg: "Slots", activities: "T&A", homecfg: "Home page", qi: "Inspections", ol: "One-liner", repack: "Repacking", fnsku: "Amazon labels", cust: "Customer login", org: "Teams", pub: "Buyer links", seed: "Customer workspace", cfg: "Customer workspace"};
+var ACSEC = {is_ext: "External inspections", is_fri: "External inspections", is_int: "Internal inspections", is_oth: "Other inspections", is_settings: "Inspection Summary", is_load: "Loading", capa: "CAPA", tgt: "Target", amzcat: "Amazon catalogue", custTheme: "Customer look", specs: "Specs", insp: "Shipment results", shadeov: "Shade", shdyn: "Shade", pldraft: "Packing list", orders: "Orders", items: "Items", specdata: "Specs", ext: "External inspections", "int": "Internal inspections", slotcfg: "Slots", activities: "T&A", homecfg: "Home page", qi: "Inspections", ol: "One-liner", repack: "Repacking", fnsku: "Amazon labels", cust: "Customer login", org: "Teams", pub: "Buyer links", seed: "Customer workspace", cfg: "Customer workspace"};
 var ACLB = {st: "Status", status: "Status", res: "Result", result: "Result", asgName: "Inspector", asg: "Inspector email", cust: "Customer", customer: "Customer", ytm: "YTM", po: "PO", qty: "Quantity", plan: "Plan date", date: "Date", due: "Due date", design: "Design", issue: "Issue", remarks: "Remarks", name: "Name", prog: "Program"};
 function acNm(k){ return ACLB[k] || String(k).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").replace(/^./, function(c){ return c.toUpperCase(); }); }
 // which part of the app a database path belongs to; null = not an activity (chat, photos, helpers, counters)
@@ -1091,7 +1091,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-105208", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-115312", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)

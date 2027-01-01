@@ -5,7 +5,7 @@ function fakeDoc(id, d){ return {id: id, exists: true, data: function(){ return 
 function isFilter(c, q){
   if(!q) return q;
   var K = ISCUST ? canonC(ISCUST) : "", docs;
-  if(c === "is_ext" || c === "is_int"){
+  if(c === "is_ext" || c === "is_int" || c === "is_oth"){
     // one name per customer everywhere in the Inspection Summary (ATC/Atc, JLY HOME/JLA Home…)
     docs = []; q.docs.forEach(function(d){ var x = d.data() || {}, cn = x.customer ? canonC(x.customer) : x.customer;
       if(K && cn !== K) return;
