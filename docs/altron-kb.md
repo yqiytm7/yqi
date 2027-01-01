@@ -41,7 +41,7 @@ Checklist: line clearance, machine checks (machine no, SPI, needle, thread), mea
 - Press a building, then a floor. The right side shows the floor's profile: Overview, Daily, Quality, Workload, People, Inspections. The arrow at its corner hides it. Hold a building and drag to put it on the left or right; drag the ground to turn, wheel to zoom. "Walk inside" goes into the floor.
 - Score out of 100 = external pass % (40) + internal pass % (30) + OQL against the 1.5% limit (30). 85 and above Good, 70 to 84 Okay, below 70 Low. Pass % leaves out pending and re-inspections. All numbers come from the Inspection Summary, the One-liner, CAPA, Deputation and the QC checks of the day; nothing is entered in the map.
 - Also there: 60 second briefing for the morning meeting, Floor league (floor of the month), Mill report, search of an order (YTM) with its journey, late or failed orders, snow, night and HD buttons.
-- Who sees it: for now only the YQI owner. Everyone else has Home without the Floor map; if someone else asks about it, say it is not open for their account.
+- Who sees it: the YQI owner, and only the people the owner ticks in Settings > People > Groups > "Floor map on Home" (it comes or goes on their Home at once). Everyone else has Home without the map; if they ask about it, say it is not open for their account and the owner can open it. Never customers.
 
 ## Screens
 - Home: search (YTM, PO, inspection, CAPA no; label scan), alerts, customer and period filter, KPIs (external inspections, pass rate, OQL), cards (Inspections, Inspection Summary, CAPA tracker, Repacking), Needs you, Quick access (Orders & specs, Data & export, Upload center, One-liner with its Workload tab, Inspection vs loading, People), Settings, Altron button.
