@@ -4374,7 +4374,7 @@ function cdView(name){ var cn = canonC(name), B = cdBrand(cn), old = $("yqCD"); 
   var TH = '<tr><th>Date</th><th>YTM</th><th>PO</th><th>Article</th><th>Unit</th><th>Qty</th><th>Sample</th><th>Major</th><th>OQL</th><th>Result</th></tr>';
   function ov(L, all){ if(!L.length) return '<div class="cd em" style="margin-top:18px">No ' + esc(cn) + ' inspections in this period. Pick another period above.</div>';
     var S1 = stat(L), dd = defs(L), hi = L.filter(function(r){ return r.sample && ((+r.major || 0) + (+r.critical || 0)) / r.sample * 100 > 1.5; }), al = [], oql = S1.o == null ? null : Math.round(S1.o * 100) / 100;
-    if(S1.nf) al.push('<div class="al bad"><i>⚠</i><span><b>' + S1.nf + ' inspection' + (S1.nf > 1 ? "s" : "") + ' failed</b> in this period.</span></div>');
+    if(S1.nf) al.push('<div class="al bad"><i>⚠</i><span><b>' + S1.nf + ' inspection' + (S1.nf > 1 ? "s" : "") + ' failed</b> in this period.' + (function(){ var a = L.filter(function(r){ return cdReIs(r, "pass"); }).length, b = L.filter(function(r){ return cdReIs(r, "poss"); }).length, c = L.filter(function(r){ return cdReIs(r, "none") || cdReIs(r, "fail"); }).length; return a + b + c ? ' ' + a + ' passed on re-inspection' + (b ? ' · ' + b + ' possible, not sure' : '') + (c ? ' · ' + c + ' without a pass found' : '') + '.' : ''; })() + '</span></div>');
     if(oql != null && oql > 1.5) al.push('<div class="al"><i>▲</i><span>OQL <b>' + oql + '%</b> is above the 1.5% limit · ' + hi.length + ' of ' + S1.n + ' inspections were over 1.5% · biggest defect <b>' + esc(dd.D[0] ? dd.D[0].n + " (" + dd.D[0].q + ")" : "—") + '</b></span></div>');
     else if(oql != null) al.push('<div class="al ok"><i>✓</i><span>OQL <b>' + oql + '%</b> is within the 1.5% limit.</span></div>');
     var noY = L.filter(function(r){ return !r.ytm; }).length; if(noY) al.push('<div class="al inf"><i>ℹ</i><span>' + noY + ' inspections have no YTM number · upload the inspection sheet to fill them.</span></div>');
@@ -9500,7 +9500,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-161356", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-161446", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
