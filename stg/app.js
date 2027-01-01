@@ -1674,8 +1674,8 @@ function fmQc(){ var t0 = new Date(), dA = function(n){ var d = new Date(t0); d.
 function fmMore(){ var q = function(f){ return new Promise(function(ok){ var t = setTimeout(ok, 12000), z = function(){ clearTimeout(t); ok(); }; try{ Promise.resolve(f()).then(z, z); }catch(e){ z(); } }); }, qc = null;
   return Promise.all([q(function(){ return olLoad(); }), q(function(){ return CAPA ? 0 : capaLoad(); }), q(function(){ return depLoad(); }), q(function(){ return fmQc().then(function(v){ qc = v; }); })]).then(function(){ FMU = {}; return {up: fmData(), qc: qc}; }); }
 // ----- the Quality Metro around the map: the same orders, stops and holds as Quality Metro (trRow, mtPos, hlCalc); only what the map draws is given -----
-// S status of every stop, sp the stop where the train stands: where Quality Metro counts the order, but a last check that failed, with no pass after it, keeps it at that stop. x = on hold: that failed check, or Quality health says "Hold and re-inspect"
-function fmMetroRow(c){ var r = c.r, o = r.o || {}, pos = mtPos(r), p = fmUnit(o.unit), fl = -1, S = r.S.slice(), lst = function(k){ var z = (r.R[k] || []).filter(function(x){ return trRes(x); }).sort(function(a, b){ return String(a.date || "").localeCompare(String(b.date || "")) || (a.at || 0) - (b.at || 0); }).pop(); return z ? trRes(z) : ""; }; for(var i = pos - 1; i >= 0; i--){ if(S[i] === "f" || S[i] === "d" && lst(TR_ST[i][0]) === "Fail"){ fl = i; S[i] = "f"; break; } if(S[i] === "d" || S[i] === "old") break; }
+// S status of every stop, sp the stop where the train stands: where Quality Metro counts the order, but a stop that Quality Metro shows as failed keeps it there. x = on hold: that failed stop, or Quality health says "Hold and re-inspect"
+function fmMetroRow(c){ var r = c.r, o = r.o || {}, pos = mtPos(r), p = fmUnit(o.unit), fl = -1, S = r.S; for(var i = pos - 1; i >= 0; i--){ if(S[i] === "f"){ fl = i; break; } if(S[i] === "d" || S[i] === "old") break; }
   return {y: String(c.y), cu: canonC(o.custRaw || o.cust || ""), pg: o.prog || "", q: +o.qty || 0, S: S, sp: fl >= 0 ? fl : pos, x: fl >= 0 || c.b === 3 ? 1 : 0, h: c.h, b: c.b, nk: c.n, tr: c.trig || [], n: TR_ST.map(function(t){ return (r.R[t[0]] || []).length; }), d: TR_ST.map(function(t){ var m = ""; (r.R[t[0]] || []).forEach(function(x){ var d = String(x.date || "").slice(0, 10); if(d > m) m = d; }); return fmDay(m); }), bi: p ? p[0] : -1, fi: p ? p[1] : null}; }
 function fmMetro(){ var q = function(f){ return new Promise(function(ok){ var t = setTimeout(ok, 12000), z = function(){ clearTimeout(t); ok(); }; try{ Promise.resolve(f()).then(z, z); }catch(e){ z(); } }); };
   return Promise.all([q(olLoad), q(trWashLoad), q(trRpLoad), q(qiLoad), q(hlDecLoad), q(function(){ return qaFetch(false); }), q(qcmLoad)]).then(function(){ var IX = trIndex(), M = window.YQOL || {}, L = [];
@@ -9302,7 +9302,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-100911", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-101208", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
