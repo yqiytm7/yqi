@@ -47,7 +47,7 @@ export async function access(em, tok) {
   if (!r.ok) { if (h) return h.v; throw Object.assign(new Error("Your access could not be checked. Try again in a minute."), { code: 503 }); }
   const f = (await r.json()).fields || {}, map = (k) => ((f[k] || {}).mapValue || {}).fields || {};
   const lv = (map("m")[em] || {}).stringValue || "", cu = !!map("cu")[em], mg = (((f.mg || {}).arrayValue || {}).values || []).some((x) => String(x.stringValue || "").toLowerCase() === em);
-  const boss = !cu && (mg || lv === "auth"), v = { see: !cu && (boss || lv === "qc" || lv === "qa" || (lv === "" && em.endsWith(CO))), check: !cu && lv === "qc", boss };
+  const boss = !cu && (mg || lv === "auth"), v = { see: !cu && (boss || lv === "qc" || lv === "qa" || (lv === "" && em.endsWith(CO))), check: !cu && lv === "qc", boss, lv: cu ? "cu" : lv };
   ACC.set(em, { at: Date.now(), v }); return v;
 }
 
