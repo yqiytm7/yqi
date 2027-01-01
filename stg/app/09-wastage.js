@@ -1764,7 +1764,10 @@ function ppTrackRows(L){ var out = []; L.forEach(function(x){ var D = ppDzList(x
 function ppDzSend(c, ex, now){ var o = JSON.parse(JSON.stringify(ex ? ppDzOf(ex) : {})); (c.ds || []).forEach(function(d){ var k = ppDk(d); if(!o[k]) o[k] = {d: d, a: "", fl: [], at: ppSeenAt(c.cust, d), nAt: now}; else if(!o[k].nAt) o[k].nAt = now; }); Object.keys(o).forEach(function(k){ if(!o[k].nAt) o[k].nAt = now; }); return o; }
 // designs of one alert, tracked one by one: dz[key] = {d: design, a: articles, fl: floors, at: first time in a One-liner upload, nAt: when its manager was told (0 = not yet)}
 function ppDk(d){ return npHash(ckey(String(d || "—").trim().toUpperCase())); }
-function ppSeenAt(cust, d){ var m = OLSEEN && OLSEEN.m ? OLSEEN.m[olSeenK(cust, d)] : 0; return +m || 0; }
+function ppSeenAt(cust, d){ if(!OLSEEN || !OLSEEN.m) return 0; var m = +OLSEEN.m[olSeenK(cust, d)] || 0; if(m) return m;
+  var M = window.YQOL || OL; if(!M) return 0;
+  if(ppSeenAt.n !== M){ var c = {}; Object.keys(M).forEach(function(k){ var y = M[k]; if(!y || !y.ytm) return; var ls = (y.lines || []).length ? y.lines : [{d: y.prog}], shown = canonC(y.custRaw || y.cust || "") || y.cust || ""; ls.forEach(function(l){ var u = String(l.d || y.prog || "").trim().toUpperCase(); (c[u] = c[u] || []).push([y.cust || "", shown]); }); }); ppSeenAt.c = c; ppSeenAt.n = M; }
+  var best = 0, ck = ckey(cust); (ppSeenAt.c[String(d || "").trim().toUpperCase()] || []).forEach(function(r){ if(r[1] !== cust && ckey(r[0]) !== ck && ckey(r[1]) !== ck) return; var v = +OLSEEN.m[olSeenK(r[0], d)] || 0; if(v && (!best || v < best)) best = v; }); return best; }
 function ppDzOf(x){ if(x && x.dz && Object.keys(x.dz).length) return x.dz; var o = {}; ((x && x.ds) || []).forEach(function(d){ o[ppDk(d)] = {d: d, a: "", fl: [], at: ppSeenAt(x.cust, d), nAt: x.sentAt || 0}; }); return o; }
 function ppAnsAt(x){ var t = 0; PPT.forEach(function(z){ var a = (x.t || {})[z[0]]; if(a && a.s && a.at > t) t = a.at; }); return t; }
 function ppDzList(x){ var z = ppDzOf(x); return Object.keys(z).map(function(k){ return Object.assign({k: k}, z[k]); }).sort(function(a, b){ return (a.at || 0) - (b.at || 0) || String(a.d).localeCompare(String(b.d)); }); }
