@@ -12,7 +12,7 @@ const photoGet=async(LITE,pr)=>{const u=f=>PHB+f+'?v='+PHV,get=async f=>{const r
  return{J,bin,TT,LITE}};
 const nextF=()=>new Promise(r=>setTimeout(r,0));
 /* surfaces go to the card one by one, so that the page never stands still */
-const photoLoad=async(R,G)=>{tmk('files');for(const k in G.TT){R.initTexture(G.TT[k]);await nextF()}tmk('surf');const w=photoWorld(R,G.J,G.bin,G.TT,G.LITE);tmk('world');await w.warm();tmk('warm');return w};
+const photoLoad=async(R,G,...more)=>{tmk('files');for(const k in G.TT){R.initTexture(G.TT[k]);await nextF()}tmk('surf');const w=photoWorld(R,G.J,G.bin,G.TT,G.LITE);tmk('world');await w.warm(...more);tmk('warm');return w};
 /* shaders are made by the card's driver side by side, before the first picture: three.js alone waits for each one. The driver keeps them, so the real ones are ready at once */
 const shaderWarm=async(R,sc,cam,L)=>{const gl=R.getContext(),x=gl.getExtension('KHR_parallel_shader_compile');L=L.filter(m=>m.material&&!Array.isArray(m.material)&&!R.properties.get(m.material).currentProgram);if(!x||!L.length)return;const g0=gl.getProgramParameter,l0=gl.linkProgram,c0=R.debug.checkShaderErrors,Q=[];
  try{R.debug.checkShaderErrors=false;gl.linkProgram=p=>{Q.push(p);l0.call(gl,p)};gl.getProgramParameter=(p,n)=>n===gl.ACTIVE_UNIFORMS||n===gl.ACTIVE_ATTRIBUTES?0:g0.call(gl,p,n);R.compile(Object.create(sc,{traverse:{value:f=>L.forEach(f)}}),cam)}catch(e){console.warn(e)}finally{delete gl.linkProgram;delete gl.getProgramParameter;if(gl.linkProgram!==l0)gl.linkProgram=l0;if(gl.getProgramParameter!==g0)gl.getProgramParameter=g0;R.debug.checkShaderErrors=c0}
@@ -255,5 +255,5 @@ const show=(weak,cut)=>{if(!GL2||!weak){mvg=1;cam.layers.enable(0);cam.layers.en
   const a=Math.round(H*band/n),b=Math.round(H*(band+1)/n);world(RB,camB,a,b);if(++band>=n){band=-1;const t=RA;RA=RB;RB=t;kS=kB;cuts=0}}
  put(cuts&&RM?RM:RA)};
 /* shaders of the kept picture and of what moves over it */
-const warm=async()=>{const t=GL2&&LITE?pic(4,4,0):null,all=[...SV,LG,GW,POOL].filter((m,i,a)=>a.indexOf(m)===i);R.setRenderTarget(t);const p=shaderWarm(R,sc,cam,all.filter(m=>!t||m.layers.mask===1));R.setRenderTarget(null);await p;if(t){await shaderWarm(R,sc,cam,all.filter(m=>m.layers.mask===2));t.dispose()}};
+const warm=async(...more)=>{const t=GL2&&LITE?pic(4,4,0):null,all=[...SV,LG,GW,POOL].filter((m,i,a)=>a.indexOf(m)===i);R.setRenderTarget(t);const p=shaderWarm(R,sc,cam,all.filter(m=>!t||m.layers.mask===1));R.setRenderTarget(null);/* all at once: the card's driver works on them side by side */await Promise.all([p,t?shaderWarm(R,sc,cam,all.filter(m=>m.layers.mask===2)):0,...more.map(f=>f())]);if(t)t.dispose()};
 return{step,draw,show,warm,text,moving:()=>mvg,why:()=>[wy,pv&&kS?+df(pv,kS).toFixed(2):-1],ready:()=>!!kS&&!mvg&&band<0&&!cuts,FC:FC.value,J,LITE,sc,cam,free(){SV.forEach(m=>{m.geometry.dispose();m.material.dispose()});Object.values(TT).forEach(t=>t.dispose());[S0,S1,S2].forEach(x=>x.t.dispose());[RA,RB,RM].forEach(t=>t&&t.dispose())}}}
