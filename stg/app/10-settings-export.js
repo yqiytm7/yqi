@@ -86,7 +86,7 @@ function dxFlat(L, cols){ L = L || []; if(cols) return L.map(function(x){ var o 
   return L.map(function(x){ var o = {}; keys.forEach(function(k){ var v = x[k]; if(k === "dlist" && (!v || !v.length) && x.defects) v = x.defects; o[hk["@" + k]] = dxNice(k, v); }); return o; }); }
 function dxCsv(rows){ if(!rows.length) return "\ufeffNote\r\nNo rows"; var k = Object.keys(rows[0]); rows.forEach(function(r){ Object.keys(r).forEach(function(c){ if(k.indexOf(c) < 0) k.push(c); }); }); var q = function(v){ if(v && v.__img) v = v.__n.join(" | "); v = v == null ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }; return "﻿" + [k.map(q).join(",")].concat(rows.map(function(r){ return k.map(function(c){ return q(r[c]); }).join(","); })).join("\r\n"); }
 // inspection downloads also say what happened after a fail (1 Jan 2027); added beside the saved columns, nothing in the records changes
-function dxRe(L, c){ L = L || []; var F = dxFlat(L), S = {pass: "Passed on re-inspection", fail: "Failed again", poss: "Possible, not sure", part: "Partly passed, rest still open", none: "No re-inspection found"}; if(!L.length) return F; try{ yqReSet(c, L); }catch(e){ return F; }
+function dxRe(L, c){ L = L || []; var F = dxFlat(L), S = {pass: "Passed on re-inspection", fail: "Failed again", part: "Partly passed, rest still open", none: "No re-inspection found"}; if(!L.length) return F; try{ yqReSet(c, L); }catch(e){ return F; }
   return F.map(function(o, i){ var t = yqReOf(L[i], c), g = yqReFor(L[i], c); o["Re-inspection"] = t ? S[t.st] : g ? "Is the re-inspection of a fail on " + dmy(g.d) : ""; o["Re-inspection date"] = t && t.d ? dmy(t.d) : ""; o["Days to re-inspection"] = t && t.d && t.days != null ? t.days : ""; o["Re-inspection matched by"] = t ? yqReWhy(t) : ""; return o; }); }
 var DXSETS = [
   {id: "ext", n: "External inspections", d: "Buyer inspections from the WhatsApp import and Excel upload (Inspection Summary)", get: function(){ return Promise.resolve(dxRe(isRows("is_ext"), "is_ext")); }},
@@ -262,6 +262,7 @@ function bindHome(){
     if(p){ HPLAN = HPLAN === p ? "" : p; renderHome(); var pd = $("yqPD"); if(pd) pd.scrollIntoView({behavior: "smooth", block: "start"}); } }; });
   h.querySelectorAll("[data-filt],[data-go]").forEach(function(el){ var f = el.dataset.filt || el.dataset.go; if(!f) return; el.onclick = function(){ HFILT = f; HRE = ""; HPLAN = ""; renderHome(); toList(); }; });
   h.querySelectorAll("[data-hre]").forEach(function(b){ b.onclick = function(){ HRE = b.dataset.hre; HPLAN = ""; renderHome(); toList(); }; });
+  h.querySelectorAll("[data-reo]").forEach(function(b){ b.onclick = function(){ HPLAN = b.dataset.reo; renderHome(); var pd = $("yqPD"); if(pd) pd.scrollIntoView({behavior: "smooth", block: "start"}); }; });
   h.querySelectorAll("g[data-day]").forEach(function(g){ g.onclick = function(){ if(g.dataset.wk === "1"){ var a = new Date(g.dataset.day + "T00:00:00"), b = new Date(a); b.setDate(b.getDate() + 6); HFROM = g.dataset.day; HTO = ymd(b); HPER = "rng"; } else { HDAY = g.dataset.day; HPER = "day"; } HFILT = "all"; HPLAN = ""; renderHome(); toList(); }; });
   if($("yqClrF")) $("yqClrF").onclick = function(){ HFILT = ""; HRE = ""; renderHome(); };
   var cs = $("yqCs"); if(cs) cs.onchange = function(){ setHC(cs.value); };
