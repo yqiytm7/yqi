@@ -666,8 +666,8 @@ var FMS3 = ["Cutting", "Stitching", "Packing"], FMB = [
   ["YTM-7", "Building G", [["Second", "YTM-7 SECOND FLOOR-G", "Cut to pack", 0, FMS3], ["First", "YTM-7 FIRST FLOOR-G", "Cut to pack", 0, FMS3], ["Ground", "", "", 0, []]]],
   ["YTM-7", "Water jet", [["Ground", "YTM-7 GF WATER-JET", "Water jet", 0, ["Water jet"]]]], ["YTM-7", "Sample room", [["Sample room", "YTM-7-SAMPLE ROOM", "Samples", 0, ["Sample room"]]]],
   ["Unit 6", "CMT", [["CMT", "UNIT 6", "CMT", 0, ["Stitching"]]]], ["Finish folding", "Finish folding", [["Finish folding", "FINISH FOLDING", "Folding", 0, ["Packing"]]]]];
-// who may see it: the same people who may open the dashboard and the Inspection Summary; never a customer
-function fmOk(){ return !!EMAIL && HASALL && lockOk() && !modOff("dash") && !modOff("is") && !(LEVELS.cu || {})[EMAIL]; }
+// who may see it: the owner only (1 Jan 2027); "View as" shows it as that person sees it, so without the map
+function fmOk(){ return !!EMAIL && EMAIL === OWNER_EMAIL && HASALL && lockOk() && !modOff("dash") && !modOff("is") && !(LEVELS.cu || {})[EMAIL]; }
 // a place as YQI writes it ("YTM-7 THIRD FLOOR-E", "B-Building · Second Floor", "7B SF", QC's "YTM7 | Second A") → [building, floor] of FMB; the floor is null when only the building is known
 var FMP = {}, FMAL = null;
 function fmPlace(u, b, f){

@@ -1679,8 +1679,8 @@ var FMS3 = ["Cutting", "Stitching", "Packing"], FMB = [
   ["YTM-7", "Building G", [["Second", "YTM-7 SECOND FLOOR-G", "Cut to pack", 0, FMS3], ["First", "YTM-7 FIRST FLOOR-G", "Cut to pack", 0, FMS3], ["Ground", "", "", 0, []]]],
   ["YTM-7", "Water jet", [["Ground", "YTM-7 GF WATER-JET", "Water jet", 0, ["Water jet"]]]], ["YTM-7", "Sample room", [["Sample room", "YTM-7-SAMPLE ROOM", "Samples", 0, ["Sample room"]]]],
   ["Unit 6", "CMT", [["CMT", "UNIT 6", "CMT", 0, ["Stitching"]]]], ["Finish folding", "Finish folding", [["Finish folding", "FINISH FOLDING", "Folding", 0, ["Packing"]]]]];
-// who may see it: the same people who may open the dashboard and the Inspection Summary; never a customer
-function fmOk(){ return !!EMAIL && HASALL && lockOk() && !modOff("dash") && !modOff("is") && !(LEVELS.cu || {})[EMAIL]; }
+// who may see it: the owner only (1 Jan 2027); "View as" shows it as that person sees it, so without the map
+function fmOk(){ return !!EMAIL && EMAIL === OWNER_EMAIL && HASALL && lockOk() && !modOff("dash") && !modOff("is") && !(LEVELS.cu || {})[EMAIL]; }
 // a place as YQI writes it ("YTM-7 THIRD FLOOR-E", "B-Building · Second Floor", "7B SF", QC's "YTM7 | Second A") → [building, floor] of FMB; the floor is null when only the building is known
 var FMP = {}, FMAL = null;
 function fmPlace(u, b, f){
@@ -9540,7 +9540,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270101-175135", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270101-182014", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
