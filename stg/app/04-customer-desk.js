@@ -392,7 +392,7 @@ var WLCSS = ".wlWho{font-weight:700;line-height:1.35;margin-top:2px}.wlRs{displa
 // what happened after a fail, as a small line under the result (1 Jan 2027)
 function cdRe(r, c){ var t = yqReOf(r, c), g = t ? null : yqReFor(r, c), x = t ? yqReChip(t) : g ? yqReForChip(g) : ""; return x ? '<div style="margin-top:4px">' + x + '</div>' : ""; }
 function cdReIs(r, k, c){ var t = yqReOf(r, c); return !!t && yqReIs(t, k); }
-var CDRE = [["Fail · passed on re-inspection", "pass"], ["Fail · failed again, no pass yet", "fail"], ["Fail · no re-inspection found", "none"], ["Fail · still without a pass", "open"], ["Fail · matched by details only", "det"]];
+var CDRE = [["Fail · passed on re-inspection", "pass"], ["Fail · failed again, no pass yet", "fail"], ["Fail · no re-inspection found", "none"], ["Fail · still without a pass", "open"], ["Fail · re-inspected, order number or quantity missing", "det"]];
 function cdList(title, rows, mode, open){ var F2 = {r: ""}, h0 = function(){ var R = rows.filter(function(r){ return !F2.r || (F2.r.indexOf("re:") === 0 ? cdReIs(r, F2.r.slice(3)) : F2.r === "p" ? ycRes(r.result) === "p" : F2.r === "f" ? ycRes(r.result) === "f" : ycRes(r.result) === "n"); });
     if(mode === "oql") R = R.slice().sort(function(a, b){ return ((+b.major || 0) / (b.sample || 1)) - ((+a.major || 0) / (a.sample || 1)); }); if(mode === "maj") R = R.slice().sort(function(a, b){ return (+b.major || 0) - (+a.major || 0); });
     var np = rows.filter(function(r){ return ycRes(r.result) === "p"; }).length, nf = rows.filter(function(r){ return ycRes(r.result) === "f"; }).length;
