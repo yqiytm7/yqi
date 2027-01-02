@@ -810,6 +810,11 @@ _yqON('click',e=>{const t=e.target;if(!t.closest)return;let b;
 const ciYq=q=>{const m=String(q||'').trim().match(/^(?:ytm\s*(?:no\.?|#)?\s*[:#.\-]?\s*)?(\d{3,7})$/i);return m?m[1]:''};
 function ciYL(con){const L=OL.data?OL.data.lines:[],fl=nxMyFl();const m=L.filter(o=>o.con===con&&(!fl||o.unit===fl));if(!m.length)return[];const yr=m.map(o=>o.yr).sort().pop();return m.filter(o=>o.yr===yr)}
 function ciYFail(con){const f=INS.filter(i=>!i.deleted&&i.status==='Completed'&&((i.cons||[]).includes(con)||(i.pos||[i.po]).some(p=>String(p||'').split('-').includes(con)))&&nxRes(i)==='Fail').sort((a,b)=>(b.done||0)-(a.done||0))[0];return f?insNo(f):''}
+/* 2 Jan 2027: a form begun before (or before a new One-liner) takes the One-liner's present names and sizes; what the person wrote himself stays */
+const ciOlv=()=>OL.data?OL.data.at+':2':'';
+function ciOlFresh(c){if(!OL.data||c.olv===ciOlv())return;for(const x of c.items){if(x.src!=='ol')continue;const o=OL.data.lines.find(o=>o.id===x.id&&(o.des||'')===(x.des||'')&&(o.size||'')===(x.size||''));if(!o)continue;x.art=o.arts;x.dim=o.dims||'';x.sn=o.sn||'';
+  const P=c.pom&&c.pom[x.id];if(P&&!yqSamePc(P,x)){const H=[...new Set(P.map(r=>yqPc(r[0])).filter(Boolean))],C=yqComps({},x).map(z=>z.c[1]);if(H.length&&H.length===C.length)P.forEach(r=>{const h=yqPc(r[0]);if(h)r[0]=C[H.indexOf(h)]+' · '+yqPn(r[0])});else delete c.pom[x.id]}}
+ c.olv=ciOlv();ciSave()}
 function ciYApply(c,con){const all=ciYL(con);if(!all.length)return 0;const U={};all.forEach(o=>U[o.unit]=(U[o.unit]||0)+(+o.q||0));const units=Object.keys(U).sort((a,b)=>(!a)-(!b)||U[b]-U[a]),unit=units[0],ls=all.filter(o=>o.unit===unit),o=ls[0];
  const old=c.ytm0,A=old===con?(c.yA||{}):(c.yA||{});if(old&&old!==con)c.items=c.items.filter(x=>!(x.src==='ol'&&x.con===old));
  const put=(cur,set,k,v)=>{if(v==null||v==='')return;if(cur==null||String(cur).trim()===''||(A[k]!=null&&String(cur)===String(A[k])))set(v);A[k]=v};
@@ -835,7 +840,7 @@ function ciMs(c){const L=ciMsItems(c);if(!L.length)return`<div class="ci-ms"><h3
  <div class="scroll">${yqMT({cls:'ci-t ci-mst',P,attr:'data-cims',del:'data-cimsdel',id:x.id,sz:[x.size,x.des].filter(Boolean).join(' - ')})}</div>
  <p class="muted" style="margin:6px 0 0">${L.length} item${L.length===1?'':'s'}. The QA sees this sheet on the phone in the Dimensions step and writes only the difference.</p></div>`}
 const ciMsSet=(c,P)=>{const k=ciMsKey(c);if(!k)return;(c.pom||(c.pom={}))[k]=P;ciSave()};
-{const _cr=V.create;V.create=()=>{const c=ciState();if(OL.data){const y=ciYq(c.ytm);if(y&&y!==c.ytm0&&ciYL(y).length)ciYApply(c,y)}
+{const _cr=V.create;V.create=()=>{const c=ciState();if(OL.data){const y=ciYq(c.ytm);if(y&&ciYL(y).length&&(y!==c.ytm0||c.olv!==ciOlv()))ciYApply(c,y);ciOlFresh(c)}
  let h=_cr();const T=citOf(c.type),y=ciYq(c.ytm),I=c.yInfo&&c.yInfo.con===c.ytm0?c.yInfo:null,dm=v=>v?new Date(v+'T00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'';
  h=h.replace("<p>Choose the order's lines on the right, or write them yourself.</p>","<p>Type the YTM number and the page fills itself. Check it and change anything before you create.</p>");
  const sum=!y?'<span class="muted">The customer, floor, program, articles and measurement sheet come from the One Liner.</span>':!OL.data?'<span class="muted">Loading the One Liner…</span>':!ciYL(y).length?`<span class="ci-ybad">YTM ${esc(y)} is not in the One Liner${OL.meta?' ('+esc(OL.meta.name)+')':''}. Write the details yourself.</span>`:I&&I.con===y?`<b>YTM ${esc(I.con)}</b> · ${esc(I.yr)} · ${esc(I.cust)} · ${esc(I.prog)}<br><span class="muted">${esc(I.unit)} · ${I.n} line${I.n===1?'':'s'} · ${I.q.toLocaleString()} pcs ordered · ${I.p.toLocaleString()} packed${I.idt?' · planned inspection '+dm(I.idt):''}</span>${I.other.length?`<br><span class="ci-ybad">Also on ${I.other.map(([u,n])=>esc(u)+' ('+n+' line'+(n===1?'':'s')+')').join(', ')}. Tick those lines on the right if they belong here.</span>`:''}`:'';
