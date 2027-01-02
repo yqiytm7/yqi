@@ -3,7 +3,7 @@
 // Kept in D1, never in Firestore. Nothing here changes the checks or the section sign-ins.
 //   authorization: Section <token>          a section phone, with the employee code     POST in, out, me
 //   authorization: Bearer <Firebase token>  a YQI person                                POST in, out, me; GET ?now=1 (management, and who may see the Floor map)
-//                                           management only                             GET ?day=YYYY-MM-DD, ?pl=1; POST mk (make QR), new (a new QR for a place, the old poster stops)
+//                                           management only                             GET ?day=YYYY-MM-DD, ?pl=1; POST mk (make QR), new (a new QR for a place, the old poster stops); the owner only: del (delete scans for good; saved checks stay)
 // how: qr = scanned, chk = seen from a saved check. Later a beacon can send the same "in" with how: "bea".
 import { signedIn } from "./f.js";
 import { YQ_OWNER } from "../qa/api/[[path]].js";
@@ -27,14 +27,14 @@ export const QUIET = 45 * 6e4, GONE = 4 * H; // 45 minutes without a scan or a c
 // the day of every person, from his scans (ev) and his saved checks (rec): one row for each stay in a place, oldest first
 export function trail(ev, rec, now) {
   const P = new Map(), by = new Map(), sec = (t) => Object.keys(SECS).find((k) => SECS[k].includes(t)) || "fl", get = (k, nm, r, code) => { let p = P.get(k); if (!p) P.set(k, (p = { k, nm, r, code: code || "", L: [] })); return p; };
-  ev.forEach((e) => { const p = get(e.k, e.nm, e.r, e.code); p.nm = e.nm || p.nm; p.r = e.r || p.r; p.L.push({ at: e.at, ev: e.ev, unit: e.unit, bld: e.bld, sec: e.sec, how: e.how }); if (e.k.startsWith("c:")) by.set(e.nm.toLowerCase(), e.k); });
+  ev.forEach((e) => { const p = get(e.k, e.nm, e.r, e.code); p.nm = e.nm || p.nm; p.r = e.r || p.r; p.L.push({ id: e.id, at: e.at, ev: e.ev, unit: e.unit, bld: e.bld, sec: e.sec, how: e.how }); if (e.k.startsWith("c:")) by.set(e.nm.toLowerCase(), e.k); });
   rec.forEach((x) => { const nm = S(x.nm, 60), k = x.em.startsWith("sec:") ? by.get(nm.toLowerCase()) || "n:" + nm.toLowerCase() : "e:" + x.em; if (!nm && !P.has(k)) return; get(k, nm, "qc").L.push({ at: x.at, ev: "rec", unit: x.unit, bld: x.bld, sec: sec(x.t), b: x.b ? 1 : 0 }); });
   const out = [];
   for (const p of P.values()) { let c = null; const end = (t, lf) => { if (c) { c.z = Math.max(c.a, t); if (lf) c.lf = lf; out.push(c); c = null; } };
-    const open = (e, how) => { c = { nm: p.nm, r: p.r, code: p.code, unit: e.unit, bld: e.bld, sec: e.sec, a: e.at, z: 0, l: e.at, n: 0, f: 0, how }; };
+    const open = (e, how) => { c = { nm: p.nm, r: p.r, code: p.code, unit: e.unit, bld: e.bld, sec: e.sec, a: e.at, z: 0, l: e.at, n: 0, f: 0, how, ids: e.id ? [e.id] : [] }; };
     for (const e of p.L.sort((a, b) => a.at - b.at || (a.ev === "rec") - (b.ev === "rec"))) { if (c && e.at - c.l > GONE) end(c.l, "gone");
-      if (e.ev === "out") { end(e.at, "out"); continue; } const same = c && c.unit === e.unit && c.bld === e.bld;
-      if (e.ev === "in") { if (same && (c.sec === e.sec || c.how === "chk")) { c.sec = e.sec; c.how = e.how || "qr"; c.l = Math.max(c.l, e.at); } else { end(e.at); open(e, e.how || "qr"); } continue; }
+      if (e.ev === "out") { if (c) c.ids.push(e.id); end(e.at, "out"); continue; } const same = c && c.unit === e.unit && c.bld === e.bld;
+      if (e.ev === "in") { if (same && (c.sec === e.sec || c.how === "chk")) { c.sec = e.sec; c.how = e.how || "qr"; c.l = Math.max(c.l, e.at); c.ids.push(e.id); } else { end(e.at); open(e, e.how || "qr"); } continue; }
       if (!same) { end(e.at); open(e, "chk"); } c.l = Math.max(c.l, e.at); c.n++; c.f += e.b; }
     if (c && now - c.l > GONE) end(c.l, "gone"); if (c) out.push(c); }
   return out.sort((a, b) => a.a - b.a); }
@@ -55,13 +55,15 @@ export async function onRequest({ request, env }) {
     if (st) { sec = await secUser(db, st[1]); if (!sec) return J(401, { error: "Please sign in again" }); em = "sec:" + sec.id; me = { see: true, check: true }; }
     else { tok = a.replace(/^Bearer\s+/i, ""); em = tok ? await signedIn(tok).catch(() => null) : null; if (!em) return J(401, { error: "Please sign in again" }); me = await access(em, tok); }
     if (!me.see) return J(403, { error: "Only the quality team of Yunus Textile can use this" }); await ready(db);
+    // ids = the scans behind a stay; only the YQI owner gets them, because only he may delete scans
+    const own = (L) => em === YQ_OWNER ? L : L.map(({ ids, ...x }) => x);
     if (m === "GET") { if (sec) return J(403, { error: "Not allowed" });
       if (u.searchParams.has("now")) { if (!me.boss && !(await mapSee(em, tok).catch(() => false))) return J(403, { error: "Not allowed" }); const d = pday(now), h = new Date(now + 5 * H).getUTCHours(); let L = await dayOf(db, d, now);
         // a night shift that began yesterday goes on until the morning
         if (h < 8) { const k = (x) => (x.code || x.nm).toLowerCase(), has = new Set(L.map(k)); L = (await dayOf(db, pday(now - 864e5), now)).filter((x) => !x.z && !has.has(k(x))).concat(L); }
-        return J(200, { now, day: d, quiet: QUIET, L: me.boss ? L : L.map(({ code, ...x }) => x) }); }
+        return J(200, { now, day: d, quiet: QUIET, L: me.boss ? own(L) : L.map(({ code, ids, ...x }) => x) }); }
       if (!me.boss) return J(403, { error: "Only the QC manager, management and the YQI owner can open this" });
-      if (u.searchParams.has("day")) { const d = u.searchParams.get("day"); if (!DAY.test(d)) bad("Not valid"); return J(200, { now, day: d, quiet: QUIET, L: await dayOf(db, d, now) }); }
+      if (u.searchParams.has("day")) { const d = u.searchParams.get("day"); if (!DAY.test(d)) bad("Not valid"); return J(200, { now, day: d, quiet: QUIET, L: own(await dayOf(db, d, now)) }); }
       if (u.searchParams.has("pl")) return J(200, { L: (await db.prepare("SELECT id, unit, bld, sec, at FROM at_pl WHERE off = 0 ORDER BY unit, bld, sec").all()).results });
       return J(400, { error: "Not valid" }); }
     if (m !== "POST") return J(405, { error: "Not allowed" });
@@ -77,6 +79,8 @@ export async function onRequest({ request, env }) {
       return J(200, { ok: true, me: c && !c.z ? { unit: c.unit, bld: c.bld, sec: c.sec, at: c.a, nm: c.nm } : null });
     }
     if (sec || !me.boss) return J(403, { error: "Only the QC manager, management and the YQI owner can make the QR posters" });
+    if (op === "del") { if (em !== YQ_OWNER) return J(403, { error: "Only the YQI owner can delete scans" }); const I = [...new Set(Array.isArray(b.ids) ? b.ids : [])]; if (!I.length || I.length > 400 || I.some((x) => !/^[a-z0-9]{8,24}$/.test(x))) bad("Not valid"); let n = 0;
+      for (let i = 0; i < I.length; i += 50) { const q = I.slice(i, i + 50); n += (await db.prepare("DELETE FROM at_ev WHERE id IN (" + q.map((_, j) => "?" + (j + 1)).join(",") + ")").bind(...q).run()).meta.changes || 0; } return J(200, { ok: true, n }); }
     if (op === "mk") { const L = (Array.isArray(b.L) ? b.L : []).slice(0, 300).map((x) => [S(x && x[0], 20), S(x && x[1], 30), S(x && x[2], 2)]); if (!L.length || L.some((x) => !x[0] || !x[1] || /\|/.test(x[0] + x[1]) || !PLACES.includes(x[2]))) bad("Choose the floors and sections");
       for (let i = 0; i < L.length; i += 50) await db.batch(L.slice(i, i + 50).map((x) => db.prepare("INSERT OR IGNORE INTO at_pl (id, unit, bld, sec, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(rid(10), x[0], x[1], x[2], now, em))); }
     else if (op === "new") { const o = await db.prepare("SELECT * FROM at_pl WHERE id = ?1 AND off = 0").bind(S(b.p, 20)).first(); if (!o) bad("This QR was not found", 404);
