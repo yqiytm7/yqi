@@ -1,8 +1,11 @@
 // QC sections (30 Dec 2026): every floor's cutting, stitching, checking and packing has its own QC sign-in (user name + password, set by the YQI owner).
 // The QC manager gives a section to employees by their code; a QC writes the code before each inspection. Also the saved signatures of
 // incharges and managers (put on a report with their own PIN) and the One Liner copy the section phones use. Kept in D1, never in Firestore.
-//   authorization: Section <token>          a section phone          ops: me, out, sign; GET ?ol=1, ?ol=data
-//   authorization: Bearer <Firebase token>  a YQI person             ops: list, sec, pw, add, rem, psave, pdel (management), sign (QC, management); PUT ?ol=1 (management)
+// 2 Jan 2027: a QC's own phone needs no password. He scans the poster of his section (at_pl) and writes his code once; the code then works only on that phone, and the phone only
+// for that code, until the manager allows another one (qs_dev, qs_ask). Such a sign-in belongs to the person (qs_per). Also the floor and duty managers of every floor (qs_ld).
+//   nothing                                 ops: login (section's user name), scan (poster + code + phone)
+//   authorization: Section <token>          a section phone          ops: me, out, sign, today (the lines that run today); GET ?ol=1, ?ol=data
+//   authorization: Bearer <Firebase token>  a YQI person             ops: list, sec, pw, add, rem, psave, pdel, dev, ld, ldx (management), sign (QC, management); PUT ?ol=1 (management)
 import { signedIn } from "./f.js";
 import { YQ_OWNER } from "../qa/api/[[path]].js";
 import { access, ready as qcReady } from "./qc.js";
@@ -23,6 +26,10 @@ const ready = (db) => READY || (READY = Promise.all([qcReady(db), db.batch([
   "CREATE TABLE IF NOT EXISTS qs_who (sid TEXT NOT NULL, code TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, off INTEGER NOT NULL DEFAULT 0, by TEXT, PRIMARY KEY (sid, code, day))",
   "CREATE TABLE IF NOT EXISTS qs_sig (code TEXT PRIMARY KEY, name TEXT NOT NULL, post TEXT NOT NULL, im TEXT NOT NULL, pin TEXT NOT NULL, at INTEGER NOT NULL, by TEXT)",
   "CREATE TABLE IF NOT EXISTS qs_try (k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS qs_per (h TEXT PRIMARY KEY, code TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS qs_dev (code TEXT PRIMARY KEY, d TEXT NOT NULL UNIQUE, at INTEGER NOT NULL, by TEXT)",
+  "CREATE TABLE IF NOT EXISTS qs_ask (code TEXT PRIMARY KEY, d TEXT NOT NULL, at INTEGER NOT NULL, sid TEXT NOT NULL, name TEXT NOT NULL, was TEXT)",
+  "CREATE TABLE IF NOT EXISTS qs_ld (unit TEXT NOT NULL, bld TEXT NOT NULL, role TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, by TEXT, PRIMARY KEY (unit, bld, role, code))",
   "CREATE TABLE IF NOT EXISTS qs_ol (part INTEGER PRIMARY KEY, at INTEGER NOT NULL, b TEXT NOT NULL)",
 ].map((q) => db.prepare(q)))]).catch((e) => { READY = null; throw e; }));
 async function slow(db, k, max, ms, m) { const now = Date.now(), r = await db.prepare("INSERT INTO qs_try (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN until < ?3 THEN 1 ELSE n + 1 END, until = CASE WHEN until < ?3 THEN ?2 ELSE until END RETURNING n").bind(k, now + ms, now).first(); if (r.n > max) bad(m || "Too many tries. Wait 10 minutes and try again.", 429); }
@@ -35,17 +42,41 @@ const POSTS = { inch: ["inch"], chk: ["chk"], lead: ["lead"], pm: ["pm"], bh: ["
 // a night shift: somebody given for one day may finish until 8 in the morning
 const pk = (t) => new Date(t + 5 * 36e5), pday = (t) => pk(t).toISOString().slice(0, 10);
 export const inDay = (day, t) => !day || day === pday(t) || (day === pday(t - 864e5) && pk(t).getUTCHours() < 8);
+const MONTH = 30 * 864e5; // a sign-in by scan ends after 30 days; the phone asks for a new scan every shift, records that wait on it still go up
 export async function secUser(db, tok) {
   if (!tok || tok.length > 100) return null; await ready(db); const h = await sha(tok), now = Date.now();
-  const r = await db.prepare("SELECT s.*, x.seen FROM qs_ses x JOIN qs_sec s ON s.id = x.sid WHERE x.h = ?1 AND s.active = 1").bind(h).first(); if (!r) return null;
+  const r = await db.prepare("SELECT s.*, x.seen, x.at sat, p.code pc FROM qs_ses x JOIN qs_sec s ON s.id = x.sid LEFT JOIN qs_per p ON p.h = x.h WHERE x.h = ?1 AND s.active = 1").bind(h).first(); if (!r) return null;
+  if (r.pc && now - r.sat > MONTH) return null;
   if (now - r.seen > 6e5) await db.prepare("UPDATE qs_ses SET seen = ?1 WHERE h = ?2").bind(now, h).run();
-  return { h, id: r.id, u: r.u, unit: r.unit, bld: r.bld, sec: r.sec };
+  return { h, id: r.id, u: r.u, unit: r.unit, bld: r.bld, sec: r.sec, code: r.pc || "" };
 }
 // may this employee check in this section at this time? off = taken away later than the check is fine (it was kept on the phone without internet)
 export async function whoOk(db, sid, code, at) { const L = (await db.prepare("SELECT day, name, off FROM qs_who WHERE sid = ?1 AND code = ?2").bind(sid, code).all()).results; return L.find((x) => inDay(x.day, at) && (!x.off || x.off >= at)) || null; }
-const people = async (db, sid) => (await db.prepare("SELECT code, name, day FROM qs_who WHERE sid = ?1 AND off = 0 ORDER BY name").bind(sid).all()).results.filter((x) => !x.day || inDay(x.day, Date.now()));
+const people = async (db, sid, code) => (await db.prepare("SELECT code, name, day FROM qs_who WHERE sid = ?1 AND off = 0 ORDER BY name").bind(sid).all()).results.filter((x) => (!x.day || inDay(x.day, Date.now())) && (!code || x.code === code));
 const olAt = async (db) => ((await db.prepare("SELECT at FROM qs_ol WHERE part = 0").first()) || {}).at || 0;
 const CODE = /^[A-Za-z0-9-]{1,12}$/, code1 = (v) => { const c = S(v, 13).toUpperCase(); if (!CODE.test(c)) bad("Write the employee code (letters and numbers only)"); return c; };
+// a QC at the poster of his section. ask = only look who it is; nothing is kept before he says that it is him
+async function scan(db, b, ip) {
+  const now = Date.now(), code = code1(b.code), d = String(b.d || ""); if (!/^[a-f0-9]{48,64}$/.test(d)) bad("Not valid"); await slow(db, "sc:" + ip, 300, 6e5); await slow(db, "sc:" + code + "|" + ip, 12, 6e5);
+  const p = await db.prepare("SELECT * FROM at_pl WHERE id = ?1").bind(S(b.p, 20)).first().catch(() => null); if (!p) bad("This QR is not of YQI's floors", 404); if (p.off) bad("This QR is not used any more. Ask for the new poster of this place.", 410); if (p.sec === "fl") bad("This is the poster of the whole floor. Scan the poster of your section.", 409);
+  const s = await db.prepare("SELECT * FROM qs_sec WHERE unit = ?1 AND bld = ?2 AND sec = ?3 AND active = 1").bind(p.unit, p.bld, p.sec).first(); if (!s) bad("This section is not open in YQI yet. Tell the QC manager.", 404);
+  const w = await whoOk(db, s.id, code, now); if (!w) bad("The code " + code + " is not given to this section. Ask the QC manager.", 403);
+  const dh = await sha(d), [mine, other] = (await db.batch([db.prepare("SELECT d FROM qs_dev WHERE code = ?1").bind(code), db.prepare("SELECT code FROM qs_dev WHERE d = ?1 AND code <> ?2").bind(dh, code)])).map((r) => r.results[0]);
+  if (b.ask && !mine && !other) return J(200, { ask: 1, name: w.name, code });
+  if (other || (mine && mine.d !== dh)) { await db.prepare("INSERT INTO qs_ask (code, d, at, sid, name, was) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(code) DO UPDATE SET d = excluded.d, at = excluded.at, sid = excluded.sid, name = excluded.name, was = excluded.was").bind(code, dh, now, s.id, w.name, other ? other.code : "").run();
+    bad(other ? "This phone belongs to another code. The QC manager was asked to allow it." : "This code works on another phone. The QC manager was asked to allow this one.", 423); }
+  if (!mine) { await db.prepare("INSERT OR IGNORE INTO qs_dev (code, d, at, by) VALUES (?1, ?2, ?3, 'first')").bind(code, dh, now).run(); const x = await db.prepare("SELECT d FROM qs_dev WHERE code = ?1").bind(code).first(); if (!x || x.d !== dh) bad("Scan again", 409); }
+  await free(db, "sc:" + code + "|" + ip); const t = "q" + rnd(32), h = await sha(t);
+  await db.batch([db.prepare("INSERT INTO qs_ses (h, sid, at, seen) VALUES (?1, ?2, ?3, ?3)").bind(h, s.id, now), db.prepare("INSERT INTO qs_per (h, code) VALUES (?1, ?2)").bind(h, code),
+    db.prepare("DELETE FROM qs_ses WHERE at < ?1 AND h IN (SELECT h FROM qs_per WHERE code = ?2)").bind(now - MONTH, code), db.prepare("DELETE FROM qs_per WHERE code = ?1 AND h NOT IN (SELECT h FROM qs_ses)").bind(code), db.prepare("DELETE FROM qs_ask WHERE code = ?1 AND d = ?2").bind(code, dh)]);
+  return J(200, { t, sec: { id: s.id, u: s.u, unit: s.unit, bld: s.bld, sec: s.sec }, who: await people(db, s.id, code), me: { c: code, n: w.name }, ol: await olAt(db) });
+}
+// what runs in a section today: the newest session of every line, so that the next QC goes on with the same report
+async function today(db, sec, day) {
+  if (!/^20\d\d-\d\d-\d\d$/.test(day)) bad("Not valid"); const a = sec.unit + "|" + sec.bld + "|", K = SECS[sec.sec].filter((t) => t !== "cs" && t !== "cp" && t !== "nc");
+  const [R, C] = (await db.batch([db.prepare("SELECT line, t, COUNT(*) n, MAX(at) at, s FROM qc_rec WHERE day = ?1 AND del = 0 AND substr(line, 1, ?2) = ?3 GROUP BY line, t").bind(day, a.length, a), db.prepare("SELECT line, ctx, upd FROM qc_ln WHERE day = ?1 AND substr(line, 1, ?2) = ?3 AND ctx IS NOT NULL").bind(day, a.length, a)])).map((x) => x.results), M = new Map(C.map((x) => [x.line, x.ctx]));
+  return R.filter((r) => K.includes(r.t) && M.has(r.line)).sort((x, y) => y.at - x.at).slice(0, 20).map((r) => { let c = null, nm = ""; try { c = JSON.parse(M.get(r.line)); nm = JSON.parse(r.s).nm || ""; } catch (e) { } return c && { t: r.t, line: r.line, n: r.n, at: r.at, nm, c }; }).filter(Boolean);
+}
 const png = (v) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v || "") && v.length < 200000;
 
 async function sign(db, b, em, me, sec) {
@@ -61,8 +92,8 @@ async function sign(db, b, em, me, sec) {
   await db.prepare("INSERT INTO qc_sg (day, line, f, role, upd, em, j) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(day, line, f, role) DO UPDATE SET j = excluded.j, del = 0, upd = excluded.upd, em = excluded.em WHERE qc_sg.del = 1").bind(day, line, f, role, now, em, JSON.stringify(j)).run();
   return J(200, { ok: true, j });
 }
-const list = async (db) => { const [s, w, g, n] = await db.batch([db.prepare("SELECT s.id, s.u, s.unit, s.bld, s.sec, s.active, s.pw <> '' pw, (SELECT COUNT(*) FROM qs_ses x WHERE x.sid = s.id) ph, (SELECT MAX(seen) FROM qs_ses x WHERE x.sid = s.id) seen FROM qs_sec s ORDER BY s.unit, s.bld, s.sec"), db.prepare("SELECT sid, code, name, day FROM qs_who WHERE off = 0 ORDER BY name"), db.prepare("SELECT code, name, post, im, at FROM qs_sig ORDER BY name"), db.prepare("SELECT code, name, MAX(at) at FROM qs_who GROUP BY code LIMIT 3000")]);
-  const now = Date.now(); return { secs: s.results, who: w.results.filter((x) => !x.day || x.day >= pday(now) || inDay(x.day, now)), sigs: g.results, names: Object.fromEntries(n.results.map((x) => [x.code, x.name])), today: pday(now) }; };
+const list = async (db) => { const [s, w, g, n, dv, ak, ld] = await db.batch([db.prepare("SELECT s.id, s.u, s.unit, s.bld, s.sec, s.active, s.pw <> '' pw, (SELECT COUNT(*) FROM qs_ses x WHERE x.sid = s.id) ph, (SELECT MAX(seen) FROM qs_ses x WHERE x.sid = s.id) seen FROM qs_sec s ORDER BY s.unit, s.bld, s.sec"), db.prepare("SELECT sid, code, name, day FROM qs_who WHERE off = 0 ORDER BY name"), db.prepare("SELECT code, name, post, im, at FROM qs_sig ORDER BY name"), db.prepare("SELECT code, name, MAX(at) at FROM qs_who GROUP BY code LIMIT 3000"), db.prepare("SELECT code, at FROM qs_dev"), db.prepare("SELECT code, at, sid, name, was FROM qs_ask ORDER BY at DESC LIMIT 100"), db.prepare("SELECT unit, bld, role, code, name FROM qs_ld ORDER BY name")]);
+  const now = Date.now(); return { secs: s.results, who: w.results.filter((x) => !x.day || x.day >= pday(now) || inDay(x.day, now)), sigs: g.results, names: Object.fromEntries(n.results.map((x) => [x.code, x.name])), dev: dv.results, ask: ak.results, ld: ld.results, today: pday(now) }; };
 
 export async function onRequest({ request, env }) {
   try {
@@ -70,7 +101,7 @@ export async function onRequest({ request, env }) {
     const u = new URL(request.url), m = request.method, a = request.headers.get("authorization") || "", st = /^Section\s+(.+)$/i.exec(a);
     const read = async (max) => { const t = await request.text(); if (t.length > max) bad("Too much at once", 413); return JSON.parse(t) || {}; };
     if (!a && m === "POST") { // sign-in of a section
-      const b = await read(4000); if (b.op !== "login") return J(401, { error: "Please sign in again" });
+      const b = await read(4000); if (b.op === "scan") return await scan(db, b, request.headers.get("cf-connecting-ip") || ""); if (b.op !== "login") return J(401, { error: "Please sign in again" });
       const un = S(b.u, 40).toLowerCase(), ip = request.headers.get("cf-connecting-ip") || "", k = "in:" + un + "|" + ip; await slow(db, k, 10, 6e5);
       const s = await db.prepare("SELECT * FROM qs_sec WHERE u = ?1").bind(un).first(), ok = await okp(b.p, s && s.pw ? s.pw : ITER + "$x$" + "0".repeat(64)); if (!s || !ok) bad("Wrong user name or password", 403); if (!s.active) bad("This section is switched off. Ask the YQI owner.", 403);
       await free(db, k); const t = "q" + rnd(32), now = Date.now(); await db.prepare("INSERT INTO qs_ses (h, sid, at, seen) VALUES (?1, ?2, ?3, ?3)").bind(await sha(t), s.id, now).run();
@@ -89,7 +120,8 @@ export async function onRequest({ request, env }) {
     if (m !== "POST") return J(405, { error: "Not allowed" });
     const b = await read(400000), op = b.op, now = Date.now();
     if (sec) {
-      if (op === "me") return J(200, { sec: { id: sec.id, u: sec.u, unit: sec.unit, bld: sec.bld, sec: sec.sec }, who: await people(db, sec.id), ol: await olAt(db), now });
+      if (op === "me") return J(200, { sec: { id: sec.id, u: sec.u, unit: sec.unit, bld: sec.bld, sec: sec.sec }, who: await people(db, sec.id, sec.code), ol: await olAt(db), now });
+      if (op === "today") return J(200, { L: await today(db, sec, S(b.day, 10)) });
       if (op === "out") { await db.prepare("DELETE FROM qs_ses WHERE h = ?1").bind(sec.h).run(); return J(200, { ok: true }); }
       if (op === "sign") return await sign(db, b, em, me, sec); return J(403, { error: "Not allowed" });
     }
@@ -105,6 +137,12 @@ export async function onRequest({ request, env }) {
     else if (op === "add") { const s = await secOf(), c = code1(b.code), n = S(b.name, 60); if (n.length < 2) bad("Write the name"); const d = b.today ? pday(now) : "";
       await db.prepare("INSERT INTO qs_who (sid, code, day, name, at, off, by) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6) ON CONFLICT(sid, code, day) DO UPDATE SET name = excluded.name, off = 0, at = excluded.at, by = excluded.by").bind(s.id, c, d, n, now, em).run(); }
     else if (op === "rem") { await db.prepare("UPDATE qs_who SET off = ?1, by = ?2 WHERE sid = ?3 AND code = ?4 AND day = ?5 AND off = 0").bind(now, em, S(b.sid, 40), S(b.code, 13), S(b.day, 10)).run(); }
+    else if (op === "dev") { const c = S(b.code, 13), q = await db.prepare("SELECT * FROM qs_ask WHERE code = ?1").bind(c).first(); if (!q) bad("This phone does not wait any more", 404);
+      // the new phone takes the place of the old one: the old phone is signed out, and a code that had this phone before is free again
+      await db.batch([...(b.ok ? [db.prepare("DELETE FROM qs_ses WHERE h IN (SELECT h FROM qs_per WHERE code = ?1 OR code IN (SELECT code FROM qs_dev WHERE d = ?2))").bind(c, q.d), db.prepare("DELETE FROM qs_dev WHERE code = ?1 OR d = ?2").bind(c, q.d), db.prepare("INSERT INTO qs_dev (code, d, at, by) VALUES (?1, ?2, ?3, ?4)").bind(c, q.d, now, em)] : []), db.prepare("DELETE FROM qs_ask WHERE code = ?1").bind(c)]); }
+    else if (op === "ld") { const unit = S(b.unit, 20), bld = S(b.bld, 30), c = code1(b.code), n = S(b.name, 60); if (!unit || !bld || /\|/.test(unit + bld) || !["fm", "dm"].includes(b.role)) bad("Not valid"); if (n.length < 2) bad("Write the name");
+      await db.prepare("INSERT INTO qs_ld (unit, bld, role, code, name, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(unit, bld, role, code) DO UPDATE SET name = excluded.name, at = excluded.at, by = excluded.by").bind(unit, bld, b.role, c, n, now, em).run(); }
+    else if (op === "ldx") await db.prepare("DELETE FROM qs_ld WHERE unit = ?1 AND bld = ?2 AND role = ?3 AND code = ?4").bind(S(b.unit, 20), S(b.bld, 30), S(b.role, 2), S(b.code, 13)).run();
     else if (op === "psave") { const c = code1(b.code), n = S(b.name, 60), P = [...new Set((Array.isArray(b.post) ? b.post : []).filter((x) => POSTS[x]))], o = await db.prepare("SELECT im, pin FROM qs_sig WHERE code = ?1").bind(c).first(); if (n.length < 2) bad("Write the name"); if (!P.length) bad("Choose the post"); const im = b.im ? (png(b.im) ? b.im : bad("Please sign again")) : o ? o.im : bad("Please sign in the box"); if (b.pin ? !/^\d{4,8}$/.test(b.pin) : !o) bad("PIN: 4 to 8 numbers");
       if (o && !b.old) bad("A signature is saved for this code already. Open it in the list to change it.", 409);
       await db.prepare("INSERT INTO qs_sig (code, name, post, im, pin, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(code) DO UPDATE SET name = excluded.name, post = excluded.post, im = excluded.im, pin = excluded.pin, at = excluded.at, by = excluded.by").bind(c, n, P.join(","), im, b.pin ? await mk(b.pin) : o.pin, now, em).run(); await free(db, "pin:" + c); }

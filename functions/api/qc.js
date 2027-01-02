@@ -279,6 +279,7 @@ async function save(db, items, em, me) {
       const x = cleanRec(it, em); if (!x || !(id > 1e12)) { deny(it, "check"); continue; }
       x.id = id; x.at = Math.min(now, +x.at || now);
       if (me.sec) { if (!SECS[me.sec.sec].includes(x.t)) { deny(it, "This kind of check is not in your section"); continue; }
+        if (me.sec.code && S(x.code, 13).trim().toUpperCase() !== me.sec.code) { deny(it, "This phone belongs to another employee code"); continue; }
         const w = await whoOk(db, me.sec.id, S(x.code, 13).trim().toUpperCase(), x.at); if (!w) { deny(it, "The employee code " + S(x.code, 13) + " is not given to this section"); continue; } x.nm = w.name; x.code = S(x.code, 13).trim().toUpperCase(); } const js = JSON.stringify(x); if (js.length > 900000) { deny(it, "too big"); continue; }
       const old = await db.prepare("SELECT em, del FROM qc_rec WHERE id = ?1").bind(id).first(); if (old && old.del) { ok.push(id); continue; }
       Q.push(db.prepare("INSERT INTO qc_rec (id, day, line, t, em, at, upd, j, s) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(id) DO UPDATE SET j = excluded.j, s = excluded.s, upd = excluded.upd").bind(id, day, line, x.t, em, x.at, now, js, JSON.stringify(slim(x, line, day))));
