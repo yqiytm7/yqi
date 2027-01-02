@@ -363,10 +363,7 @@
 .yqa table.yqm5 th.yqmsz{font-size:11px;text-transform:uppercase;letter-spacing:.03em;background:#f0f3ee}
 .yqa table.yqm5 td.yqmr,.yqa table.yqm5 th.yqmr{width:52px;text-align:center;color:var(--mut);border-left:1px solid var(--line)}
 .yqa table.yqm5 td{border-left:1px solid var(--line)}.yqa table.yqm5 td:first-child{border-left:0}
-.yqa table.yqm5 td.yqtol{position:relative;text-align:center;min-width:110px}
-.yqa table.yqm5 td.yqtol span{pointer-events:none}
-.yqa table.yqm5 td.yqtol input{position:absolute;inset:1px;width:calc(100% - 2px)!important;color:transparent;background:transparent;text-align:center}
-.yqa table.yqm5 td.yqtol input:focus{color:inherit;background:#fffbe6}
+.yqa table.yqm5 td.yqtol{text-align:center;min-width:96px}
 .yqa table.yqm5 td input.num{text-align:center}
 .yqa .card table.yqm.yqm5 tbody tr td{padding:0 6px!important;height:32px!important;font-weight:400}
 .yqa .card table.yqm.yqm5 tbody tr td input{height:26px!important;min-height:0!important;padding:2px 4px!important;font-weight:400!important}
@@ -1743,6 +1740,19 @@
 
 /* 2 Jan 2027: the place a double click in the report opened */
 .yqa .yqgo{outline:2px solid var(--pri,#2f7a14);outline-offset:4px;border-radius:10px;transition:outline-color .6s}
-.yqa table.yqm5 td.yqtol input.bad{color:inherit;border-color:#c8372d}
 .yqa .nxrep td,.yqa .nxrep figure{cursor:default}
 .yqa .yqpwc{margin:10px 0}@media(max-width:560px){.yqa .yqpwc{grid-template-columns:1fr}}
+/* 2 Jan 2027: the measurement sheet looks and works like Excel: thin grid, the whole cell is the box, green frame on the chosen cell */
+.yqa .card table.yqm.yqxl,.yqa table.yqm.yqxl{border:1px solid var(--line);width:auto;min-width:min(620px,100%)}
+.yqa .card table.yqm.yqxl tbody tr:not(.yqpg) td,.yqa table.yqm.yqxl tbody tr:not(.yqpg) td{padding:0!important;height:30px!important;border:1px solid var(--line)!important}
+.yqa.yqa:not(.insp) .shell #view table.yqxl tbody td input,.yqa .card table.yqm.yqxl tbody tr td input,.yqa table.yqxl tbody td input{display:block;width:100%!important;min-width:64px;height:30px!important;min-height:0!important;margin:0!important;padding:0 8px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0;font-size:13.5px!important;font-weight:400!important;cursor:cell}
+.yqa table.yqxl tbody td.num input{text-align:center!important}
+.yqa.yqa:not(.insp) .shell #view table.yqxl tbody td input:focus,.yqa .card table.yqm.yqxl tbody tr td input:focus,.yqa table.yqxl tbody td input:focus{outline:2px solid #1e7a3c!important;outline-offset:-1px;background:var(--card,#fff)!important;cursor:text}
+.yqa.yqa:not(.insp) .shell #view table.yqxl tbody td input.bad,.yqa .card table.yqm.yqxl tbody tr td input.bad{outline:2px solid #c8372d!important;outline-offset:-1px;color:#c8372d!important}
+.yqa.yqa:not(.insp) .shell #view table.yqxl tbody td input.out,.yqa .card table.yqxl tbody td input.out{color:#c8372d!important;font-weight:800!important;background:#fdeceb!important}
+.yqa.yqa:not(.insp) .shell #view table.yqxl tbody td input::selection{background:#bfe3c9;color:inherit}
+.yqa table.yqxl tr.yqfp{display:table-row}.yqa table.yqxl tr.yqfp>td:first-child{padding:0 10px!important;min-width:150px}.yqa table.yqxl tr.yqfp b{font-size:13.5px;font-weight:500}.yqa table.yqxl td.yqfv{display:table-cell}.yqa table.yqxl td.yqfv input{min-width:52px}
+.yqa[data-theme=dark] table.yqxl tbody td input.out{background:#3a1b19!important;color:#ff9c93!important}
+.yqa .card table.yqm.yqxl tbody tr.yqfp:not(.yqpg) td:first-child{padding:0 10px!important}
+.yqa .yqwau{color:var(--pass);font-size:14px;white-space:nowrap}.yqa.yqa input.yqneed{border-color:#d99a0b!important;box-shadow:0 0 0 2px #f5c95d66!important}
+.yqa .card table.yqm.yqxl td.ci-rq,.yqa table.yqm.yqxl td.ci-rq{text-align:center;font-weight:700;background:var(--passt)}
