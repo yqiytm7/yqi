@@ -3,9 +3,10 @@
 // incharges and managers (put on a report with their own PIN) and the One Liner copy the section phones use. Kept in D1, never in Firestore.
 // 2 Jan 2027: a QC's own phone needs no password. He scans the poster of his section (at_pl) and writes his code once; the code then works only on that phone, and the phone only
 // for that code, until the manager allows another one (qs_dev, qs_ask). Such a sign-in belongs to the person (qs_per). Also the floor and duty managers of every floor (qs_ld).
-//   nothing                                 ops: login (section's user name), scan (poster + code + phone)
-//   authorization: Section <token>          a section phone          ops: me, out, sign, today (the lines that run today); GET ?ol=1, ?ol=data
-//   authorization: Bearer <Firebase token>  a YQI person             ops: list, sec, pw, add, rem, psave, pdel, dev, ld, ldx (management), sign (QC, management); PUT ?ol=1 (management)
+// There are no user names and passwords any more for a QC: code + name must be in the manager's list (hello), then the poster (scan). login stays only for phones that still use the page of 30 Dec.
+//   nothing                                 ops: hello (code + name), scan (poster + code + phone), login (old)
+//   authorization: Section <token>          a section phone          ops: me, out, sign, today (the lines that run today), mine (his own work); GET ?ol=1, ?ol=data
+//   authorization: Bearer <Firebase token>  a YQI person             ops: list, sec, pw, add, rem, psave, pdel, dev, ld, ldx, floor (the four sections of a floor), paste (a whole list), perf (the work of every QC) (management), sign (QC, management); PUT ?ol=1 (management)
 import { signedIn } from "./f.js";
 import { YQ_OWNER } from "../qa/api/[[path]].js";
 import { access, ready as qcReady } from "./qc.js";
@@ -55,6 +56,14 @@ export async function whoOk(db, sid, code, at) { const L = (await db.prepare("SE
 const people = async (db, sid, code) => (await db.prepare("SELECT code, name, day FROM qs_who WHERE sid = ?1 AND off = 0 ORDER BY name").bind(sid).all()).results.filter((x) => (!x.day || inDay(x.day, Date.now())) && (!code || x.code === code));
 const olAt = async (db) => ((await db.prepare("SELECT at FROM qs_ol WHERE part = 0").first()) || {}).at || 0;
 const CODE = /^[A-Za-z0-9-]{1,12}$/, code1 = (v) => { const c = S(v, 13).toUpperCase(); if (!CODE.test(c)) bad("Write the employee code (letters and numbers only)"); return c; };
+// the name as people write it: one word of it must be the same as in the list, one wrong letter is allowed
+const near = (a, b) => { if (a === b) return true; if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
+const words = (s) => S(s, 60).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1), COMMON = new Set(["muhammad", "mohammad", "mohammed", "mohd", "md", "syed", "mr"]);
+export const sameName = (a, b) => { const A = words(a), B = words(b); if (!A.length || !B.length) return false; const R = B.filter((w) => !COMMON.has(w)), K = R.length ? R : B; return A.some((x) => K.some((y) => near(x, y))); };
+// the first page of the app: is he in the list? The answer is the same for a wrong code and a wrong name
+async function hello(db, b, ip) { const now = Date.now(), code = code1(b.code), name = S(b.name, 60); if (words(name).length < 1) bad("Write your name"); await slow(db, "sc:" + ip, 300, 6e5); await slow(db, "he:" + code + "|" + ip, 12, 6e5);
+  const L = (await db.prepare("SELECT w.name, w.day, s.unit, s.bld, s.sec FROM qs_who w JOIN qs_sec s ON s.id = w.sid AND s.active = 1 WHERE w.code = ?1 AND w.off = 0").bind(code).all()).results.filter((x) => inDay(x.day, now)), w = L.find((x) => sameName(name, x.name));
+  if (!w) bad("You are not in our list", 403); await free(db, "he:" + code + "|" + ip); return J(200, { ok: true, code, name: w.name, secs: L.map((x) => ({ unit: x.unit, bld: x.bld, sec: x.sec })) }); }
 // a QC at the poster of his section. ask = only look who it is; nothing is kept before he says that it is him
 async function scan(db, b, ip) {
   const now = Date.now(), code = code1(b.code), d = String(b.d || ""); if (!/^[a-f0-9]{48,64}$/.test(d)) bad("Not valid"); await slow(db, "sc:" + ip, 300, 6e5); await slow(db, "sc:" + code + "|" + ip, 12, 6e5);
@@ -77,6 +86,24 @@ async function today(db, sec, day) {
   const [R, C] = (await db.batch([db.prepare("SELECT line, t, COUNT(*) n, MAX(at) at, s FROM qc_rec WHERE day = ?1 AND del = 0 AND substr(line, 1, ?2) = ?3 GROUP BY line, t").bind(day, a.length, a), db.prepare("SELECT line, ctx, upd FROM qc_ln WHERE day = ?1 AND substr(line, 1, ?2) = ?3 AND ctx IS NOT NULL").bind(day, a.length, a)])).map((x) => x.results), M = new Map(C.map((x) => [x.line, x.ctx]));
   return R.filter((r) => K.includes(r.t) && M.has(r.line)).sort((x, y) => y.at - x.at).slice(0, 20).map((r) => { let c = null, nm = ""; try { c = JSON.parse(M.get(r.line)); nm = JSON.parse(r.s).nm || ""; } catch (e) { } return c && { t: r.t, line: r.line, n: r.n, at: r.at, nm, c }; }).filter(Boolean);
 }
+const RNG = (b, max) => { const f = S(b.from, 10), t = S(b.to, 10), D = /^20\d\d-\d\d-\d\d$/; if (!D.test(f) || !D.test(t) || f > t || Date.parse(t) - Date.parse(f) > max * 864e5) bad("Choose the days"); return [f, t]; };
+const FLD = "json_extract(s, '$.n') n, json_extract(s, '$.b') b";
+// his own work, in every section, for his own phone
+const mine = async (db, code, b) => { const [f, t] = RNG(b, 62); return (await db.prepare("SELECT id, day, line ln, t, at, " + FLD + ", json_extract(s, '$.y') y, json_extract(s, '$.cu') cu FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0 AND json_extract(s, '$.ec') = ?3 ORDER BY at DESC LIMIT 4000").bind(f, t, code).all()).results; };
+// the work of every QC: counted in the database, one row for each person, day, kind of check and floor. a = his first scan of the day
+async function perf(db, b) { const [f, t] = RNG(b, 93), W = "FROM qc_rec WHERE day >= ?1 AND day <= ?2 AND del = 0";
+  const R = (await db.prepare("SELECT COALESCE(json_extract(s, '$.ec'), '') c, json_extract(s, '$.nm') nm, day, t, substr(line, 1, instr(line, '|') + instr(substr(line, instr(line, '|') + 1), '|') - 1) fl, COUNT(*) k, SUM(json_extract(s, '$.n')) n, SUM(json_extract(s, '$.b')) b, SUM(json_extract(s, '$.b') > 0) kb, MIN(at) f, MAX(at) l " + W + " GROUP BY c, nm, day, t, fl ORDER BY day LIMIT 20000").bind(f, t).all()).results;
+  const E = (await db.prepare("SELECT day, code c, nm, MIN(at) a FROM at_ev WHERE day >= ?1 AND day <= ?2 AND ev = 'in' AND r = 'qc' GROUP BY day, k").bind(f, t).all().catch(() => ({ results: [] }))).results; return { R, E }; }
+const ROLE = ["fm", "dm"], slug = (unit, bld, k) => (unit + "-" + bld + "-" + { ct: "cutting", st: "stitching", ck: "checking", pk: "packing" }[k]).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
+// the four sections of a floor, without a password: nobody can sign in to them with a user name, only with the list and the poster
+async function floor(db, b, em) { const unit = S(b.unit, 20), bld = S(b.bld, 30), now = Date.now(); if (!unit || !bld || /\|/.test(unit + bld)) bad("Choose the unit and the floor");
+  await db.batch(Object.keys(SECS).map((k) => db.prepare("INSERT OR IGNORE INTO qs_sec (id, u, unit, bld, sec, active, pw, at, by) VALUES (?1, ?2, ?3, ?4, ?5, 1, '', ?6, ?7)").bind("s" + rnd(6), slug(unit, bld, k), unit, bld, k, now, em)));
+  return new Map((await db.prepare("SELECT id, sec FROM qs_sec WHERE unit = ?1 AND bld = ?2").bind(unit, bld).all()).results.map((x) => [x.sec, x.id])); }
+async function paste(db, b, em) { const now = Date.now(), L = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300).map((r) => ({ k: S(r[0], 2), c: code1(r[1]), n: S(r[2], 60) })); if (!L.length) bad("The list is empty"); if (L.some((x) => x.n.length < 2 || !(SECS[x.k] || ROLE.includes(x.k)))) bad("Every line needs the section, the code and the name");
+  const M = await floor(db, b, em), unit = S(b.unit, 20), bld = S(b.bld, 30);
+  const Q = L.map((x) => SECS[x.k] ? db.prepare("INSERT INTO qs_who (sid, code, day, name, at, off, by) VALUES (?1, ?2, '', ?3, ?4, 0, ?5) ON CONFLICT(sid, code, day) DO UPDATE SET name = excluded.name, off = 0, at = excluded.at, by = excluded.by").bind(M.get(x.k), x.c, x.n, now, em)
+    : db.prepare("INSERT INTO qs_ld (unit, bld, role, code, name, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(unit, bld, role, code) DO UPDATE SET name = excluded.name, at = excluded.at, by = excluded.by").bind(unit, bld, x.k, x.c, x.n, now, em));
+  for (let i = 0; i < Q.length; i += 50) await db.batch(Q.slice(i, i + 50)); }
 const png = (v) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v || "") && v.length < 200000;
 
 async function sign(db, b, em, me, sec) {
@@ -101,7 +128,7 @@ export async function onRequest({ request, env }) {
     const u = new URL(request.url), m = request.method, a = request.headers.get("authorization") || "", st = /^Section\s+(.+)$/i.exec(a);
     const read = async (max) => { const t = await request.text(); if (t.length > max) bad("Too much at once", 413); return JSON.parse(t) || {}; };
     if (!a && m === "POST") { // sign-in of a section
-      const b = await read(4000); if (b.op === "scan") return await scan(db, b, request.headers.get("cf-connecting-ip") || ""); if (b.op !== "login") return J(401, { error: "Please sign in again" });
+      const b = await read(4000); if (b.op === "hello") return await hello(db, b, request.headers.get("cf-connecting-ip") || ""); if (b.op === "scan") return await scan(db, b, request.headers.get("cf-connecting-ip") || ""); if (b.op !== "login") return J(401, { error: "Please sign in again" });
       const un = S(b.u, 40).toLowerCase(), ip = request.headers.get("cf-connecting-ip") || "", k = "in:" + un + "|" + ip; await slow(db, k, 10, 6e5);
       const s = await db.prepare("SELECT * FROM qs_sec WHERE u = ?1").bind(un).first(), ok = await okp(b.p, s && s.pw ? s.pw : ITER + "$x$" + "0".repeat(64)); if (!s || !ok) bad("Wrong user name or password", 403); if (!s.active) bad("This section is switched off. Ask the YQI owner.", 403);
       await free(db, k); const t = "q" + rnd(32), now = Date.now(); await db.prepare("INSERT INTO qs_ses (h, sid, at, seen) VALUES (?1, ?2, ?3, ?3)").bind(await sha(t), s.id, now).run();
@@ -120,7 +147,9 @@ export async function onRequest({ request, env }) {
     if (m !== "POST") return J(405, { error: "Not allowed" });
     const b = await read(400000), op = b.op, now = Date.now();
     if (sec) {
-      if (op === "me") return J(200, { sec: { id: sec.id, u: sec.u, unit: sec.unit, bld: sec.bld, sec: sec.sec }, who: await people(db, sec.id, sec.code), ol: await olAt(db), now });
+      if (op === "me") return J(200, { sec: { id: sec.id, u: sec.u, unit: sec.unit, bld: sec.bld, sec: sec.sec }, who: await people(db, sec.id, sec.code), ol: await olAt(db), now,
+        ...(sec.code ? { any: (await db.prepare("SELECT w.day FROM qs_who w JOIN qs_sec s ON s.id = w.sid AND s.active = 1 WHERE w.code = ?1 AND w.off = 0").bind(sec.code).all()).results.filter((x) => inDay(x.day, Date.now())).length } : {}) });
+      if (op === "mine") return sec.code ? J(200, { L: await mine(db, sec.code, b) }) : J(403, { error: "Not allowed" });
       if (op === "today") return J(200, { L: await today(db, sec, S(b.day, 10)) });
       if (op === "out") { await db.prepare("DELETE FROM qs_ses WHERE h = ?1").bind(sec.h).run(); return J(200, { ok: true }); }
       if (op === "sign") return await sign(db, b, em, me, sec); return J(403, { error: "Not allowed" });
@@ -140,6 +169,9 @@ export async function onRequest({ request, env }) {
     else if (op === "dev") { const c = S(b.code, 13), q = await db.prepare("SELECT * FROM qs_ask WHERE code = ?1").bind(c).first(); if (!q) bad("This phone does not wait any more", 404);
       // the new phone takes the place of the old one: the old phone is signed out, and a code that had this phone before is free again
       await db.batch([...(b.ok ? [db.prepare("DELETE FROM qs_ses WHERE h IN (SELECT h FROM qs_per WHERE code = ?1 OR code IN (SELECT code FROM qs_dev WHERE d = ?2))").bind(c, q.d), db.prepare("DELETE FROM qs_dev WHERE code = ?1 OR d = ?2").bind(c, q.d), db.prepare("INSERT INTO qs_dev (code, d, at, by) VALUES (?1, ?2, ?3, ?4)").bind(c, q.d, now, em)] : []), db.prepare("DELETE FROM qs_ask WHERE code = ?1").bind(c)]); }
+    else if (op === "floor") await floor(db, b, em);
+    else if (op === "paste") await paste(db, b, em);
+    else if (op === "perf") return J(200, await perf(db, b));
     else if (op === "ld") { const unit = S(b.unit, 20), bld = S(b.bld, 30), c = code1(b.code), n = S(b.name, 60); if (!unit || !bld || /\|/.test(unit + bld) || !["fm", "dm"].includes(b.role)) bad("Not valid"); if (n.length < 2) bad("Write the name");
       await db.prepare("INSERT INTO qs_ld (unit, bld, role, code, name, at, by) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(unit, bld, role, code) DO UPDATE SET name = excluded.name, at = excluded.at, by = excluded.by").bind(unit, bld, b.role, c, n, now, em).run(); }
     else if (op === "ldx") await db.prepare("DELETE FROM qs_ld WHERE unit = ?1 AND bld = ?2 AND role = ?3 AND code = ?4").bind(S(b.unit, 20), S(b.bld, 30), S(b.role, 2), S(b.code, 13)).run();

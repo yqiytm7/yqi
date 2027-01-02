@@ -52,7 +52,9 @@ export async function access(em, tok) {
 }
 
 // short row for lists and the dashboard: no photos, no drawings
-export function slim(x, line, day) {
+// ec = the employee code, for the work of each QC (qs.js: mine, perf)
+export const slim = (x, line, day) => ({ ...slim0(x, line, day), ...(x.code ? { ec: S(x.code, 13).trim().toUpperCase() } : {}) });
+function slim0(x, line, day) {
   if (x.t === "cs" || x.t === "cp") { const bad = x.t === "cp" ? [...Object.keys(CKM).filter((k) => x.mt[k] === "no").map((k) => CKM[k]), ...Object.keys(CKF).filter((k) => x.fp[k] === "no").map((k) => "First pack: " + CKF[k])] : [...x.op.flatMap((o) => Object.keys(CSV).filter((k) => o.v[k] === "no").map((k) => CSV[k])), ...Object.keys(CSP).filter((k) => x.fp[k] === "no").map((k) => "First piece: " + CSP[k])], j = (p) => [p.ar, p.sz, p.co].filter(Boolean).join(", ");
     return { id: x.id, day, ln: line, t: x.t, at: x.at, nm: S(x.nm, 60), y: x.nw.ytm, cu: x.nw.cu, de: x.nw.de, ar: S(j(x.nw), 90), op: S(j(x.pv), 90), oc: "", oo: "", w: [], n: 1, b: bad.length ? 1 : 0, r: 0, l: 0, f: [], c: bad.slice(0, 20), re: 0 }; }
   if (x.t === "ct" || x.t === "nc") { const y = x.yt || [], w = Math.round(Object.values(x.d || {}).reduce((a, v) => a + (+v || 0), 0) * 100) / 100;
