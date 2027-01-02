@@ -7,6 +7,4 @@ ed(path.join(A, 'build.gradle'), [[/applicationId\s+"[^"]*"/, 'applicationId "' 
 ed(path.join(A, 'google-services.json'), [[/"package_name"\s*:\s*"com\.yunustextile\.yqi"/g, '"package_name": "' + ID + '"']]);
 ed(path.join(M, 'res', 'values', 'strings.xml'), [[/(<string name="app_name">)[^<]*/, '$1YQI Test'], [/(<string name="title_activity_main">)[^<]*/, '$1YQI Test']]);
 const cf = path.join(M, 'assets', 'capacitor.config.json'), c = JSON.parse(fs.readFileSync(cf, 'utf8')); c.appName = 'YQI Test'; c.server.url = 'https://yqi-app.pages.dev/staging'; c.server.allowNavigation = ['yqi-app.pages.dev', ...c.server.allowNavigation]; fs.writeFileSync(cf, JSON.stringify(c, null, 1));
-// the page may close the app (a QC who is not in the list)
-ed(path.join(M, 'java', 'com', 'yunustextile', 'yqi', 'YqNativePlugin.java'), [['    // ---------- app version + one-tap update ----------', '    // ---------- close the app ----------\n    @PluginMethod\n    public void exit(PluginCall call) {\n        call.resolve();\n        getActivity().runOnUiThread(() -> getActivity().finishAndRemoveTask());\n    }\n\n    // ---------- app version + one-tap update ----------'], ['o.put("bio", bioOk());', 'o.put("bio", bioOk());\n        o.put("exit", true);']]);
 console.log('YQI Test ' + run + ' ready');

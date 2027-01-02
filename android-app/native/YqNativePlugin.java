@@ -226,6 +226,13 @@ public class YqNativePlugin extends Plugin {
         }
     }
 
+    // ---------- close the app (a QC who is not in the list) ----------
+    @PluginMethod
+    public void exit(PluginCall call) {
+        call.resolve();
+        getActivity().runOnUiThread(() -> getActivity().finishAndRemoveTask());
+    }
+
     // ---------- app version + one-tap update ----------
     @PluginMethod
     public void info(PluginCall call) {
@@ -236,6 +243,7 @@ public class YqNativePlugin extends Plugin {
             o.put("name", pi.versionName);
         } catch (Exception e) { o.put("code", 0); }
         o.put("bio", bioOk());
+        o.put("exit", true);
         call.resolve(o);
     }
 
