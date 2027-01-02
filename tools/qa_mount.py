@@ -99,12 +99,15 @@ js = must(js, '<th class="c">Std</th><th class="c">Tol</th><th>Pieces 1 to ${n}<
 js = must(js, '<tr><td>${esc(p[0])}</td><td class="c">${v(p[1])}</td><td class="c">±${p[2]}</td>', '<tr><td>${esc(p[0])}</td>${_yqRTd(i,it.id,p,v)}<td class="c">±${p[2]}</td>')
 # 26 Dec 2026 (Hamza): a set (sheet set, duvet set, comforter set...) gets each component's own measurement points, under its own heading.
 # The One-liner's ARTICLE_NAME rows say which components a line has; LENGTH / WIDTH / THICKNESS per article give the standard size.
-js = must(js, "if(i>=0){H[k]=i;break}}})}}return}", "if(i>=0){H[k]=i;break}}});a.forEach((x,i)=>{const u=S(x).toUpperCase();if(H.ln==null&&/^(LENGTH|LENGHT|LEN)(?![A-Z])/.test(u))H.ln=i;else if(H.wd==null&&/^(WIDTH|WIDHT|WID)(?![A-Z])/.test(u))H.wd=i;else if(H.th==null&&/^(THICKNESS|THICK|THK|POCKET|DEPTH)(?![A-Z])/.test(u))H.th=i})}}return}")
-js = must(js, "const art=S(g('art'));if(art)o.arts.add(art);", "const art=S(g('art'));if(art)o.arts.add(art);if(art&&H.ln!=null){const dd=[g('ln'),g('wd'),g('th')].map(v=>{const n=num(v);return n>0?String(Math.round(n*100)/100):''});if(dd.some(Boolean)){o.dm=o.dm||{};if(!o.dm[art])o.dm[art]=dd.join('x')}}")
+js = must(js, "if(i>=0){H[k]=i;break}}})}}return}", "if(i>=0){H[k]=i;break}}});a.forEach((x,i)=>{const u=S(x).toUpperCase();if(H.grp==null&&/^ARTICLE[ _]GROUP$/.test(u))H.grp=i;else if(H.sn==null&&/^(ARTICLE[ _])?SET[ _]NAME$/.test(u))H.sn=i;else if(H.ln==null&&/^(LENGTH|LENGHT|LEN)(?![A-Z])/.test(u))H.ln=i;else if(H.wd==null&&/^(WIDTH|WIDHT|WID)(?![A-Z])/.test(u))H.wd=i;else if(H.th==null&&/^(THIRD|THICKNESS|THICK|THK|POCKET|DEPTH)(?![A-Z])/.test(u))H.th=i})}}return}")
+js = must(js, "const art=S(g('art'));if(art)o.arts.add(art);", "const art=_yqArt(S(g('art')),S(g('grp')),S(g('style')));if(!o.sn)o.sn=S(g('sn'));if(art)o.arts.add(art);if(art&&H.ln!=null){const dd=[g('ln'),g('wd'),g('th')].map(v=>{const n=num(v);return n>0?String(Math.round(n*100)/100):''});if(dd.some(Boolean)){o.dm=o.dm||{};if(!o.dm[art])o.dm[art]=dd.join('x')}}")
 js = must(js, "arts:[...o.arts].join(', '),q:o.sq||o.aq", "arts:[...o.arts].join(', '),dims:o.dm?Object.entries(o.dm).map(([a,d])=>a+'='+d).join(';'):'',q:o.sq||o.aq")
-js = must(js, "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','col'];", "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','col','dims'];")
-js = must(js, "art:o.arts,q:o.q,avail:o.p||o.q", "art:o.arts,dim:o.dims||'',q:o.q,avail:o.p||o.q")
-js = must(js, "art:x.art||'',prog:x.prog||'',src:x.src||'mn'}", "art:x.art||'',dim:x.dim||'',prog:x.prog||'',src:x.src||'mn'}")
+js = must(js, "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','col'];", "const F=['unit','cust','prog','con','yr','y','des','size','arts','idt','cat','style','st','col','dims','sn'];")
+# 2 Jan 2027: an article's real product: ARTICLE_GROUP "Bed Spreads" with the article name "QUILT COVER" is a bedspread, not a duvet cover
+js = must(js, "const olHk=x=>", "const _yqArt=(a,g,st)=>{a=a.replace(/\\s*,\\s*/g,' - ');if(!a)return'';if(/^(quilt|duvet)\\b.*cover/i.test(a)&&(/bed\\s*spread/i.test(g)||(!g&&/bed\\s*spread/i.test(st))))return'BED SPREAD';if(g&&/^[A-Z]{1,6}\\d{5,}$/i.test(a))return g.toUpperCase()+' '+a;return a};\nconst olHk=x=>")
+js = must(js, "if(o.col==null)o.col='';", "if(o.col==null)o.col='';if(o.sn==null){o.sn='';if(/bed\\s*spread/i.test(o.style||'')&&/quilt cover/i.test(o.arts||'')){o.arts=o.arts.replace(/quilt cover/i,'BED SPREAD');o.dims=String(o.dims||'').replace(/quilt cover(?==)/i,'BED SPREAD')}}")
+js = must(js, "art:o.arts,q:o.q,avail:o.p||o.q", "art:o.arts,dim:o.dims||'',sn:o.sn||'',q:o.q,avail:o.p||o.q")
+js = must(js, "art:x.art||'',prog:x.prog||'',src:x.src||'mn'}", "art:x.art||'',dim:x.dim||'',sn:x.sn||'',prog:x.prog||'',src:x.src||'mn'}")
 js = must(js, "POMS(i,it.id).map((p,pi)=>`<tr><td>${esc(p[0])}</td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${p[1]}\"", "POMS(i,it.id).map((p,pi,PA)=>`${_yqPg(PA,pi)}<tr><td>${esc(yqPn(p[0]))}</td><td><input inputmode=\"decimal\" class=\"stdi\" value=\"${yqStd(p[1])}\" placeholder=\"spec\"")
 js = must(js, "r.P.map((p,pi)=>`<tr><td>${esc(p[0])}</td><td class=\"c\" style=\"white-space:nowrap\">", "r.P.map((p,pi,PA)=>`${_yqPg(PA,pi)}<tr><td>${esc(yqPn(p[0]))}</td><td class=\"c\" style=\"white-space:nowrap\">")
 js = must(js, "${r.M.map((p,x)=>`<tr><td>${esc(p[0])}</td>", "${r.M.map((p,x,PA)=>`${_yqPg(PA,x)}<tr><td>${esc(yqPn(p[0]))}</td>")
@@ -282,6 +285,23 @@ for x, y in ((".yqa:not(.insp) .shell,.yqa:not(.insp) .shell *{font-family:Manro
     css = must(css, x, y)
 HOSTCSS = ".yqa-host{display:block}.yqa-host.yqa-fs{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;overflow:auto!important;z-index:99998;background:#f4f7f1}.yqa-host:fullscreen{overflow:auto}@media print{body.yqaprint *{visibility:hidden!important}body.yqaprint .yqa-host{visibility:visible!important;position:absolute!important;left:0!important;top:0!important;width:100%!important;z-index:99999}}"
 FONTS = "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap"
+
+# ---------- 2 Jan 2027 (Hamza): tolerance with its own plus and minus (yqOO, yqTS ... in qa_look.js), and editing without waiting ----------
+body = must(body, "mN++;if(Math.abs(+v.v)>v.t)mOut++", "mN++;if(yqOO(v.v,v))mOut++")
+body = must(body, "(arr[pi*n+k]={v:'',t:p[2]});if(c.v==='')c.t=p[2];const cls=c.v===''?'':Math.abs(+c.v)>p[2]?'out':'ok'", "(arr[pi*n+k]=yqTc({v:''},p));if(c.v==='')yqTc(c,p);const cls=c.v===''?'':yqOO(c.v,null,p)?'out':'ok'")
+body = must(body, '<td><input inputmode="decimal" class="stdi" value="${p[2]}" data-pom="${it.id}:${pi}:2"', '<td><input class="stdi" value="${yqTI(p)}" data-pom="${it.id}:${pi}:2"')
+body = must(body, "if(c.some(x=>Math.abs(+x.v)>x.t))out++", "if(c.some(x=>yqOO(x.v,x)))out++")
+body = must(body, "if(z.some(x=>Math.abs(+x.v)>x.t))out++", "if(z.some(x=>yqOO(x.v,x)))out++")
+body = must(body, "Math.abs(+y)>(x.t??p[2])?' no':''", "yqOO(y,x,p)?' no':''")
+body = must(body, "Math.abs(+y)>(c.t??p[2])?'no':''", "yqOO(y,c,p)?'no':''")
+body = must(body, "(+${p[2]}, -${p[2]})</td>", "${yqTS(p)}</td>")
+body = must(body, '<td class="c">±${p[2]}</td>', '<td class="c">${yqTL(p)}</td>')
+body = must(body, "v=parseFloat(t.value.replace(',','.'));if(!(v>=0)){toast('Write a number');render();return}const P=ii.data.pom||(ii.data.pom={});P[id]=P[id]||POMS(ii,id).map(x=>[...x]);P[id][pi][f]=v;if(f===2){const n=evalIns(ii).ms.sample;(ii.data.meas[id]||[]).forEach((c,ix)=>{if(c&&Math.floor(ix/n)===pi)c.t=v})}", "v=parseFloat(t.value.replace(',','.'));if(f===2?!yqTP(t.value):!(v>=0)){toast(f===2?'Write the tolerance like 1 or +2 -1':'Write a number');render();return}const P=ii.data.pom||(ii.data.pom={});P[id]=P[id]||POMS(ii,id).map(x=>[...x]);if(f===2)yqTSet(P[id][pi],t.value);else P[id][pi][f]=v;if(f===2){const n=evalIns(ii).ms.sample;(ii.data.meas[id]||[]).forEach((c,ix)=>{if(c&&Math.floor(ix/n)===pi)yqTc(c,P[id][pi])})}")
+# nothing stored changes on these pages before Save / Create, so drawing them does not go through every record
+body = must(body, "if(mb1)mb1.scrollTop=sc0;persistSoon();", "if(mb1)mb1.scrollTop=sc0;if(!/^#(correct|create|new)\\b/.test(location.hash||''))persistSoon();")
+# looking for changes: in small pieces (the page never stops), the copy on the device is written only when something changed
+body = must(body, "async function persistNow(){if(!ME||VAS)return;let ch=0;for(const [k,id,x] of recList()){const key=k+':'+id,j=JSON.stringify(x);", "let _pnB=0,_pnA=0,_pnS=0;async function persistNow(){if(!ME||VAS)return;if(_pnB){_pnA=1;return}_pnB=1;try{do{_pnA=0;await _pnRun()}while(_pnA)}finally{_pnB=0}}\nasync function _pnRun(){let ch=0,_t=performance.now();const _L=recList(),_r=S.run?_L.findIndex(z=>z[0]==='ins'&&z[1]===S.run):-1;if(_r>0)_L.unshift(_L.splice(_r,1)[0]);for(const [k,id,x] of _L){if(performance.now()-_t>14){await new Promise(r=>setTimeout(r,0));_t=performance.now();if(!ME)return}const key=k+':'+id,j=JSON.stringify(x);")
+body = must(body, "await outAdd(key);ch++}}await saveCache();if(ch||OUT.length)flush();paintSync()}", "await outAdd(key);ch++}}if(ch||Date.now()-_pnS>3e5){_pnS=Date.now();await saveCache()}if(ch||OUT.length)flush();paintSync()}")
 
 out = ("/* YQI · QA inspections inside YQI. Built by tools/qa_mount.py — do not edit here. */\n"
        "(function(){\n"

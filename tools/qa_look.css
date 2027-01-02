@@ -1740,3 +1740,9 @@
 .yqct{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.yqct span{position:relative;display:inline-block}.yqct img{width:112px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}.yqct button{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:50%;border:0;background:#b02722;color:#fff;cursor:pointer;font-weight:700}
 .yqcr input.w{width:100%}.yqcc{margin:12px 0;break-inside:avoid}.yqcc .yqcr{break-inside:avoid}.rep .resbox b.yqcw{font-size:15px;line-height:1.2;max-width:120px;display:block}
 .yqcp .thumbs{margin-bottom:12px}
+
+/* 2 Jan 2027: the place a double click in the report opened */
+.yqa .yqgo{outline:2px solid var(--pri,#2f7a14);outline-offset:4px;border-radius:10px;transition:outline-color .6s}
+.yqa table.yqm5 td.yqtol input.bad{color:inherit;border-color:#c8372d}
+.yqa .nxrep td,.yqa .nxrep figure{cursor:default}
+.yqa .yqpwc{margin:10px 0}@media(max-width:560px){.yqa .yqpwc{grid-template-columns:1fr}}
