@@ -5341,7 +5341,7 @@ function qaStep(o){ setTimeout(function(){ if((o.__sec === "qa" || o.__sec === "
 var qiListQa0 = qiList; qiList = function(o){ var B = o.querySelector("#yqRpB"); if(B) B.classList.remove("qcOn");
   if(!o.__sec && (o.__qv || o.__ks)) o.__sec = "mt";
   if(!o.__sec){ qiWarm(o); return qiHub(o); } var r;
-  if(o.__ld && (o.__sec === "mt" || o.__sec === "qc")){ var sc0 = o.__sec; if(B) B.innerHTML = '<div class="qaWait">Loading…</div>'; o.__ld.then(function(){ o.__ld = null; if(o.__sec === sc0 && $("yqSh") === o) qiList(o); }, function(e){ o.__ld = null; if(o.__sec === sc0 && B){ B.innerHTML = '<div class="qaWait err"></div>'; B.firstChild.textContent = errTxt(e); } }); return; }
+  if(o.__ld && (o.__sec === "mt" || o.__sec === "qc")){ var sc0 = o.__sec; if(B) B.innerHTML = '<div class="qaWait">Loading…</div>'; /* QC keeps its data in its own database: when the other one is slow or its daily limit is used, QC opens after 2 seconds all the same */ (sc0 === "qc" ? Promise.race([o.__ld.catch(function(){}), new Promise(function(k){ setTimeout(k, 2000); })]) : o.__ld).then(function(){ o.__ld = null; if(o.__sec === sc0 && $("yqSh") === o) qiList(o); }, function(e){ o.__ld = null; if(o.__sec === sc0 && B){ B.innerHTML = '<div class="qaWait err"></div>'; B.firstChild.textContent = errTxt(e); } }); return; }
   if(o.__sec === "qa" || o.__sec === "axs") r = qaScreen(o); else if(o.__sec === "qc") r = qcScreen(o); else { r = qiListQa0(o); qiSecBar(o); }
   // back from a section goes to the three choices (added after any clean-up of the back steps has finished)
   var sec = o.__sec; if(sec === "qc") return r; if(sec === "qa" || sec === "axs"){ setTimeout(function(){ qaStep(o); }, 390); return r; } setTimeout(function(){ if(o.__sec === sec && document.getElementById("yqSh") === o) sheetStep(o, function(){ o.__sec = ""; o.__qv = ""; qiList(o); }); }, 450); return r; };
@@ -9623,7 +9623,7 @@ function boot(){
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 setTimeout(function(){ try{ needXlsx().catch(function(){}); }catch(e){} }, 3000);
 // a newer YQI was published: every open screen checks version.json and shows an alert with a Refresh button
-(function(){ var V = "20270102-103732", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
+(function(){ var V = "20270102-104122", base = location.pathname.replace(/[^\/]*$/, ""), shown = "", snooze = 0;
   // the page's own version = the newest of V and the ?v= stamp index.html put on app.js (a release that only changed other files still stamps index.html and version.json together)
   try{ [].slice.call(document.querySelectorAll('script[src*="app.js?v="]')).forEach(function(sc){ var m = /[?&]v=(\d{8}-\d{6})/.exec(sc.getAttribute("src") || ""); if(m && m[1] > V) V = m[1]; }); }catch(e){}
   // just refreshed to a version: never ask again for that same version on this device (no endless Refresh loop)
